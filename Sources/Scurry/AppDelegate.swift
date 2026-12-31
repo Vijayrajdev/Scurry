@@ -2,13 +2,13 @@ import AppKit
 import Combine
 import SwiftUI
 
-@MainActor final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDelegate, NSPopoverDelegate {
+@MainActor final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDelegate {
     private var model: AppModel!
     private var statusItem: NSStatusItem!
     private var window: NSWindow?
     private var iconSetting: AnyCancellable?
     private var iconState: AnyCancellable?
-    private var panel: NSPopover?
+    private var panel: PanelWindow?
     private var panelClosed = Date.distantPast
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -53,33 +53,21 @@ import SwiftUI
             statusItem.menu = menu; button.performClick(nil); statusItem.menu = nil
             return
         }
-        if let panel, panel.isShown { panel.close(); return }
+        if let panel { panel.dismiss(); return }
         // The click that dismissed the panel also lands here.
         guard Date().timeIntervalSince(panelClosed) > 0.25 else { return }
-        let p = NSPopover()
-        p.behavior = .transient; p.delegate = self
-        p.appearance = NSAppearance(named: .darkAqua)
-        p.hasFullSizeContent = true
-        let host = NSHostingController(rootView: MenuPanel { [weak self] page in
-            self?.panel?.close()
+        let content = MenuPanel { [weak self] page in
+            self?.panel?.dismiss()
             if let page { self?.model.requestedPage = page }
             self?.showWindow()
-        }.environmentObject(model))
-        host.sizingOptions = []
-        host.preferredContentSize = MenuPanel.popoverSize
-        p.contentViewController = host
-        // Setting the content resets the size, so this comes after it.
-        p.contentSize = MenuPanel.popoverSize
-        p.animates = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        }.environmentObject(model)
+        let p = PanelWindow(size: MenuPanel.size, content: content) { [weak self] in
+            guard let self else { return }
+            panel = nil; panelClosed = Date()
+            if window == nil { model.playedEntrance = false }
+        }
         panel = p
-        p.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
-        NSApp.activate()
-        p.contentViewController?.view.window?.makeKey()
-    }
-    /// Like the main window, the panel is thrown away when it closes.
-    func popoverDidClose(_ notification: Notification) {
-        panel?.contentViewController = nil; panel = nil; panelClosed = Date()
-        if window == nil { model.playedEntrance = false }
+        p.show(under: button)
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {

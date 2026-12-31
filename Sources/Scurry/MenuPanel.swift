@@ -16,9 +16,6 @@ struct MenuPanel: View {
         }
     }
     static let size = NSSize(width: 360, height: 452)
-    /// macOS keeps this much of a popover's edge for its outline and arrow, and trims whatever is there.
-    static let trim: CGFloat = 13
-    static let popoverSize = NSSize(width: size.width + trim * 2, height: size.height + trim * 2)
     /// One margin on every side, so all edges line up.
     static let margin: CGFloat = 20
 
