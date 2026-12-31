@@ -15,7 +15,6 @@ CONTACT="${SCURRY_ADMIN_EMAIL:-$(cat "$KEYS/contact.txt" 2>/dev/null || true)}"
 if [ "${1:-}" = "--test" ]; then
   plutil -replace CFBundleIdentifier -string com.vijayrajdev.scurry.test "$APP/Contents/Info.plist"
   plutil -replace CFBundleName -string "Scurry Test" "$APP/Contents/Info.plist"
-  plutil -remove UTExportedTypeDeclarations "$APP/Contents/Info.plist"
 fi
 # Contact address for the app's email buttons. Kept out of the source: set it on the Admin page.
 if [ -n "$CONTACT" ]; then plutil -insert ScurryAdminContact -string "$CONTACT" "$APP/Contents/Info.plist"; fi

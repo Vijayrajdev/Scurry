@@ -144,7 +144,7 @@ struct AdminPage: View {
     }
     private func approve(_ request: ApprovalRequest) {
         do {
-            let record = try OwnerVault().approve(request, days: days == 0 ? nil : days).record
+            let record = try OwnerVault().approve(request, days: days == 0 ? nil : days)
             withAnimation(.spring(duration: 0.45, bounce: 0.25)) { latest = record; text = ""; problem = nil }
             reload()
             if record.email != nil, let mail = mail(record) { openURL(mail) }

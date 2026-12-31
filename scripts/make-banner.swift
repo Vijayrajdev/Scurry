@@ -1,4 +1,4 @@
-// Draws docs/banner.svg, the animated README banner. Run: swift scripts/make-banner.swift
+// Draws docs/banner.svg, the animated README banner, and site/hero.svg, the same art without a background. Run: swift scripts/make-banner.swift
 // Letters are outlines, so the banner looks the same on computers without Apple's fonts.
 import AppKit
 
@@ -100,4 +100,7 @@ let out = """
 </svg>
 """
 try! out.write(to: URL(fileURLWithPath: "docs/banner.svg"), atomically: true, encoding: .utf8)
+let backdrop = "<rect width=\"100%\" height=\"100%\" fill=\"#35006F\"/><rect width=\"100%\" height=\"100%\" fill=\"url(#a)\"/><rect width=\"100%\" height=\"100%\" fill=\"url(#c)\"/>\n"
+let hero = out.replacingOccurrences(of: backdrop, with: "").replacingOccurrences(of: "<g clip-path=\"url(#f)\">", with: "<g>")
+try! hero.write(to: URL(fileURLWithPath: "site/hero.svg"), atomically: true, encoding: .utf8)
 print("Wrote docs/banner.svg, \(out.utf8.count / 1024) KB")

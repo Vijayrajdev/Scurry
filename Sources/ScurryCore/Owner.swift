@@ -102,13 +102,13 @@ public struct OwnerVault {
 
     /// days == nil means it never expires.
     @discardableResult
-    public func approve(_ request: ApprovalRequest, days: Int?, now: Date = Date()) throws -> (record: ApprovalRecord, file: Data) {
+    public func approve(_ request: ApprovalRequest, days: Int?, now: Date = Date()) throws -> ApprovalRecord {
         let past = try history()
         let license = License(name: request.name, device: request.device, issued: now, expires: days.map { now.addingTimeInterval(Double($0) * 86_400) })
         let file = try LicenseCodec.sign(license, with: key())
         let record = ApprovalRecord(license: license, code: TextCode.encode(license: file), email: request.email)
         try PrivateFile.write(JSONEncoder.pretty.encode([record] + past), to: historyURL)
-        return (record, file)
+        return record
     }
 
     // MARK: Ending approvals early

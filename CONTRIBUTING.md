@@ -64,6 +64,7 @@ For anything bigger than a small fix, open an issue first so we can agree on the
 | `Sources/ScurryCore` | Logic with no interface: scrolling, gestures, snapping and approvals |
 | `Sources/Scurry` | The app: windows, menu bar panel, mouse input and actions |
 | `Tests/ScurryCoreTests` | Tests for the logic |
+| `site` | The product page and its pictures |
 | `scripts` | Building the app and drawing the icon, banner and diagrams |
 
 ## What makes a good change

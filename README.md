@@ -19,8 +19,8 @@
 </p>
 
 <p align="center">
-  <img src="docs/buttons.png" alt="The Buttons page, where you choose what each mouse button does" width="49%">
-  <img src="docs/scrolling.png" alt="The Scrolling page, with four presets" width="49%">
+  <img src="site/buttons.jpg" alt="The Buttons page, where you choose what each mouse button does" width="49%">
+  <img src="site/scrolling.jpg" alt="The Scrolling page, with four presets" width="49%">
 </p>
 
 ## What you get
@@ -69,9 +69,9 @@ Scurry is ready when the Home page says it's on.
 After that, click the mouse icon in the menu bar to change the main settings.
 
 <p align="center">
-  <img src="docs/panel-scroll.png" alt="Menu bar panel: scrolling" width="32%">
-  <img src="docs/panel-pointer.png" alt="Menu bar panel: pointer speed" width="32%">
-  <img src="docs/panel-buttons.png" alt="Menu bar panel: buttons" width="32%">
+  <img src="site/panel-scroll.png" alt="Menu bar panel: scrolling" width="32%">
+  <img src="site/panel-pointer.png" alt="Menu bar panel: pointer speed" width="32%">
+  <img src="site/panel-buttons.png" alt="Menu bar panel: buttons" width="32%">
 </p>
 
 ## How it works

@@ -172,17 +172,8 @@ import SwiftUI
         }
     }
 
-    func importLicense(from url: URL) {
-        guard let data = try? Data(contentsOf: url) else { message = "That file could not be read."; return }
-        importLicense(data)
-    }
-
     func importLicense(code: String) {
         guard let data = TextCode.decodeLicense(code) else { message = "There is no approval in that text. Copy the owner's whole message and try again."; return }
-        importLicense(data)
-    }
-
-    private func importLicense(_ data: Data) {
         let result = check(data)
         if case .rejected(let e) = result, e != .needsCheck { message = e.explanation; return }
         do { try PrivateFile.write(data, to: licenseURL) } catch { message = "The licence could not be saved: \(error.localizedDescription)"; return }
@@ -219,7 +210,7 @@ import SwiftUI
 extension LicenseError {
     var explanation: String {
         switch self {
-        case .unreadable: "This is not a valid Scurry licence file."
+        case .unreadable: "That approval is damaged. Copy the owner's whole message and try again."
         case .badSignature: "This licence was not signed by the owner of Scurry, or it has been changed."
         case .wrongDevice: "This licence was issued for a different Mac."
         case .removed: "The owner has ended this Mac's approval. You can ask for a new one below."

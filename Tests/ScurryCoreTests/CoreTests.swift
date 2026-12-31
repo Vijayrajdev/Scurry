@@ -221,7 +221,7 @@ import Testing
         let sent = "Hi! Please approve me: \(TextCode.encode(ApprovalRequest(name: "Asha", device: device)!))\nThanks"
         let request = try #require(TextCode.decodeRequest(sent))
         #expect(request.name == "Asha")
-        let reply = "Here you go \(try vault.approve(request, days: 30).record.code) enjoy"
+        let reply = "Here you go \(try vault.approve(request, days: 30).code) enjoy"
         let file = try #require(TextCode.decodeLicense(reply))
         #expect(try LicenseCodec.verify(file, publicKey: vault.publicKey(), device: device, now: Date()).get().name == "Asha")
         try vault.approve(request, days: nil)
@@ -277,7 +277,7 @@ import Testing
             let r = try #require(ApprovalRequest(name: name, device: device, email: " a.b+c@example.com "))
             #expect(r.email == "a.b+c@example.com")
             #expect(TextCode.decodeRequest("Hi,\n\(TextCode.link(r))\nThanks!") == r)
-            let link = try #require(try v.approve(r, days: 30, now: now).record.link)
+            let link = try #require(try v.approve(r, days: 30, now: now).link)
             #expect(link.count < 700); #expect(URL(string: link) != nil)
             for text in [link, "Click <\(link)>.", link.replacingOccurrences(of: "https://vijayrajdev.github.io/Scurry/#approval=", with: "scurry://approval/")] {
                 let file = try #require(TextCode.decodeLicense(text))
@@ -292,7 +292,7 @@ import Testing
     @Test func removingAndAllowingAgain() throws {
         let v = try vault(); defer { try? FileManager.default.removeItem(at: v.folder) }
         let r = try #require(ApprovalRequest(name: "A", device: device)), pub = try v.publicKey()
-        let first = try v.approve(r, days: 30, now: now).record.license, second = try v.approve(r, days: 30, now: now + 60).record.license
+        let first = try v.approve(r, days: 30, now: now).license, second = try v.approve(r, days: 30, now: now + 60).license
         var people = ApprovedPerson.list(try v.history(), removed: try v.removedIDs())
         #expect(people.count == 1); #expect(people[0].record.license == second); #expect(!people[0].isRemoved)
         try v.setRemoved(true, licenses: people[0].licenseIDs)
@@ -302,7 +302,7 @@ import Testing
         for l in [first, second] { #expect(RemovalPolicy.problem(for: l, list: list, lastCheck: now, now: now) == .removed) }
         try v.markPublished(issued: sent.issued); #expect(try v.removalsArePublished())
         // A new approval works at once, and allowing someone again clears the old ones.
-        let third = try v.approve(r, days: 30, now: now + 120).record.license
+        let third = try v.approve(r, days: 30, now: now + 120).license
         #expect(RemovalPolicy.problem(for: third, list: list, lastCheck: now, now: now) == nil)
         try v.setRemoved(false, licenses: [first.id, second.id])
         // A change made while an older list was being sent still counts as unpublished.

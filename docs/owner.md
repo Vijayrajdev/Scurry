@@ -12,8 +12,6 @@
 | Build the app | `scripts/build-app.sh` |
 | Build a zip to share | `scripts/build-app.sh --zip` |
 | Try the approval steps with a separate, unapproved copy | `scripts/build-app.sh --test` |
-| Approve someone for a year | `scripts/approve.sh "Name" DEVICE-CODE` |
-| Approve someone for 30 days | `scripts/approve.sh "Name" DEVICE-CODE 30` |
 | Run the tests | `swift test` |
 | Redraw the banner | `swift scripts/make-banner.swift` |
 

@@ -1,7 +1,6 @@
 import AppKit
 import ScurryCore
 import SwiftUI
-import UniformTypeIdentifiers
 
 struct HomePage: View {
     @EnvironmentObject var model: AppModel
@@ -291,16 +290,9 @@ struct ApprovalPage: View {
             VStack(alignment: .leading, spacing: 14) {
                 Text(canAsk ? "Got your approval?" : "Got a new approval?").face(.headline)
                 Text("Click the link in the reply. If it doesn't open Scurry, copy the whole message and paste it here.").foregroundStyle(Color.secondaryText)
-                HStack(spacing: 12) {
-                    Button("Paste approval", systemImage: "doc.on.clipboard") {
-                        model.importLicense(code: NSPasteboard.general.string(forType: .string) ?? "")
-                    }.buttonStyle(PillButtonStyle())
-                    Button("Choose licence file", systemImage: "folder") {
-                        let panel = NSOpenPanel()
-                        if let t = UTType(filenameExtension: "scurrylicense") { panel.allowedContentTypes = [t] }
-                        if panel.runModal() == .OK, let url = panel.url { model.importLicense(from: url) }
-                    }.buttonStyle(PillButtonStyle())
-                }
+                Button("Paste approval", systemImage: "doc.on.clipboard") {
+                    model.importLicense(code: NSPasteboard.general.string(forType: .string) ?? "")
+                }.buttonStyle(PillButtonStyle())
             }.card().reveal(3)
         }
     }

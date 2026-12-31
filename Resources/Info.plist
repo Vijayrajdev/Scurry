@@ -39,25 +39,5 @@
 	<true/>
 	<key>NSHumanReadableCopyright</key>
 	<string>© 2026 Vijay Raj. All rights reserved.</string>
-	<key>UTExportedTypeDeclarations</key>
-	<array>
-		<dict>
-			<key>UTTypeConformsTo</key>
-			<array>
-				<string>public.data</string>
-			</array>
-			<key>UTTypeDescription</key>
-			<string>Scurry licence</string>
-			<key>UTTypeIdentifier</key>
-			<string>com.vijayrajdev.scurry.license</string>
-			<key>UTTypeTagSpecification</key>
-			<dict>
-				<key>public.filename-extension</key>
-				<array>
-					<string>scurrylicense</string>
-				</array>
-			</dict>
-		</dict>
-	</array>
 </dict>
 </plist>
