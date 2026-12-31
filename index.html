@@ -4,45 +4,181 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self'">
-<title>Open in Scurry</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Scurry: make an ordinary mouse feel at home on a Mac</title>
+<meta name="description" content="Smooth scrolling, gestures and window snapping for any mouse, from a small Mac menu bar app.">
+<meta name="theme-color" content="#35006F">
+<meta property="og:title" content="Scurry">
+<meta property="og:description" content="Makes an ordinary mouse feel at home on a Mac.">
+<meta property="og:image" content="https://vijayrajdev.github.io/Scurry/buttons.jpg">
+<link rel="icon" href="icon.png">
 <style>
-:root{color-scheme:dark}
+:root{color-scheme:dark;--base:#35006F;--deep:#1E0045;--accent:#F000D8;--button:#D100BC;--soft:#ffffffd6;--line:#ffffff2e;--gap:clamp(88px,13vw,168px)}
 *{box-sizing:border-box;margin:0}
-body{min-height:100vh;display:grid;place-items:center;padding:32px 24px;color:#fff;background:radial-gradient(circle at 100% 0,#f000d88c,transparent 55%),radial-gradient(circle at 0 100%,#f000d84d,transparent 50%),#35006F;font:17px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
-main{width:100%;max-width:520px}
-h1{font-size:clamp(52px,14vw,92px);line-height:.92;font-weight:900;font-stretch:condensed;letter-spacing:-.03em;margin-bottom:20px}
-p{color:#ffffffd9}
-.row{display:flex;flex-wrap:wrap;gap:12px;margin:28px 0}
-a.b,button{font:600 17px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#fff;padding:16px 26px;border-radius:99px;border:1px solid #ffffff40;background:#ffffff1f;text-decoration:none;cursor:pointer}
-a.b{background:#D100BC;border-color:#ffffff73}
-a.b:hover,button:hover{filter:brightness(1.15)}
-:focus-visible{outline:3px solid #fff;outline-offset:3px}
-small{display:block;font-size:14px;color:#ffffffc7}
-small a{color:#fff}
+html{scroll-behavior:smooth;scroll-padding-top:32px;-webkit-text-size-adjust:100%}
+body{color:#fff;background:var(--base);font:18px/1.55 -apple-system,BlinkMacSystemFont,system-ui,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased;overflow-x:hidden}
 [hidden]{display:none!important}
+img{display:block;max-width:100%;height:auto}
+a{color:inherit;text-underline-offset:4px}
+:focus-visible{outline:3px solid #fff;outline-offset:4px;border-radius:8px}
+.wrap{width:min(1180px,100% - 48px);margin-inline:auto}
+h1,h2{font-weight:900;font-stretch:50%;letter-spacing:-.012em;line-height:.98;text-wrap:balance}
+h2{font-size:clamp(40px,6.2vw,76px)}
+p{color:var(--soft);text-wrap:pretty;max-width:46ch}
+.b{display:inline-block;font:600 18px/1 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;color:#fff;padding:18px 30px;border-radius:99px;border:1px solid var(--line);background:#ffffff1c;text-decoration:none;cursor:pointer;transition:background .2s,transform .2s}
+.b.main{background:var(--button);border-color:#ffffff70}
+.b:hover{background:#ffffff33}.b.main:hover{background:#B800A6}.b:active{transform:scale(.97)}
+
+.top{position:relative;background:radial-gradient(90% 75% at 100% 0,#f000d88c,transparent 70%),radial-gradient(45% 45% at 0 62%,#f000d840,transparent 70%)}
+nav{display:flex;align-items:center;gap:32px;padding-block:22px;font-size:16px}
+nav a{text-decoration:none;font-weight:600;padding-block:8px}
+nav a:hover{text-decoration:underline}
+nav a:first-child{margin-right:auto;display:flex;align-items:center;gap:10px}
+.art{width:min(1280px,100%);margin-inline:auto}
+.lead{display:grid;grid-template-columns:1.25fr 1fr;gap:32px 64px;align-items:end;padding:24px 0 clamp(64px,9vw,112px)}
+h1{font-size:clamp(34px,4.6vw,58px);line-height:1.02}
+.lead .b{margin-bottom:18px}
+.lead p{font-size:16px}
+
+.row{display:grid;grid-template-columns:minmax(300px,5fr) 8fr;gap:clamp(32px,5vw,72px);align-items:center;margin-top:var(--gap)}
+.row.flip{grid-template-columns:8fr minmax(300px,5fr)}.row.flip>div{order:2}
+.row p,.menu p{margin-top:20px}
+.shot{border-radius:20px;box-shadow:0 30px 70px #13002c99;width:100%}
+.menu{margin-top:var(--gap);padding-block:clamp(72px,9vw,120px) 0;background:var(--deep);overflow:hidden}
+.panels{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(8px,2vw,28px);margin-top:48px}
+.panels img{width:100%}
+.panels img:nth-child(1){transform:translateY(56px)}.panels img:nth-child(3){transform:translateY(56px)}
+.menu .wrap{padding-bottom:104px}
+
+.setup{margin-top:var(--gap);display:grid;grid-template-columns:5fr 8fr;gap:32px clamp(32px,5vw,72px)}
+ol{list-style:none;padding:0;counter-reset:n}
+li{counter-increment:n;display:grid;grid-template-columns:64px 1fr;padding-block:26px;border-top:1px solid var(--line)}
+li:last-child{border-bottom:1px solid var(--line)}
+li::before{content:counter(n);font-weight:900;font-stretch:50%;font-size:44px;line-height:1;color:#FF8CF2}
+li b{font-size:21px;line-height:1.3}
+li p{margin-top:4px}
+.setup .b{margin-top:28px}
+.private{margin-top:var(--gap);padding:clamp(32px,6vw,72px);border-radius:32px;background:radial-gradient(80% 120% at 100% 0,#f000d866,transparent 70%),#ffffff14;border:1px solid var(--line);display:grid;grid-template-columns:5fr 7fr;gap:24px clamp(32px,5vw,72px)}
+.private p+p{margin-top:14px}
+footer{margin-top:var(--gap);padding-block:32px 48px;border-top:1px solid var(--line);font-size:16px;color:var(--soft)}
+footer .wrap{display:flex;flex-wrap:wrap;gap:12px 28px}
+footer span{margin-right:auto}
+
+#handoff{min-height:100vh;display:grid;place-items:center;padding:32px 24px;background:radial-gradient(circle at 100% 0,#f000d88c,transparent 55%),radial-gradient(circle at 0 100%,#f000d84d,transparent 50%)}
+#handoff>div{width:100%;max-width:520px}
+#handoff h1{font-size:clamp(52px,12vw,88px);margin-bottom:20px}
+#handoff .go{display:flex;flex-wrap:wrap;gap:12px;margin:28px 0}
+#handoff small{display:block;font-size:15px;color:var(--soft)}
+
+@media (max-width:820px){
+  body{font-size:17px}
+  .lead,.row,.row.flip,.setup,.private{grid-template-columns:1fr}
+  .row.flip>div{order:0}
+  nav{gap:20px}nav a.wide{display:none}
+  .panels{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;margin-inline:-24px;padding-inline:8px;gap:0}
+  .panels img{flex:0 0 min(74vw,320px);width:auto;min-width:0;scroll-snap-align:start;transform:none!important}
+  .menu .wrap{padding-bottom:64px}
+}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.b{transition:none}}
 </style>
 </head>
 <body>
+
+<div id="product">
+<header class="top">
+  <nav class="wrap" aria-label="Main">
+    <a href="#top"><img src="icon.png" alt="" width="32" height="32">Scurry</a>
+    <a class="wide" href="#features">Features</a>
+    <a href="#setup">Set up</a>
+    <a href="https://github.com/Vijayrajdev/Scurry">GitHub</a>
+  </nav>
+  <img class="art" id="top" src="hero.svg" alt="Scurry" width="1280" height="560">
+  <div class="wrap lead">
+    <h1>Makes an ordinary mouse feel at home on a Mac.</h1>
+    <div>
+      <a class="b main" href="https://github.com/Vijayrajdev/Scurry/releases/latest">Download Scurry</a>
+      <p>Free, for Macs with Apple silicon and macOS 14 or later. The owner approves each Mac before Scurry runs on it.</p>
+    </div>
+  </div>
+</header>
+
 <main>
-<h1 id="title">Scurry</h1>
-<p id="text">A menu bar app that makes an ordinary mouse feel at home on a Mac.</p>
-<div class="row">
-<a class="b" id="open" href="https://github.com/Vijayrajdev/Scurry">Get Scurry</a>
-<button id="copy" type="button" hidden>Copy instead</button>
-</div>
-<small id="help" hidden>Nothing happened? You need Scurry on this Mac, version 1.3 or later. <a href="https://github.com/Vijayrajdev/Scurry/releases/latest">Download it</a>, or click <b>Copy instead</b> and paste into Scurry. Your code stays in this browser and isn't sent to this website.</small>
+  <div class="wrap" id="features">
+    <section class="row" style="margin-top:clamp(64px,9vw,112px)">
+      <div>
+        <h2>Scrolling that glides</h2>
+        <p>Every notch of the wheel becomes smooth motion, timed to your display. Turn slowly to read a line at a time, or flick to cross a long page. Pages stretch at the edges, as they do with a Magic Mouse.</p>
+      </div>
+      <img class="shot" src="scrolling.jpg" width="1400" height="1006" alt="Scurry's Scrolling page, with Trackpad, Reading, Precise and Fast presets">
+    </section>
+    <section class="row flip">
+      <div>
+        <h2>Hold, drag, done</h2>
+        <p>Hold a mouse button and drag to go back a page, switch desktops, snap a window or change the volume. A middle button is all you need.</p>
+      </div>
+      <img class="shot" src="buttons.jpg" width="1400" height="1006" loading="lazy" alt="Scurry's Buttons page, where you choose what holding and dragging a button does">
+    </section>
+  </div>
+
+  <section class="menu">
+    <div class="wrap">
+      <h2>One click from the menu bar</h2>
+      <p>Change how scrolling feels, speed up the pointer or give a button a new job without opening a window.</p>
+      <div class="panels" tabindex="0" role="group" aria-label="Menu bar panel pictures">
+        <img src="panel-scroll.png" width="622" height="760" loading="lazy" alt="The menu bar panel's scrolling presets">
+        <img src="panel-pointer.png" width="622" height="760" loading="lazy" alt="The menu bar panel's pointer speeds, up to five times the fastest macOS setting">
+        <img src="panel-buttons.png" width="622" height="760" loading="lazy" alt="The menu bar panel's button gestures">
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap setup" id="setup">
+    <div>
+      <h2>Set up in four steps</h2>
+      <a class="b" href="https://github.com/Vijayrajdev/Scurry#set-up-scurry">Read the full guide</a>
+    </div>
+    <ol>
+      <li><div><b>Install it</b><p>Unzip Scurry and move it to Applications. The first time, macOS asks you to allow it in Privacy &amp; Security.</p></div></li>
+      <li><div><b>Ask for approval</b><p>Send a request from the app. You get a link back by email.</p></div></li>
+      <li><div><b>Click the link</b><p>It opens Scurry, and your Mac is approved.</p></div></li>
+      <li><div><b>Turn it on</b><p>Allow Scurry in Accessibility settings, then pick the scrolling you like.</p></div></li>
+    </ol>
+  </section>
+
+  <section class="wrap private">
+    <h2>What you do stays on your Mac</h2>
+    <div>
+      <p>Your clicks, typing and settings never leave it. There's no tracking.</p>
+      <p>Scurry goes online for one thing: about once an hour, it downloads a small public list from GitHub to check that your approval is still valid.</p>
+    </div>
+  </section>
 </main>
+
+<footer><div class="wrap">
+  <span>© 2026 <a href="https://vijayraj.vercel.app">Vijay Raj</a></span>
+  <a href="https://github.com/Vijayrajdev/Scurry/blob/main/CONTRIBUTING.md">Contribute</a>
+  <a href="https://github.com/Vijayrajdev/Scurry/issues">Report a problem</a>
+  <a href="https://github.com/Vijayrajdev/Scurry/blob/main/LICENSE">Licence</a>
+</div></footer>
+</div>
+
+<!-- Approval links land here: the part after # is handed to the app and never sent to this website. -->
+<main id="handoff" hidden><div>
+  <h1 id="title"></h1>
+  <p id="text"></p>
+  <div class="go"><a class="b main" id="open" href="#">Open Scurry</a><button class="b" id="copy" type="button">Copy instead</button></div>
+  <small>Nothing happened? You need Scurry on this Mac, version 1.3 or later. <a href="https://github.com/Vijayrajdev/Scurry/releases/latest">Download it</a>, or click <b>Copy instead</b> and paste into Scurry. Your code stays in this browser and isn't sent to this website.</small>
+</div></main>
 <script>
 const $ = id => document.getElementById(id);
 function show() {
   const m = /^#(request|approval)=([A-Za-z0-9_-]{40,8000})$/.exec(location.hash);
+  $("product").hidden = !!m; $("handoff").hidden = !m;
   if (!m) return;
-  const link = "scurry://" + m[1] + "/" + m[2];
-  $("title").textContent = m[1] === "approval" ? "You're approved" : "Approval request";
-  $("text").textContent = m[1] === "approval" ? "Open this in Scurry on the Mac you asked for, and you're done." : "Open this in Scurry on the owner's Mac to review it.";
-  $("open").textContent = "Open Scurry"; $("open").href = link;
-  $("copy").hidden = $("help").hidden = false;
+  const link = "scurry://" + m[1] + "/" + m[2], approved = m[1] === "approval";
+  document.title = $("title").textContent = approved ? "You're approved" : "Approval request";
+  $("text").textContent = approved ? "Open this in Scurry on the Mac you asked for, and you're done." : "Open this in Scurry on the owner's Mac to review it.";
+  $("open").href = link;
   $("copy").onclick = async () => {
     try { await navigator.clipboard.writeText(location.href); $("copy").textContent = "Copied"; }
     catch { $("copy").textContent = "Copy this page's address"; }
