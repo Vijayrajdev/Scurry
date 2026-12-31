@@ -66,10 +66,10 @@ import SwiftUI
             self?.showWindow()
         }.environmentObject(model))
         host.sizingOptions = []
-        host.preferredContentSize = MenuPanel.size
+        host.preferredContentSize = MenuPanel.popoverSize
         p.contentViewController = host
         // Setting the content resets the size, so this comes after it.
-        p.contentSize = MenuPanel.size
+        p.contentSize = MenuPanel.popoverSize
         p.animates = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         panel = p
         p.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)

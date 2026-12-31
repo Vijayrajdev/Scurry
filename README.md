@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-1.2.1-F000D8?style=flat-square&labelColor=35006F" alt="Version 1.2.1">
+  <img src="https://img.shields.io/badge/version-1.2.2-F000D8?style=flat-square&labelColor=35006F" alt="Version 1.2.2">
   <img src="https://img.shields.io/badge/macOS-14%2B-F000D8?style=flat-square&labelColor=35006F&logo=apple&logoColor=white" alt="macOS 14 or later">
   <img src="https://img.shields.io/badge/Apple%20silicon-arm64-F000D8?style=flat-square&labelColor=35006F" alt="Apple silicon">
   <img src="https://img.shields.io/badge/network-none-F000D8?style=flat-square&labelColor=35006F" alt="No network use">
