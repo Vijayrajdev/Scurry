@@ -58,7 +58,7 @@ public struct OwnerVault {
     var historyURL: URL { folder.appendingPathComponent("approvals.json") }
     public init(folder: URL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".scurry-keys")) { self.folder = folder }
 
-    private func key() throws -> Curve25519.Signing.PrivateKey {
+    func key() throws -> Curve25519.Signing.PrivateKey {
         guard let raw = try? Data(contentsOf: keyURL), let k = try? Curve25519.Signing.PrivateKey(rawRepresentation: raw) else { throw Problem.noKey }
         return k
     }

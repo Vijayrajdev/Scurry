@@ -49,7 +49,7 @@ import SwiftUI
 
     @objc private func showWindow() {
         if window == nil {
-            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1020, height: 700),
+            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1120, height: 780),
                              styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
             w.title = "Scurry"
             w.titleVisibility = .hidden
@@ -57,7 +57,7 @@ import SwiftUI
             w.isReleasedWhenClosed = false
             w.appearance = NSAppearance(named: .darkAqua)
             w.backgroundColor = NSColor(Theme.base)
-            w.contentMinSize = NSSize(width: 940, height: 600)
+            w.contentMinSize = NSSize(width: 1000, height: 660)
             w.contentView = NSHostingView(rootView: RootView().environmentObject(model))
             w.delegate = self
             w.center()

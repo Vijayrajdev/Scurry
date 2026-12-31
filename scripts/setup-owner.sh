@@ -8,8 +8,10 @@ KEYS="$HOME/.scurry-keys"
 mkdir -p "$KEYS"
 
 [ -f "$KEYS/license.key" ] || swift run -q scurry-license keygen >/dev/null
+[ -f "$KEYS/mailbox.key" ] || swift run -q scurry-license mailbox-keygen
+MAILBOX=$(swift run -q scurry-license mailbox-key)
 PUBLIC=$(swift run -q scurry-license public-key)
-printf '/// Public half of the owner key. Safe to commit: it can check licences but not create them.\nlet ownerPublicKey = "%s"\n' "$PUBLIC" > Sources/Scurry/OwnerKey.swift
+printf '/// Public half of the owner key. Safe to commit: it can check licences but not create them.\nlet ownerPublicKey = "%s"\n/// Requests are encrypted to this key, so only the owner can open them.\nlet ownerMailboxKey = "%s"\n' "$PUBLIC" "$MAILBOX" > Sources/Scurry/OwnerKey.swift
 
 if [ ! -f "$KEYS/signing.keychain-db" ]; then
   TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT

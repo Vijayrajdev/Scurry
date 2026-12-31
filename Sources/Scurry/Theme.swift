@@ -8,6 +8,11 @@ enum Theme {
     static let surface = Color.white.opacity(0.35)
 }
 
+extension Font {
+    /// Poster headline: SF Pro in its compressed width.
+    static func poster(_ size: CGFloat) -> Font { .system(size: size, weight: .black).width(.compressed) }
+}
+
 extension Color { static let secondaryText = Color.white.opacity(0.78) }
 
 /// `@State` is a macro in the current SDK and its plugin ships only with full Xcode.
@@ -43,7 +48,7 @@ struct Card: ViewModifier {
     @Environment(\.colorSchemeContrast) private var contrast
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: 22, style: .continuous), strong = contrast == .increased
-        content.padding(18).frame(maxWidth: .infinity, alignment: .leading)
+        content.padding(22).frame(maxWidth: .infinity, alignment: .leading)
             .background(strong ? AnyShapeStyle(.black.opacity(0.45)) : AnyShapeStyle(.white.opacity(0.08)), in: shape)
             .overlay(shape.stroke(.white.opacity(strong ? 0.7 : 0.14)))
     }
@@ -80,10 +85,10 @@ struct TileButtonStyle: ButtonStyle {
 struct PageHeader: View {
     var title: String, subtitle: String
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.system(size: 32, weight: .bold, design: .rounded))
-            Text(subtitle).foregroundStyle(Color.secondaryText)
-        }.accessibilityElement(children: .combine)
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title).textCase(.uppercase).font(.poster(84)).frame(height: 74)
+            Text(subtitle).font(.title3).foregroundStyle(Color.secondaryText)
+        }.accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader).reveal(0)
     }
 }
 
@@ -113,3 +118,15 @@ struct TrailingSwitchStyle: ToggleStyle {
         }
     }
 }
+
+/// Sections glide into place one after another when a page opens.
+struct Reveal: ViewModifier {
+    var order: Int
+    @Local var shown = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    func body(content: Content) -> some View {
+        content.opacity(shown ? 1 : 0).offset(y: shown || reduceMotion ? 0 : 22).scaleEffect(shown || reduceMotion ? 1 : 0.985, anchor: .top)
+            .onAppear { withAnimation(.spring(duration: 0.5, bounce: 0.18).delay(Double(order) * 0.05)) { shown = true } }
+    }
+}
+extension View { func reveal(_ order: Int) -> some View { modifier(Reveal(order: order)) } }

@@ -9,63 +9,43 @@ struct HomePage: View {
     @Binding var selectedButton: Int
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack(alignment: .center, spacing: 20) {
-                VStack(alignment: .leading, spacing: 14) {
-                    Label(model.status == .active ? "Active" : "Not running", systemImage: "circle.fill")
-                        .font(.caption.weight(.bold)).foregroundStyle(model.status == .active ? Theme.accent : .white)
-                        .padding(.horizontal, 10).padding(.vertical, 5).background(.white.opacity(0.10), in: Capsule())
-                    Text(model.status.title).font(.system(size: 38, weight: .heavy, design: .rounded))
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text(explanation).font(.title3).foregroundStyle(Color.secondaryText).fixedSize(horizontal: false, vertical: true)
-                    mainButton
+        VStack(alignment: .leading, spacing: 34) {
+            DepthsHero { n in selectedButton = n; go(.buttons) }
+            HStack(alignment: .center, spacing: 24) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Label(model.status.title, systemImage: model.status.symbol).font(.system(size: 24, weight: .bold))
+                        .contentTransition(.symbolEffect(.replace))
+                    Text(explanation).foregroundStyle(Color.secondaryText).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
-                MouseArt(selected: nil) { n in selectedButton = n; go(.buttons) }.padding(.trailing, 14)
-            }.card().animation(.smooth, value: model.status)
-
-            Group {
-                HStack(spacing: 14) {
-                    tile("Buttons", "\(model.config.defaultProfile.mappings.count) gestures", "computermouse.fill", .buttons)
-                    tile("Scrolling", scrollSummary, "scroll.fill", .scrolling)
-                    tile("Apps", model.config.appProfiles.isEmpty ? "None yet" : "\(model.config.appProfiles.count) with own settings", "square.grid.2x2.fill", .apps)
-                }
+                mainButton
+            }.animation(.smooth, value: model.status)
+            HStack(spacing: 0) {
+                figure("\(model.config.defaultProfile.mappings.count)", "gestures", .buttons)
+                rule
+                figure(scrollSettings.smooth ? "Smooth" : "Standard", scrollSettings.reverse ? "scrolling, reversed" : "scrolling", .scrolling)
+                rule
+                figure("\(model.config.appProfiles.count)", "apps with own settings", .apps)
             }
-
-            HStack(alignment: .top, spacing: 14) {
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("Private by design").font(.headline)
-                    Label("Never sees typing, left clicks or right clicks", systemImage: "keyboard")
-                    Label("Never connects to the internet", systemImage: "wifi.slash")
-                    Label("Settings stay in a private file on this Mac", systemImage: "lock.fill")
-                }.card()
-                Toggle(isOn: Binding(get: { model.launchesAtLogin }, set: model.setLaunchAtLogin)) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Open at login").font(.headline)
-                        Text("Starts quietly in the menu bar").foregroundStyle(Color.secondaryText)
-                    }
-                }.toggleStyle(TrailingSwitchStyle()).card().frame(width: 270)
-            }
+            Toggle("Open Scurry at login", isOn: Binding(get: { model.launchesAtLogin }, set: model.setLaunchAtLogin))
+                .toggleStyle(TrailingSwitchStyle())
         }
     }
 
-    private func go(_ p: Page) { withAnimation(.spring(duration: 0.4, bounce: 0.28)) { page = p } }
+    private var rule: some View { Rectangle().fill(.white.opacity(0.22)).frame(width: 1, height: 74).padding(.trailing, 22) }
+    private var scrollSettings: ScrollSettings { model.config.defaultProfile.scroll ?? ScrollSettings() }
 
-    private func tile(_ title: String, _ value: String, _ symbol: String, _ target: Page) -> some View {
+    private func figure(_ value: String, _ label: String, _ target: Page) -> some View {
         Button { go(target) } label: {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    Image(systemName: symbol).font(.system(size: 20, weight: .semibold)).foregroundStyle(Theme.accent).frame(height: 24)
-                    Spacer()
-                    Image(systemName: "arrow.up.right").font(.caption.weight(.bold)).foregroundStyle(Color.secondaryText)
-                }
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.headline)
-                    Text(value).foregroundStyle(Color.secondaryText).lineLimit(1)
-                }
-            }.card()
+            VStack(alignment: .leading, spacing: 0) {
+                Text(value).textCase(.uppercase).font(.poster(66)).lineLimit(1).frame(height: 58)
+                HStack(spacing: 5) { Text(label); Image(systemName: "arrow.right").font(.caption.weight(.bold)).foregroundStyle(Theme.accent) }
+                    .foregroundStyle(Color.secondaryText)
+            }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
         }.buttonStyle(TileButtonStyle())
     }
+
+    private func go(_ p: Page) { withAnimation(.spring(duration: 0.4, bounce: 0.28)) { page = p } }
 
     @ViewBuilder private var mainButton: some View {
         switch model.status {
@@ -79,10 +59,6 @@ struct HomePage: View {
         }
     }
 
-    private var scrollSummary: String {
-        let s = model.config.defaultProfile.scroll ?? ScrollSettings()
-        return (s.smooth ? "Smooth" : "Standard") + (s.reverse ? ", reversed" : "")
-    }
     private var explanation: String {
         switch model.status {
         case .active: "Your buttons, gestures and smooth scrolling are working."
@@ -103,7 +79,7 @@ struct ScrollingPage: View {
         let scroll = Binding(
             get: { profile.wrappedValue.scroll ?? model.config.defaultProfile.scroll ?? ScrollSettings() },
             set: { profile.wrappedValue.scroll = $0 })
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: 28) {
             PageHeader(title: "Scrolling", subtitle: "Applies to mouse wheels only. Your trackpad stays as it is.")
             MotionCurve(settings: scroll.wrappedValue)
             ProfilePicker(profileID: $profileID)
@@ -132,7 +108,7 @@ struct AppsPage: View {
     @Binding var page: Page
     @Binding var profileID: UUID?
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: 28) {
             PageHeader(title: "Apps", subtitle: "Give an app its own buttons or scrolling. Anything you don't change follows All apps.")
             Button("Add an app", systemImage: "plus", action: addApp).buttonStyle(PillButtonStyle(prominent: true))
             Group {
@@ -152,7 +128,7 @@ struct AppsPage: View {
                                 if profileID == p.id { profileID = nil }
                                 withAnimation(.smooth) { model.config.appProfiles.removeAll { $0.id == p.id } }
                             }.labelStyle(.iconOnly)
-                        }.card()
+                        }.card().reveal(1)
                     }
                 }
             }
@@ -185,8 +161,14 @@ struct AppsPage: View {
 struct ApprovalPage: View {
     @EnvironmentObject var model: AppModel
     @Local var name = NSFullUserName()
+    @Environment(\.openURL) private var openURL
+    /// Hidden once approved, until the last month of a licence.
+    private var canAsk: Bool {
+        guard case .approved(let l) = model.approval else { return true }
+        return l.expires.map { Double($0) - Date().timeIntervalSince1970 < 30 * 86_400 } ?? false
+    }
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: 28) {
             PageHeader(title: "Approval", subtitle: "Scurry runs only on Macs the owner has approved.")
             HStack(spacing: 14) {
                 switch model.approval {
@@ -204,88 +186,100 @@ struct ApprovalPage: View {
                     Image(systemName: "xmark.seal.fill").font(.system(size: 30)).foregroundStyle(.yellow)
                     Text(e.explanation).font(.headline)
                 }
-            }.card()
-            VStack(alignment: .leading, spacing: 12) {
-                Text("1. Send a request to the owner").font(.headline)
-                HStack {
-                    TextField("Your name", text: $name).textFieldStyle(.roundedBorder).frame(maxWidth: 260)
-                    if let request = ApprovalRequest(name: name, device: model.deviceCode) {
-                        CopyButton(title: "Copy request", text: TextCode.encode(request))
-                        ShareLink(item: TextCode.encode(request)) { Label("Share", systemImage: "square.and.arrow.up") }.buttonStyle(PillButtonStyle())
+            }.card().reveal(1)
+            if canAsk {
+            VStack(alignment: .leading, spacing: 14) {
+                if let pending = model.pending {
+                    HStack(spacing: 16) {
+                        Image(systemName: "paperplane.fill").font(.system(size: 22, weight: .bold)).frame(width: 52, height: 52).background(Theme.accent, in: Circle())
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("Request sent").font(.title3.bold())
+                            Text("Sent \(pending.sent.formatted(date: .abbreviated, time: .shortened)). Scurry turns on by itself once the admin approves.").foregroundStyle(Color.secondaryText)
+                        }
+                        Spacer(minLength: 0)
+                        Button("Cancel") { model.cancelRequest() }.buttonStyle(PillButtonStyle())
+                        Button("Check now") { Task { await model.checkForAnswer() } }.buttonStyle(PillButtonStyle(prominent: true))
                     }
+                } else {
+                    Text("Ask the admin for approval").font(.title3.bold())
+                    HStack(spacing: 12) {
+                        TextField("Your name", text: $name).textFieldStyle(.roundedBorder).controlSize(.large).frame(maxWidth: 280)
+                        if let request = ApprovalRequest(name: name, device: model.deviceCode) {
+                            let code = TextCode.encode(request)
+                            if Links.mailbox != nil {
+                                Button(model.isSending ? "Sending…" : "Send request", systemImage: "paperplane.fill") { Task { await model.sendRequest(request) } }
+                                    .buttonStyle(PillButtonStyle(prominent: true)).disabled(model.isSending)
+                            }
+                            if let mail = Links.email(subject: "Scurry approval for \(request.name)", body: "Please approve my Mac for Scurry.\n\n\(code)") {
+                                Button("Email request", systemImage: "envelope.fill") { openURL(mail) }.buttonStyle(PillButtonStyle(prominent: Links.mailbox == nil))
+                            }
+                            CopyButton(title: "Copy request", text: code)
+                        }
+                    }
+                    Text("Sends only this name and a code for this Mac: \(model.deviceCode)").font(.caption).foregroundStyle(Color.secondaryText).textSelection(.enabled)
                 }
-                Text("The request holds this name and a code for this Mac: \(model.deviceCode). It does not reveal your serial number.")
-                    .font(.caption).foregroundStyle(Color.secondaryText).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
-            }.card()
-            VStack(alignment: .leading, spacing: 12) {
-                Text("2. Add the approval you get back").font(.headline)
-                HStack {
+            }.card().reveal(2)
+            }
+            VStack(alignment: .leading, spacing: 14) {
+                Text("Received a code or file instead?").font(.headline)
+                HStack(spacing: 12) {
                     Button("Paste approval code", systemImage: "doc.on.clipboard") {
                         model.importLicense(code: NSPasteboard.general.string(forType: .string) ?? "")
-                    }.buttonStyle(PillButtonStyle(prominent: true))
+                    }.buttonStyle(PillButtonStyle())
                     Button("Choose licence file", systemImage: "folder") {
                         let panel = NSOpenPanel()
                         if let t = UTType(filenameExtension: "scurrylicense") { panel.allowedContentTypes = [t] }
                         if panel.runModal() == .OK, let url = panel.url { model.importLicense(from: url) }
                     }.buttonStyle(PillButtonStyle())
                 }
-            }.card()
+            }.card().reveal(3)
         }
     }
 }
 
 struct AuthorPage: View {
-    @Local var appeared = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private static let photo = Bundle.main.url(forResource: "Author", withExtension: "jpg").flatMap(NSImage.init(contentsOf:))
 
     @ViewBuilder private var portrait: some View {
         if let photo = Self.photo { Image(nsImage: photo).resizable().scaledToFill() }
-        else { Text("VR").font(.system(size: 38, weight: .heavy, design: .rounded)) }
+        else { Text("VR").font(.system(size: 38, weight: .heavy)) }
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            VStack(spacing: 0) {
-                LinearGradient(colors: [Theme.base, Theme.accent], startPoint: .topLeading, endPoint: .bottomTrailing)
-                    .frame(height: 130)
-                    .overlay(alignment: .topTrailing) {
-                        Image(systemName: "computermouse.fill").font(.system(size: 150)).foregroundStyle(.white.opacity(0.16))
-                            .rotationEffect(.degrees(18)).offset(x: -24, y: -6)
-                    }.clipped()
-                VStack(spacing: 10) {
-                    CoinSpin {
-                        portrait.frame(width: 124, height: 124).background(Theme.base).clipShape(Circle())
-                        .overlay(Circle().strokeBorder(AngularGradient(colors: [Theme.accent, Theme.surface, Theme.accent], center: .center), lineWidth: 4))
-                    }
-                        .scaleEffect(appeared || reduceMotion ? 1 : 0.5)
-                        .padding(.top, -62).accessibilityHidden(true)
-                    Text("Vijay Raj").font(.system(size: 36, weight: .heavy, design: .rounded))
-                    Text("Sr. Data Engineer and full-stack developer from Chennai").font(.title3).foregroundStyle(Color.secondaryText)
-                    HStack {
-                        Link(destination: Links.linkedIn) { Label("LinkedIn", systemImage: "arrow.up.right") }.buttonStyle(PillButtonStyle(prominent: true))
-                        Link(destination: Links.github) { Label("GitHub", systemImage: "arrow.up.right") }.buttonStyle(PillButtonStyle())
-                    }.padding(.top, 6)
-                }.padding(.bottom, 24)
+        VStack(alignment: .leading, spacing: 28) {
+            HStack(alignment: .center, spacing: 36) {
+                VStack(alignment: .leading, spacing: -34) {
+                    Text("VIJAY"); Text("RAJ")
+                }
+                .font(.poster(210)).lineLimit(1).minimumScaleFactor(0.5)
+                .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 0)
+                CoinSpin {
+                    portrait.frame(width: 270, height: 270).background(Theme.base).clipShape(Circle())
+                        .overlay(Circle().strokeBorder(Theme.accent, lineWidth: 5))
+                }.accessibilityHidden(true)
             }
-            .frame(maxWidth: .infinity)
-            .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-            .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-            .onAppear { withAnimation(.spring(duration: 0.7, bounce: 0.4)) { appeared = true } }
+            .frame(height: 400)
+            HStack {
+                Text("Sr. Data Engineer and full-stack developer from Chennai").font(.title3)
+                Spacer()
+                Link(destination: Links.linkedIn) { Label("LinkedIn", systemImage: "arrow.up.right") }.buttonStyle(PillButtonStyle(prominent: true))
+                Link(destination: Links.github) { Label("GitHub", systemImage: "arrow.up.right") }.buttonStyle(PillButtonStyle())
+            }
 
             HStack(alignment: .top, spacing: 14) {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("About Scurry").font(.headline)
-                    Text("A small, private app that makes an ordinary mouse feel at home on a Mac.").fixedSize(horizontal: false, vertical: true)
+                    Text("Makes an ordinary mouse feel at home on a Mac. It ignores your typing and main clicks. See Privacy for everything it uses.").fixedSize(horizontal: false, vertical: true)
                     Text("Version \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "development")")
                         .foregroundStyle(Color.secondaryText)
-                }.card()
+                }.card().reveal(1)
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Thanks").font(.headline)
                     Text("Inspired by Mac Mouse Fix by Noah Nuebling. Scurry is a separate app, written from scratch, and is not affiliated with it.")
                         .fixedSize(horizontal: false, vertical: true)
                     Link("See Mac Mouse Fix", destination: URL(string: "https://macmousefix.com")!).foregroundStyle(.white).underline()
-                }.card()
+                }.card().reveal(2)
             }
         }
     }

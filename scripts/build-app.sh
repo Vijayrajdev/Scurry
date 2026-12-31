@@ -9,7 +9,9 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$(swift build -c release --show-bin-path)/Scurry" "$APP/Contents/MacOS/"
 cp Resources/Info.plist "$APP/Contents/"
-cp Resources/AppIcon.icns Resources/Author.jpg "$APP/Contents/Resources/"
+# Contact address for the app's email buttons. Kept out of the source; set it in your shell.
+if [ -n "${SCURRY_ADMIN_EMAIL:-}" ]; then plutil -insert ScurryAdminContact -string "$SCURRY_ADMIN_EMAIL" "$APP/Contents/Info.plist"; fi
+cp Resources/AppIcon.icns Resources/Author.jpg Resources/PrivacyInfo.xcprivacy "$APP/Contents/Resources/"
 
 if [ -f "$KEYS/signing.keychain-db" ]; then
   security unlock-keychain -p "$(cat "$KEYS/signing.password")" "$KEYS/signing.keychain-db"

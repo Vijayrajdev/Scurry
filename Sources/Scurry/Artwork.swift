@@ -78,7 +78,8 @@ struct MouseArt: View {
         .scaleEffect(landed || reduceMotion ? 1 : 0.8)
         .onAppear {
             guard !model.playedEntrance, !reduceMotion else { landed = true; return }
-            model.playedEntrance = true
+            // Next turn, so everything on this page still sees the first entrance.
+            Task { model.playedEntrance = true }
             withAnimation(.spring(duration: 0.7, bounce: 0.3)) { landed = true }
             withAnimation(.easeOut(duration: 1.0)) { roll += 4 }
         }
@@ -129,7 +130,7 @@ struct MotionCurve: View {
                 Text("How one notch moves").font(.headline)
                 Spacer()
                 Text(settings.smooth ? "\(Int(32 * settings.speed)) px over \(duration) ms" : "Jumps straight away")
-                    .foregroundStyle(Color.secondaryText).monospacedDigit()
+                    .foregroundStyle(Color.secondaryText).monospacedDigit().contentTransition(.numericText()).animation(.snappy, value: settings)
             }
             GeometryReader { g in
                 let line = path(in: g.size)
@@ -137,9 +138,9 @@ struct MotionCurve: View {
                     line.fill(LinearGradient(colors: [Theme.accent.opacity(0.40), .clear], startPoint: .top, endPoint: .bottom))
                     line.stroke(Theme.accent, style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
                 }
-            }.frame(height: 110).accessibilityHidden(true)
+            }.frame(height: 170).accessibilityHidden(true)
             HStack { Text("Wheel turns"); Spacer(); Text("0.6 seconds") }.font(.caption).foregroundStyle(Color.secondaryText)
-        }.card()
+        }
     }
 
     private var duration: Int {
@@ -170,6 +171,65 @@ struct MotionCurve: View {
             for (i, v) in values.enumerated() where Double(i) <= frames {
                 p.addLine(to: CGPoint(x: size.width * Double(i + 1) / (frames + 1), y: size.height - height * v / peak))
             }
+        }
+    }
+}
+
+/// One light strand trailing from the mouse. `sway` follows the pointer.
+struct Strand: Shape {
+    /// Height of the mouse the strands hang from, as a share of the picture.
+    static let mouseY = 0.60
+    var index: Int
+    var sway: Double
+    var animatableData: Double { get { sway } set { sway = newValue } }
+
+    func path(in r: CGRect) -> Path {
+        let i = Double(index), spread = i / 8
+        let start = CGPoint(x: r.width * 0.72 - 44 + i * 3, y: r.height * Self.mouseY + 90 + i)
+        let end = CGPoint(x: r.width * (0.01 + 0.40 * spread) + sway * (26 + i * 3), y: r.height * (0.76 + 0.24 * abs(sin(i * 1.9 + 0.6))))
+        let wave = sin(i * 2.4) * 46
+        return Path { p in
+            p.move(to: start)
+            p.addCurve(to: end,
+                       control1: CGPoint(x: r.width * 0.56 + wave - sway * 34, y: r.height * 1.02 + wave * 0.3),
+                       control2: CGPoint(x: r.width * (0.18 + 0.3 * spread) + sway * 44, y: r.height * 0.50 + wave * 1.2))
+        }
+    }
+}
+
+/// The signature picture: the name in poster type, with the mouse drifting in front like a deep-sea creature.
+struct DepthsHero: View {
+    var onSelect: (Int) -> Void
+    @EnvironmentObject private var model: AppModel
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Local var drawn = 0.0
+
+    var body: some View {
+        Tilt(degrees: 4) { t in
+            ZStack {
+                Text("SCURRY").font(.poster(360)).lineLimit(1).minimumScaleFactor(0.4)
+                    .foregroundStyle(LinearGradient(colors: [.white, .white.opacity(0.86)], startPoint: .top, endPoint: .bottom))
+                    .frame(height: 440).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top).offset(x: -t.width * 6, y: -t.height * 4 - 88)
+                    .accessibilityLabel("Scurry").accessibilityAddTraits(.isHeader)
+                ZStack {
+                    ForEach(0..<9, id: \.self) { i in
+                        let strand = Strand(index: i, sway: t.width).trim(from: 0, to: drawn)
+                        // A wide faint stroke under a thin bright one reads as glow without a blur filter.
+                        strand.stroke(Theme.accent.opacity(0.16), style: StrokeStyle(lineWidth: 12, lineCap: .round))
+                        strand.stroke(LinearGradient(colors: [Theme.accent.opacity(0.15), Theme.accent, .white], startPoint: .leading, endPoint: .init(x: 0.75, y: 0.4)),
+                                      style: StrokeStyle(lineWidth: i.isMultiple(of: 3) ? 3.5 : 1.6, lineCap: .round))
+                    }
+                }.allowsHitTesting(false).accessibilityHidden(true)
+                GeometryReader { g in
+                    MouseArt(selected: nil, onSelect: onSelect).rotationEffect(.degrees(24))
+                        .position(x: g.size.width * 0.72 + t.width * 10, y: g.size.height * Strand.mouseY + t.height * 8)
+                }
+            }
+        }
+        .frame(height: 400)
+        .onAppear {
+            // Read before the mouse marks the entrance as played.
+            if model.playedEntrance || reduceMotion { drawn = 1 } else { withAnimation(.easeOut(duration: 1.1)) { drawn = 1 } }
         }
     }
 }

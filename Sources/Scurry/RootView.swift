@@ -2,7 +2,7 @@ import ScurryCore
 import SwiftUI
 
 enum Page: String, CaseIterable, Identifiable {
-    case home = "Home", buttons = "Buttons", scrolling = "Scrolling", apps = "Apps", approval = "Approval", admin = "Admin", support = "Support", author = "Author"
+    case home = "Home", buttons = "Buttons", scrolling = "Scrolling", apps = "Apps", approval = "Approval", admin = "Admin", privacy = "Privacy", support = "Support", author = "Author"
     var id: Self { self }
     var symbol: String {
         switch self {
@@ -12,6 +12,7 @@ enum Page: String, CaseIterable, Identifiable {
         case .apps: "square.grid.2x2.fill"
         case .approval: "checkmark.seal.fill"
         case .admin: "key.fill"
+        case .privacy: "hand.raised.fill"
         case .support: "heart.fill"
         case .author: "person.crop.circle.fill"
         }
@@ -30,8 +31,8 @@ struct RootView: View {
         HStack(spacing: 0) {
             if !model.hidesSidebar { sidebar.transition(.move(edge: .leading).combined(with: .opacity)) }
             ScrollView {
-                content.padding(.init(top: 44, leading: 12, bottom: 28, trailing: 28))
-                    .frame(maxWidth: 820, alignment: .topLeading).frame(maxWidth: .infinity)
+                content.padding(.init(top: 48, leading: 34, bottom: 40, trailing: 44))
+                    .frame(maxWidth: 940, alignment: .topLeading).frame(maxWidth: .infinity)
             }
             .id(page)
             .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: 14)))
@@ -58,15 +59,10 @@ struct RootView: View {
     }
 
     private var sidebar: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 9) {
-                Image(systemName: "computermouse.fill").font(.system(size: 16, weight: .bold)).foregroundStyle(.white)
-                    .frame(width: 32, height: 32).background(Theme.accent, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                Text("Scurry").font(.system(size: 17, weight: .heavy, design: .rounded))
-            }.padding(.leading, 8).padding(.bottom, 16)
+        VStack(alignment: .leading, spacing: 7) {
             ForEach(Page.allCases.filter { $0 != .admin || model.isOwner }) { p in
                 Button { withAnimation(reduceMotion ? nil : .spring(duration: 0.4, bounce: 0.28)) { page = p } } label: {
-                    HStack(spacing: 10) { Image(systemName: p.symbol).frame(width: 20).foregroundStyle(page == p ? Theme.accent : .white); Text(p.rawValue) }
+                    HStack(spacing: 10) { Image(systemName: p.symbol).symbolEffect(.bounce, options: .speed(1.4), value: page == p).frame(width: 20).foregroundStyle(page == p ? Theme.accent : .white); Text(p.rawValue) }
                         .font(.system(size: 14, weight: page == p ? .bold : .medium))
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, 12).padding(.vertical, 10)
@@ -82,11 +78,11 @@ struct RootView: View {
                 .accessibilityAddTraits(page == p ? .isSelected : [])
             }
             Spacer()
-            Label(model.status.title, systemImage: model.status.symbol).font(.caption)
+            Label(model.status.shortTitle, systemImage: model.status.symbol).font(.callout).help(model.status.title)
                 .foregroundStyle(Color.secondaryText).padding(.horizontal, 10)
         }
-        .padding(.init(top: 44, leading: 10, bottom: 14, trailing: 10))
-        .frame(width: 196)
+        .padding(.init(top: 54, leading: 12, bottom: 18, trailing: 12))
+        .frame(width: 200)
         .glass(RoundedRectangle(cornerRadius: 22, style: .continuous))
         .padding(10)
     }
@@ -99,6 +95,7 @@ struct RootView: View {
         case .apps: AppsPage(page: $page, profileID: $profileID)
         case .approval: ApprovalPage()
         case .admin: if model.isOwner { AdminPage() }
+        case .privacy: PrivacyPage()
         case .support: SupportPage()
         case .author: AuthorPage()
         }

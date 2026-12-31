@@ -159,6 +159,13 @@ extension SnapPosition {
 }
 
 extension AppModel.Status {
+    var shortTitle: String {
+        switch self {
+        case .active: "On"
+        case .paused: "Paused"
+        default: "Needs attention"
+        }
+    }
     var title: String {
         switch self {
         case .active: "Scurry is on"

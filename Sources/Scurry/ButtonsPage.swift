@@ -11,7 +11,7 @@ struct ButtonsPage: View {
 
     var body: some View {
         let profile = model.profile(profileID)
-        VStack(alignment: .leading, spacing: 18) {
+        VStack(alignment: .leading, spacing: 28) {
             PageHeader(title: "Buttons", subtitle: profile.wrappedValue.bundleID == nil
                 ? "Pick a button, then choose what each gesture does. Left and right click never change."
                 : "These replace the All apps settings while \(profile.wrappedValue.name) is in front.")
@@ -31,10 +31,7 @@ struct ButtonsPage: View {
                 Spacer(minLength: 0)
                 ProfilePicker(profileID: $profileID)
             }
-            HStack(alignment: .center, spacing: 22) {
-                MouseArt(selected: selected, onSelect: select)
-                GesturePad(button: selected, profile: profile)
-            }.card()
+            GestureMap(button: selected, profile: profile, onSelect: select)
         }
         .sheet(isPresented: $detecting) { DetectSheet { select($0) } }
     }
@@ -43,29 +40,51 @@ struct ButtonsPage: View {
     private func buttons(_ p: Profile) -> [Int] { Set([2, 3, 4, selected] + p.mappings.map(\.button)).sorted() }
 }
 
-/// The page's main control: each tile sits in the direction you drag, with click in the middle.
-struct GesturePad: View {
+/// The page's main control. The mouse sits in the middle and a strand of light runs to
+/// each drag action, in the direction you would drag.
+struct GestureMap: View {
     var button: Int
     @Binding var profile: Profile
+    var onSelect: (Int) -> Void
     @EnvironmentObject var model: AppModel
 
     var body: some View {
-        Group {
-            VStack(spacing: 10) {
-                HStack(spacing: 10) { Color.clear; tile(.dragUp); Color.clear }.frame(height: 88)
-                HStack(spacing: 10) { tile(.dragLeft); tile(.click); tile(.dragRight) }.frame(height: 88)
-                HStack(spacing: 10) { tile(.doubleClick); tile(.dragDown); tile(.hold) }.frame(height: 88)
-            }
+        VStack(spacing: 28) {
+            GeometryReader { g in
+                let c = CGPoint(x: g.size.width / 2, y: g.size.height / 2)
+                let ends: [(Trigger, CGPoint)] = [
+                    (.dragUp, CGPoint(x: c.x, y: 36)), (.dragDown, CGPoint(x: c.x, y: g.size.height - 36)),
+                    (.dragLeft, CGPoint(x: 100, y: c.y)), (.dragRight, CGPoint(x: g.size.width - 100, y: c.y))]
+                ZStack {
+                    ForEach(ends, id: \.0) { t, end in
+                        ForEach(0..<3, id: \.self) { i in
+                            Tendril(end: end, bend: Double(i - 1) * 34)
+                                .stroke(action(t).0 == nil ? .white.opacity(0.18) : Theme.accent.opacity(i == 1 ? 1 : 0.5),
+                                        style: StrokeStyle(lineWidth: i == 1 ? 3 : 1.4, lineCap: .round, dash: action(t).0 == nil ? [3, 7] : []))
+                        }
+                    }
+                    MouseArt(selected: button, onSelect: onSelect).scaleEffect(0.78).position(c)
+                    ForEach(ends, id: \.0) { t, end in tile(t).frame(width: 196, height: 72).position(end) }
+                }
+            }.frame(height: 390)
+            HStack(spacing: 18) { tile(.click); tile(.doubleClick); tile(.hold) }.frame(height: 72)
         }
     }
 
+    /// The action in effect, and whether it comes from All apps.
+    private func action(_ t: Trigger) -> (Action?, Bool) {
+        func find(_ p: Profile) -> Action? { p.mappings.last { $0.button == button && $0.trigger == t }?.action }
+        if let own = find(profile) { return (own, false) }
+        let inherited = profile.bundleID == nil ? nil : find(model.config.defaultProfile)
+        return (inherited, inherited != nil)
+    }
+
     private func tile(_ t: Trigger) -> some View {
-        let own = profile.mappings.last { $0.button == button && $0.trigger == t }?.action
-        let inherited = profile.bundleID == nil ? nil : model.config.defaultProfile.mappings.last { $0.button == button && $0.trigger == t }?.action
-        return ActionMenu(action: Binding(get: { own }, set: { set(t, $0) })) {
-            GestureTile(trigger: t, action: own ?? inherited, isInherited: own == nil && inherited != nil)
+        let (current, inherited) = action(t)
+        return ActionMenu(action: Binding(get: { inherited ? nil : current }, set: { set(t, $0) })) {
+            GestureTile(trigger: t, action: current, isInherited: inherited)
         }
-        .accessibilityLabel("\(buttonName(button)), \(t.title): \((own ?? inherited)?.title ?? "not set")")
+        .accessibilityLabel("\(buttonName(button)), \(t.title): \(current?.title ?? "not set")")
     }
 
     private func set(_ t: Trigger, _ action: Action?) {
@@ -79,17 +98,36 @@ struct GesturePad: View {
 struct GestureTile: View {
     var trigger: Trigger, action: Action?, isInherited: Bool
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
-        VStack(spacing: 5) {
-            Image(systemName: action?.symbol ?? "plus").font(.system(size: 18, weight: .semibold))
-                .foregroundStyle(action == nil ? Color.secondaryText : Theme.accent).contentTransition(.symbolEffect(.replace)).frame(height: 22)
-            Text(action?.title ?? "Not set").font(.system(size: 12, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
-            Label(isInherited ? "From All apps" : trigger.title, systemImage: trigger.symbol).font(.system(size: 11)).foregroundStyle(Color.secondaryText).lineLimit(1)
+        let shape = Capsule()
+        HStack(spacing: 11) {
+            Image(systemName: action?.symbol ?? "plus").font(.system(size: 17, weight: .bold))
+                .foregroundStyle(.white).contentTransition(.symbolEffect(.replace))
+                .frame(width: 44, height: 44).background(action == nil ? .white.opacity(0.12) : Theme.accent, in: Circle())
+            VStack(alignment: .leading, spacing: 2) {
+                Text(action?.title ?? "Not set").contentTransition(.opacity).font(.system(size: 14, weight: .bold)).lineLimit(1).minimumScaleFactor(0.75)
+                Text(isInherited ? "From All apps" : trigger.title).font(.system(size: 11)).foregroundStyle(Color.secondaryText).lineLimit(1)
+            }
+            Spacer(minLength: 0)
         }
-        .padding(.horizontal, 6).frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Theme.surface.opacity(action == nil ? 0.06 : trigger == .click ? 0.50 : 0.28), in: shape)
-        .overlay(shape.strokeBorder(.white.opacity(action == nil ? 0.22 : 0.16), style: StrokeStyle(lineWidth: 1, dash: action == nil ? [5, 4] : [])))
-        .contentShape(shape).opacity(isInherited ? 0.7 : 1)
+        .padding(.horizontal, 14).frame(maxWidth: .infinity, maxHeight: .infinity)
+        // Opaque, so the strands end cleanly at its edge.
+        .background { shape.fill(Theme.base); shape.fill(.white.opacity(action == nil ? 0.06 : 0.14)) }
+        .overlay(shape.strokeBorder(.white.opacity(0.2)))
+        .contentShape(shape).opacity(isInherited ? 0.8 : 1)
+    }
+}
+
+/// A curved line of light from the centre of the map to one action.
+struct Tendril: Shape {
+    var end: CGPoint, bend: Double
+    func path(in r: CGRect) -> Path {
+        let c = CGPoint(x: r.midX, y: r.midY), dx = end.x - c.x, dy = end.y - c.y, l = max(hypot(dx, dy), 1)
+        let nx = -dy / l * bend, ny = dx / l * bend
+        return Path { p in
+            p.move(to: c)
+            p.addCurve(to: end, control1: CGPoint(x: c.x + dx * 0.45 + nx, y: c.y + dy * 0.45 + ny),
+                       control2: CGPoint(x: c.x + dx * 0.7 - nx, y: c.y + dy * 0.7 - ny))
+        }
     }
 }
 
@@ -145,7 +183,7 @@ struct SheetFrame<Content: View>: View {
     @ViewBuilder var content: Content
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text(title).font(.system(size: 20, weight: .bold, design: .rounded))
+            Text(title).font(.system(size: 20, weight: .bold))
             content
         }
         .padding(24).frame(width: 460).foregroundStyle(.white).tint(Theme.accent).background(Theme.base)
@@ -193,7 +231,7 @@ struct KeySheet: View {
 
     var body: some View {
         SheetFrame(title: "Press a keyboard shortcut") {
-            Text(combo?.label ?? "Waiting for keys…").font(.system(size: 26, weight: .semibold, design: .rounded))
+            Text(combo?.label ?? "Waiting for keys…").font(.system(size: 26, weight: .semibold))
                 .frame(maxWidth: .infinity).padding(.vertical, 22).glass(RoundedRectangle(cornerRadius: 16))
             HStack { Spacer()
                 Button("Cancel") { dismiss() }
