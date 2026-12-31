@@ -44,11 +44,14 @@ Your trackpad keeps working as it always has.
 
 1. Download `Scurry.zip` from the [latest release](https://github.com/Vijayrajdev/Scurry/releases/latest).
 2. Double-click the file to unzip it, then drag **Scurry** into your **Applications** folder.
-3. Open Scurry. macOS says **Apple could not verify** that it's free of malware. You'll see this because Scurry isn't registered with Apple. Click **Done**, not **Move to Trash**.
+3. Open Scurry. macOS says **Apple could not verify** that it's free of malware. Click **Done**, not **Move to Trash**.
 4. Open **System Settings > Privacy & Security** and scroll down to **Security**. Next to the message about Scurry, click **Open Anyway**.
 5. Confirm with your password or Touch ID, then click **Open Anyway** again if macOS asks.
 
-You'll need to do steps 3 to 5 again each time you download a new version.
+> [!NOTE]
+> **Why does macOS show this warning?** Apple checks apps only from developers in its paid program, and Scurry isn't in it. The warning doesn't mean macOS found a problem. Download Scurry only from [this page](https://github.com/Vijayrajdev/Scurry/releases/latest), so you know you have the real one.
+>
+> You'll need to do steps 3 to 5 again each time you download a new version.
 
 ### 2. Get approved
 
