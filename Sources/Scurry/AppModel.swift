@@ -28,7 +28,8 @@ import SwiftUI
     let isOwner = !AppModel.isTestCopy && !ownerPublicKey.isEmpty && (try? OwnerVault().publicKey()) == ownerPublicKey
     /// A copy built with `build-app.sh --test`. It acts like a new person's Mac, with its own settings and no Admin page.
     static let isTestCopy = Bundle.main.bundleIdentifier?.hasSuffix(".test") == true
-    let deviceCode = DeviceCode.current() ?? "unavailable"
+    /// The test copy has a code of its own, so on the Admin page it's a separate person who can be removed.
+    let deviceCode = DeviceCode.current().map { AppModel.isTestCopy ? DeviceCode.make(from: "test:" + $0) : $0 } ?? "unavailable"
     let engine = InputEngine()
     private let runner = ActionRunner()
     private let pointer = PointerSpeed()
@@ -157,6 +158,10 @@ import SwiftUI
         if TextCode.decodeLicense(text) != nil { requestedPage = .approval; importLicense(code: text) }
         else if TextCode.decodeRequest(text) == nil { message = "That link is damaged. Copy the whole message it came in, then paste it into Scurry." }
         else if isOwner { requestedPage = .admin; openedRequest = text }
+        else if Self.isTestCopy, let real = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.vijayrajdev.scurry") {
+            // Both copies are on the owner's Mac, and only one can receive links. Requests belong to the real app.
+            NSWorkspace.shared.open([url], withApplicationAt: real, configuration: NSWorkspace.OpenConfiguration())
+        }
         else { message = "That link is a request for the owner of Scurry, so it can't be opened here." }
     }
 

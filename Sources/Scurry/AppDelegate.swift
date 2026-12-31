@@ -39,6 +39,8 @@ import SwiftUI
     func application(_ application: NSApplication, open urls: [URL]) {
         guard model != nil else { waitingLinks += urls; return }
         urls.prefix(1).forEach(model.open)
+        // The test copy passes requests on, so it stays out of the way.
+        if AppModel.isTestCopy, model.requestedPage == nil, model.message == nil { return }
         showWindow()
     }
 
