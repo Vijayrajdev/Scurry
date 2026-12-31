@@ -11,7 +11,6 @@ struct PrivacyPage: View {
                     fact("macwindow", "Which app is in front", "To apply that app's settings.")
                     fact("rectangle.lefthalf.filled", "The front window's position", "Only at the moment you snap it.")
                     fact("keyboard", "Keys in the shortcut recorder", "Only while the recorder is open.")
-                    fact("network", "The internet", "Only to send your approval request and collect the answer.")
                 }.card().reveal(1)
                 VStack(alignment: .leading, spacing: 16) {
                     Text("What the admin can see").font(.title3.bold())
@@ -28,7 +27,7 @@ struct PrivacyPage: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text("Good to know").font(.headline)
                 Text("macOS's Accessibility permission is broad: it would let an app do more than this. Scurry uses it only for the things listed here. It ignores your typing, left clicks and right clicks, and has no analytics.")
-                Text("Requests are encrypted on your Mac, and only the admin's Mac can open them. The mailbox that passes them on sees scrambled data and, like any website, your internet address.")
+                Text("Scurry never connects to the internet. You send the approval request yourself, and approvals are checked on this Mac.")
             }.fixedSize(horizontal: false, vertical: true).card()
         }
     }

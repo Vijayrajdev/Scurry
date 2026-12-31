@@ -29,40 +29,13 @@ struct AdminPage: View {
     @Local var latest: ApprovalRecord? = nil
     @Local var history: [ApprovalRecord] = []
     @Local var problem: String? = nil
-    @Local var inbox: [IncomingRequest] = []
-    @Local var isLoading = false
 
     var body: some View {
         let request = TextCode.decodeRequest(text)
         VStack(alignment: .leading, spacing: 28) {
             PageHeader(title: "Admin", subtitle: "Only you can see this page. It uses the private key on this Mac.")
-            if Links.mailbox != nil {
-                VStack(alignment: .leading, spacing: 16) {
-                    HStack(spacing: 12) {
-                        Text("\(inbox.count)").font(.poster(56)).frame(height: 46).contentTransition(.numericText())
-                        Text(inbox.count == 1 ? "request waiting" : "requests waiting").font(.title3)
-                        Spacer()
-                        durationPicker
-                        Button(isLoading ? "Checking…" : "Refresh", systemImage: "arrow.clockwise") { Task { await loadInbox() } }
-                            .buttonStyle(PillButtonStyle()).disabled(isLoading)
-                    }
-                    ForEach(inbox) { r in
-                        Divider()
-                        HStack(spacing: 14) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(r.request.name).font(.title3.bold())
-                                Text(r.request.device).font(.system(.caption, design: .monospaced)).foregroundStyle(Color.secondaryText)
-                            }
-                            Spacer()
-                            Button("Remove") { Task { await answer(r, approve: false) } }.buttonStyle(PillButtonStyle())
-                            Button("Approve", systemImage: "checkmark") { Task { await answer(r, approve: true) } }.buttonStyle(PillButtonStyle(prominent: true))
-                        }.transition(.opacity)
-                    }
-                }.card().reveal(1)
-                    .task { while !Task.isCancelled { await loadInbox(); try? await Task.sleep(for: .seconds(60)) } }
-            }
             VStack(alignment: .leading, spacing: 12) {
-                Text(Links.mailbox == nil ? "Approve someone" : "Approve from a code").font(.headline)
+                Text("Approve someone").font(.headline)
                 HStack {
                     TextField("Paste the request code you were sent", text: $text).textFieldStyle(.roundedBorder)
                     Button("Paste") { text = NSPasteboard.general.string(forType: .string) ?? "" }
@@ -89,7 +62,7 @@ struct AdminPage: View {
                     }.transition(.move(edge: .top).combined(with: .opacity))
                 }
                 if let problem { Label(problem, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.yellow) }
-            }.card().reveal(2)
+            }.card().reveal(1)
 
             Text("Approved Macs").font(.headline).padding(.top, 4)
             if history.isEmpty { Text("Nobody yet.").foregroundStyle(Color.secondaryText) }
@@ -104,7 +77,7 @@ struct AdminPage: View {
                     Button("Renew", systemImage: "arrow.clockwise") {
                         if let q = ApprovalRequest(name: r.license.name, device: r.license.device) { withAnimation(.smooth) { latest = nil; text = TextCode.encode(q) } }
                     }.buttonStyle(PillButtonStyle())
-                }.card().reveal(3)
+                }.card().reveal(2)
             }
             Text("An approval can't be withdrawn before it ends, so choose a short period if you're unsure.").font(.caption).foregroundStyle(Color.secondaryText)
         }
@@ -115,23 +88,6 @@ struct AdminPage: View {
         Picker("Approve for", selection: $days) {
             Text("30 days").tag(30); Text("90 days").tag(90); Text("1 year").tag(365); Text("Forever").tag(0)
         }.fixedSize()
-    }
-
-    private func loadInbox() async {
-        guard let url = Links.mailbox, !isLoading else { return }
-        isLoading = true; defer { isLoading = false }
-        do { let new = try await Mailbox(url: url).inbox(OwnerVault()); withAnimation(.smooth) { inbox = new; problem = nil } }
-        catch { problem = error.localizedDescription }
-    }
-
-    private func answer(_ r: IncomingRequest, approve: Bool) async {
-        guard let url = Links.mailbox else { return }
-        do {
-            var blob: String?
-            if approve { blob = try r.seal(license: OwnerVault().approve(r.request, days: days == 0 ? nil : days).file); reload() }
-            try await Mailbox(url: url).answer(id: r.id, blob: blob, as: OwnerVault())
-            withAnimation(.smooth) { inbox.removeAll { $0.id == r.id }; problem = nil }
-        } catch { problem = error.localizedDescription }
     }
 
     private func approve(_ request: ApprovalRequest) {

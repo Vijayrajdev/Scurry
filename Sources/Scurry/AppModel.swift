@@ -17,11 +17,6 @@ import SwiftUI
     @Published var message: String?
     @Published var hidesSidebar = false
 
-    /// Set while a request is waiting for the admin.
-    @Published private(set) var pending: PendingRequest?
-    @Published private(set) var isSending = false
-    private var lastCheck = Date.distantPast
-    private var pendingURL: URL { licenseURL.deletingLastPathComponent().appendingPathComponent("pending-request.json") }
     /// The 3D entrance plays once per window, not on every page change.
     var playedEntrance = false
     /// Set to open the window on a particular page.
@@ -75,7 +70,6 @@ import SwiftUI
         let trusted = AXIsProcessTrusted()
         if trusted != hasPermission { hasPermission = trusted }
         if case .approved(let l) = approval, !l.isCurrent(at: Date()) { approval = .rejected(.expired) }
-        if pending != nil, Date().timeIntervalSince(lastCheck) > 60 { Task { await checkForAnswer(quietly: true) } }
         var approved = false
         if case .approved = approval { approved = true }
         let shouldRun = approved && trusted && !isPaused
@@ -104,9 +98,6 @@ import SwiftUI
 
     private func loadLicense() {
         if let data = try? Data(contentsOf: licenseURL) { approval = check(data) }
-        pending = (try? Data(contentsOf: pendingURL)).flatMap { try? JSONDecoder().decode(PendingRequest.self, from: $0) }
-        // The mailbox forgets requests after a month.
-        if let sent = pending?.sent, Date().timeIntervalSince(sent) > 30 * 86_400 { cancelRequest() }
         refresh()
     }
 
@@ -115,38 +106,6 @@ import SwiftUI
         case .success(let l): .approved(l)
         case .failure(let e): .rejected(e)
         }
-    }
-
-    /// Encrypts the request for the admin and leaves it in the mailbox.
-    func sendRequest(_ request: ApprovalRequest) async {
-        guard let url = Links.mailbox, !isSending else { return }
-        isSending = true; defer { isSending = false }
-        do {
-            let (new, blob) = try PendingRequest.make(request, ownerKey: ownerMailboxKey)
-            // Saved first: without the reply key an answer could never be opened.
-            try PrivateFile.write(JSONEncoder().encode(new), to: pendingURL)
-            do { try await Mailbox(url: url).send(id: new.id, blob: blob) } catch { try? FileManager.default.removeItem(at: pendingURL); throw error }
-            lastCheck = Date()
-            withAnimation(.smooth) { pending = new }
-        } catch { message = error.localizedDescription }
-    }
-
-    func checkForAnswer(quietly: Bool = false) async {
-        guard let url = Links.mailbox, let current = pending else { return }
-        lastCheck = Date()
-        do {
-            guard let blob = try await Mailbox(url: url).check(id: current.id) else {
-                if !quietly { message = "The admin hasn't answered yet. Scurry keeps checking while it is open." }
-                return
-            }
-            importLicense(try current.open(blob))
-            cancelRequest()
-        } catch { if !quietly { message = error.localizedDescription } }
-    }
-
-    func cancelRequest() {
-        try? FileManager.default.removeItem(at: pendingURL)
-        withAnimation(.smooth) { pending = nil }
     }
 
     func importLicense(from url: URL) {

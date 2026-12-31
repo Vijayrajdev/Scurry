@@ -27,12 +27,12 @@ Needs macOS 14 or later on Apple silicon. The sidebar and buttons use Liquid Gla
 
 1. Unzip `Scurry.zip` and move Scurry to Applications.
 2. Open it. macOS blocks it the first time because it isn't notarized by Apple. Go to System Settings > Privacy & Security and choose **Open Anyway**.
-3. On the Approval page, enter your name and send your request.
-4. On the Home page, open Accessibility settings and allow Scurry. It turns on once you're approved.
+3. On the Approval page, enter your name, copy your request and send it to the owner. Paste the approval code you get back.
+4. On the Home page, open Accessibility settings and allow Scurry. It turns on once it's both approved and allowed.
 
 ## For the owner
 
-**To approve someone**, open the Admin page, choose how long the approval lasts and click Approve. The page appears only on a Mac that has your private key. You can also paste a request code there, or use the commands below.
+**To approve someone**, open the Admin page, paste their request code, choose how long the approval lasts and click Approve. Then send back the approval code. The page appears only on a Mac that has your private key. You can also use the commands below.
 
 Only the Xcode Command Line Tools are needed to build. To show email buttons in the app, set `SCURRY_ADMIN_EMAIL` in your shell before building. The address isn't stored in the source.
 
@@ -44,17 +44,8 @@ Only the Xcode Command Line Tools are needed to build. To show email buttons in 
 | Approve someone for a year | `scripts/approve.sh "Name" DEVICE-CODE` |
 | Approve someone for 30 days | `scripts/approve.sh "Name" DEVICE-CODE 30` |
 | Run the app tests | `swift test` |
-| Run the mailbox tests | `cd mailbox && npm test` |
 
 Your keys are in `~/.scurry-keys`, outside this repository. **Back that folder up and never share it.** Anyone who has it can approve users, and if you lose it you must issue every licence again.
-
-### Set up the mailbox
-
-Requests travel through a small service in [`mailbox/`](mailbox), which you host on Vercel. Until it is set up, the app offers copy and paste instead.
-
-1. In Vercel, import this repository as a new project and set **Root Directory** to `mailbox`.
-2. In the project's Storage tab, add an Upstash Redis database and connect it.
-3. Redeploy, then put `https://YOUR-PROJECT.vercel.app/api/mailbox` in `Sources/Scurry/Links.swift` as `mailbox` and rebuild the app.
 
 ## Security and privacy
 
@@ -64,11 +55,10 @@ Requests travel through a small service in [`mailbox/`](mailbox), which you host
 | Which app is in front | To apply that app's settings |
 | The front window's position | Only when you snap it |
 | Keys in the shortcut recorder | Only while the recorder is open |
-| The internet | Only to send an approval request, collect the answer, and load the owner's inbox |
 
 **The admin sees** the name someone types and a code for their Mac. **The admin can't see** clicks, scrolling, typing, screens, files, apps or settings, and can't control anyone's Mac.
 
-- **Requests** are encrypted on the sender's Mac (HPKE) and only the owner's key opens them. Answers open only on the Mac that asked. The mailbox stores scrambled data for up to 30 days, and a hash of the sender's internet address for an hour to limit abuse.
+- **No internet use.** Scurry has no networking code. People send their request to the owner themselves.
 - **Licences** are Ed25519 signatures tied to one Mac and checked offline.
 - **The app** uses the Hardened Runtime with no exceptions, asks for no entitlements, and includes a privacy manifest. Its files are readable only by the current user.
 

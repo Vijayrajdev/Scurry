@@ -256,39 +256,22 @@ struct ApprovalPage: View {
             }.card().reveal(1)
             if canAsk {
             VStack(alignment: .leading, spacing: 14) {
-                if let pending = model.pending {
-                    HStack(spacing: 16) {
-                        Image(systemName: "paperplane.fill").font(.system(size: 22, weight: .bold)).frame(width: 52, height: 52).background(Theme.accent, in: Circle())
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text("Request sent").font(.title3.bold())
-                            Text("Sent \(pending.sent.formatted(date: .abbreviated, time: .shortened)). Scurry turns on by itself once the admin approves.").foregroundStyle(Color.secondaryText)
+                Text("Ask the admin for approval").font(.title3.bold())
+                HStack(spacing: 12) {
+                    TextField("Your name", text: $name).textFieldStyle(.roundedBorder).controlSize(.large).frame(maxWidth: 280)
+                    if let request = ApprovalRequest(name: name, device: model.deviceCode) {
+                        let code = TextCode.encode(request)
+                        if let mail = Links.email(subject: "Scurry approval for \(request.name)", body: "Please approve my Mac for Scurry.\n\n\(code)") {
+                            Button("Email request", systemImage: "envelope.fill") { openURL(mail) }.buttonStyle(PillButtonStyle(prominent: true))
                         }
-                        Spacer(minLength: 0)
-                        Button("Cancel") { model.cancelRequest() }.buttonStyle(PillButtonStyle())
-                        Button("Check now") { Task { await model.checkForAnswer() } }.buttonStyle(PillButtonStyle(prominent: true))
+                        CopyButton(title: "Copy request", text: code, prominent: Links.adminContact == nil)
                     }
-                } else {
-                    Text("Ask the admin for approval").font(.title3.bold())
-                    HStack(spacing: 12) {
-                        TextField("Your name", text: $name).textFieldStyle(.roundedBorder).controlSize(.large).frame(maxWidth: 280)
-                        if let request = ApprovalRequest(name: name, device: model.deviceCode) {
-                            let code = TextCode.encode(request)
-                            if Links.mailbox != nil {
-                                Button(model.isSending ? "Sending…" : "Send request", systemImage: "paperplane.fill") { Task { await model.sendRequest(request) } }
-                                    .buttonStyle(PillButtonStyle(prominent: true)).disabled(model.isSending)
-                            }
-                            if let mail = Links.email(subject: "Scurry approval for \(request.name)", body: "Please approve my Mac for Scurry.\n\n\(code)") {
-                                Button("Email request", systemImage: "envelope.fill") { openURL(mail) }.buttonStyle(PillButtonStyle(prominent: Links.mailbox == nil))
-                            }
-                            CopyButton(title: "Copy request", text: code)
-                        }
-                    }
-                    Text("Sends only this name and a code for this Mac: \(model.deviceCode)").font(.caption).foregroundStyle(Color.secondaryText).textSelection(.enabled)
                 }
+                Text("Send it to the admin. It holds only this name and a code for this Mac: \(model.deviceCode)").font(.caption).foregroundStyle(Color.secondaryText).textSelection(.enabled)
             }.card().reveal(2)
             }
             VStack(alignment: .leading, spacing: 14) {
-                Text("Received a code or file instead?").font(.headline)
+                Text(canAsk ? "Got your approval?" : "Got a new approval?").font(.headline)
                 HStack(spacing: 12) {
                     Button("Paste approval code", systemImage: "doc.on.clipboard") {
                         model.importLicense(code: NSPasteboard.general.string(forType: .string) ?? "")

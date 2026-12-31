@@ -210,27 +210,3 @@ import Testing
         #expect(TextCode.decodeRequest("hello") == nil)
     }
 }
-
-@Suite struct SealedTests {
-    let request = ApprovalRequest(name: "Asha", device: DeviceCode.make(from: "TEST"))!
-    func vault() throws -> (OwnerVault, URL) {
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        let v = OwnerVault(folder: dir); try v.createKey(); try v.createMailboxKey(); return (v, dir)
-    }
-    @Test func onlyTheRightPeopleCanOpenMessages() throws {
-        let (owner, a) = try vault(), (stranger, b) = try vault()
-        defer { try? FileManager.default.removeItem(at: a); try? FileManager.default.removeItem(at: b) }
-        let (pending, blob) = try PendingRequest.make(request, ownerKey: owner.mailboxPublicKey())
-        #expect(!String(decoding: Data(base64Encoded: blob)!, as: UTF8.self).contains("Asha"))
-        #expect(stranger.open(id: pending.id, blob: blob) == nil)
-        let incoming = try #require(owner.open(id: pending.id, blob: blob))
-        #expect(incoming.request == request)
-
-        let sealed = try incoming.seal(license: owner.approve(incoming.request, days: 30).file)
-        let license = try LicenseCodec.verify(pending.open(sealed), publicKey: owner.publicKey(), device: request.device, now: Date()).get()
-        #expect(license.name == "Asha")
-        let (other, _) = try PendingRequest.make(request, ownerKey: owner.mailboxPublicKey())
-        #expect(throws: (any Error).self) { try other.open(sealed) }
-        #expect(owner.open(id: "x", blob: "garbage") == nil)
-    }
-}

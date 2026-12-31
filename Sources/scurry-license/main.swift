@@ -17,11 +17,6 @@ do {
     switch CommandLine.arguments.dropFirst().first {
     case "keygen":
         try vault.createKey()
-        try vault.createMailboxKey()
-    case "mailbox-keygen":
-        try vault.createMailboxKey()
-    case "mailbox-key":
-        print(try vault.mailboxPublicKey())
     case "public-key":
         print(try vault.publicKey())
     case "device":
@@ -39,6 +34,6 @@ do {
         try vault.approve(request, days: days).file.write(to: URL(fileURLWithPath: out), options: .atomic)
         print("Licence for \(request.name) written to \(out)" + (days.map { ", valid for \($0) days" } ?? ", never expires"))
     default:
-        print("Usage: scurry-license keygen | mailbox-keygen | public-key | mailbox-key | device | issue --name NAME --device CODE --out FILE [--days N | --forever]")
+        print("Usage: scurry-license keygen | public-key | device | issue --name NAME --device CODE --out FILE [--days N | --forever]")
     }
 } catch { fail("Error: \(error.localizedDescription)") }

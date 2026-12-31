@@ -8,5 +8,4 @@ dist/
 *.p12
 *.keychain-db
 .vscode/
-.vercel/
 .env*
