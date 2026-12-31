@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self'">
+<title>Open in Scurry</title>
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box;margin:0}
+body{min-height:100vh;display:grid;place-items:center;padding:32px 24px;color:#fff;background:radial-gradient(circle at 100% 0,#f000d88c,transparent 55%),radial-gradient(circle at 0 100%,#f000d84d,transparent 50%),#35006F;font:17px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main{width:100%;max-width:520px}
+h1{font-size:clamp(52px,14vw,92px);line-height:.92;font-weight:900;font-stretch:condensed;letter-spacing:-.03em;margin-bottom:20px}
+p{color:#ffffffd9}
+.row{display:flex;flex-wrap:wrap;gap:12px;margin:28px 0}
+a.b,button{font:600 17px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#fff;padding:16px 26px;border-radius:99px;border:1px solid #ffffff40;background:#ffffff1f;text-decoration:none;cursor:pointer}
+a.b{background:#D100BC;border-color:#ffffff73}
+a.b:hover,button:hover{filter:brightness(1.15)}
+:focus-visible{outline:3px solid #fff;outline-offset:3px}
+small{display:block;font-size:14px;color:#ffffffc7}
+small a{color:#fff}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1 id="title">Scurry</h1>
+<p id="text">A menu bar app that makes an ordinary mouse feel at home on a Mac.</p>
+<div class="row">
+<a class="b" id="open" href="https://github.com/Vijayrajdev/Scurry">Get Scurry</a>
+<button id="copy" type="button" hidden>Copy instead</button>
+</div>
+<small id="help" hidden>Nothing happened? You need Scurry on this Mac, version 1.3 or later. <a href="https://github.com/Vijayrajdev/Scurry/releases/latest">Download it</a>, or click <b>Copy instead</b> and paste into Scurry. Your code stays in this browser and isn't sent to this website.</small>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+function show() {
+  const m = /^#(request|approval)=([A-Za-z0-9_-]{40,8000})$/.exec(location.hash);
+  if (!m) return;
+  const link = "scurry://" + m[1] + "/" + m[2];
+  $("title").textContent = m[1] === "approval" ? "You're approved" : "Approval request";
+  $("text").textContent = m[1] === "approval" ? "Open this in Scurry on the Mac you asked for, and you're done." : "Open this in Scurry on the owner's Mac to review it.";
+  $("open").textContent = "Open Scurry"; $("open").href = link;
+  $("copy").hidden = $("help").hidden = false;
+  $("copy").onclick = async () => {
+    try { await navigator.clipboard.writeText(location.href); $("copy").textContent = "Copied"; }
+    catch { $("copy").textContent = "Copy this page's address"; }
+  };
+  location.href = link;
+}
+addEventListener("hashchange", show); show();
+</script>
+</body>
+</html>
