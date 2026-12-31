@@ -56,7 +56,8 @@ li{counter-increment:n;display:grid;grid-template-columns:64px 1fr;padding-block
 li:last-child{border-bottom:1px solid var(--line)}
 li::before{content:counter(n);font-weight:900;font-stretch:50%;font-size:44px;line-height:1;color:#FF8CF2}
 li b{font-size:21px;line-height:1.3}
-li p{margin-top:4px}
+li p{margin-top:4px}li p+p{margin-top:12px}li strong{color:#fff;font-weight:600}
+li p.why{margin-top:18px;font-size:16px;padding:16px 20px;border-radius:16px;background:#ffffff14;border:1px solid var(--line)}
 .setup .b{margin-top:28px}
 .private{margin-top:var(--gap);padding:clamp(32px,6vw,72px);border-radius:32px;background:radial-gradient(80% 120% at 100% 0,#f000d866,transparent 70%),#ffffff14;border:1px solid var(--line);display:grid;grid-template-columns:5fr 7fr;gap:24px clamp(32px,5vw,72px)}
 .private p+p{margin-top:14px}
@@ -134,11 +135,15 @@ footer span{margin-right:auto}
 
   <section class="wrap setup" id="setup">
     <div>
-      <h2>Set up in four steps</h2>
+      <h2>Set up in five steps</h2>
       <a class="b" href="https://github.com/Vijayrajdev/Scurry#set-up-scurry">Read the full guide</a>
     </div>
     <ol>
-      <li><div><b>Install it</b><p>Unzip Scurry and move it to Applications. The first time, macOS asks you to allow it in Privacy &amp; Security.</p></div></li>
+      <li><div><b>Install it</b><p>Download Scurry, unzip it and drag it into Applications.</p></div></li>
+      <li><div><b>Allow it to open</b>
+        <p>Open Scurry. macOS says <strong>Apple could not verify</strong> it. Click <strong>Done</strong>, not Move to Trash.</p>
+        <p>Go to <strong>System Settings &gt; Privacy &amp; Security</strong>, scroll down to Security and click <strong>Open Anyway</strong>. Confirm with your password or Touch ID.</p>
+        <p class="why"><strong>Why the warning?</strong> Apple checks apps only from developers in its paid program, and Scurry isn't in it. It doesn't mean macOS found a problem. You'll see it again each time you download a new version.</p></div></li>
       <li><div><b>Ask for approval</b><p>Send a request from the app. You get a link back by email.</p></div></li>
       <li><div><b>Click the link</b><p>It opens Scurry, and your Mac is approved.</p></div></li>
       <li><div><b>Turn it on</b><p>Allow Scurry in Accessibility settings, then pick the scrolling you like.</p></div></li>
