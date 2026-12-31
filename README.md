@@ -44,8 +44,11 @@ Your trackpad keeps working as it always has.
 
 1. Download `Scurry.zip` from the [latest release](https://github.com/Vijayrajdev/Scurry/releases/latest).
 2. Double-click the file to unzip it, then drag **Scurry** into your **Applications** folder.
-3. Open Scurry. macOS will say it can't check the app, because Scurry isn't registered with Apple. Close the message.
-4. Open **System Settings > Privacy & Security**, scroll down to the message about Scurry and click **Open Anyway**. You only do this once.
+3. Open Scurry. macOS says **Apple could not verify** that it's free of malware. You'll see this because Scurry isn't registered with Apple. Click **Done**, not **Move to Trash**.
+4. Open **System Settings > Privacy & Security** and scroll down to **Security**. Next to the message about Scurry, click **Open Anyway**.
+5. Confirm with your password or Touch ID, then click **Open Anyway** again if macOS asks.
+
+You'll need to do steps 3 to 5 again each time you download a new version.
 
 ### 2. Get approved
 
@@ -94,7 +97,7 @@ The **Privacy** page in the app lists everything Scurry can access.
 
 | Problem | What to do |
 |---|---|
-| macOS won't open Scurry | Follow step 4 of [Install it](#1-install-it). **Open Anyway** appears only after you've tried to open the app. |
+| macOS says "Apple could not verify" Scurry | Follow steps 3 to 5 of [Install it](#1-install-it). **Open Anyway** appears only for about an hour after you try to open the app, so try again if it's missing. |
 | The approval link doesn't open Scurry | Copy the whole message. In Scurry, open **Approval** and click **Paste approval**. |
 | Scurry says the approval is for a different Mac | An approval works only on the Mac that sent the request, so send a new request from this one. |
 | Scurry says it can't check your approval | Connect to the internet, open **Approval** and click **Check now**. |
