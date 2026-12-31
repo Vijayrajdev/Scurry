@@ -1,0 +1,27 @@
+#!/bin/bash
+# Builds dist/Scurry.app. Add --zip to also make a file you can send to approved users.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+KEYS="$HOME/.scurry-keys"
+swift build -c release --product Scurry
+APP=dist/Scurry.app
+rm -rf "$APP"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+cp "$(swift build -c release --show-bin-path)/Scurry" "$APP/Contents/MacOS/"
+cp Resources/Info.plist "$APP/Contents/"
+cp Resources/AppIcon.icns Resources/Author.jpg "$APP/Contents/Resources/"
+
+if [ -f "$KEYS/signing.keychain-db" ]; then
+  security unlock-keychain -p "$(cat "$KEYS/signing.password")" "$KEYS/signing.keychain-db"
+  ID=$(security find-identity -p codesigning "$KEYS/signing.keychain-db" | awk '/Scurry Local Signing/ {print $2; exit}')
+  codesign --force --options runtime --timestamp=none --keychain "$KEYS/signing.keychain-db" --sign "$ID" "$APP"
+else
+  echo "No signing certificate found, so using a temporary signature. macOS will ask for Accessibility permission again after every build."
+  codesign --force --options runtime --sign - "$APP"
+fi
+codesign --verify --strict "$APP"
+echo "Built $APP"
+if [ "${1:-}" = "--zip" ]; then
+  ditto -c -k --keepParent "$APP" dist/Scurry.zip
+  echo "Packed dist/Scurry.zip"
+fi

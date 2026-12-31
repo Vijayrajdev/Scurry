@@ -1,0 +1,10 @@
+.build/
+dist/
+.DS_Store
+# Never commit signing material or issued licences
+*.scurrylicense
+*.key
+*.pem
+*.p12
+*.keychain-db
+.vscode/
