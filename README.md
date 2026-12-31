@@ -14,7 +14,7 @@
   <img src="https://img.shields.io/badge/macOS-14%2B-F000D8?style=flat-square&labelColor=35006F" alt="macOS 14 or later">
   <img src="https://img.shields.io/badge/chip-Apple%20silicon-F000D8?style=flat-square&labelColor=35006F" alt="Apple silicon">
   <img src="https://img.shields.io/badge/price-free-F000D8?style=flat-square&labelColor=35006F" alt="Free">
-  <img src="https://img.shields.io/badge/internet%20use-none-F000D8?style=flat-square&labelColor=35006F" alt="No internet use">
+  <img src="https://img.shields.io/badge/tracking-none-F000D8?style=flat-square&labelColor=35006F" alt="No tracking">
   <img src="https://img.shields.io/badge/built%20with-Swift-F000D8?style=flat-square&labelColor=35006F&logo=swift&logoColor=white" alt="Built with Swift">
 </p>
 
@@ -35,7 +35,7 @@ Your trackpad keeps working as it always has.
 ## Before you start
 
 - You need a Mac with **Apple silicon** (M1 or later) and **macOS 14** or later. To check, open the Apple menu and choose **About This Mac**.
-- Scurry is free, but **the owner approves each Mac**. You send a request from the app and get a code back, so allow some time for the reply.
+- Scurry is free, but **the owner approves each Mac**. You send a request from the app and get a link back, so allow some time for the reply.
 
 ## Set up Scurry
 
@@ -48,9 +48,9 @@ Your trackpad keeps working as it always has.
 
 ### 2. Get approved
 
-1. In Scurry, open the **Approval** page. Enter your name and a short message.
+1. In Scurry, open the **Approval** page. Enter your name, your email and a short message.
 2. Click **Email request**, then send the email that opens. You can also click **Copy request** and send it to the owner another way.
-3. When the reply arrives, copy the approval code and click **Paste approval code**.
+3. When the reply arrives, click the link in it on the same Mac, then click **Open Scurry**. That's it.
 
 ### 3. Turn it on
 
@@ -77,14 +77,15 @@ After that, click the mouse icon in the menu bar to change the main settings.
 ## How it works
 
 <p align="center">
-  <img src="docs/architecture.svg" alt="Your mouse's wheel and extra buttons go to Scurry, which runs only on your Mac. It turns them into smooth scrolling, shortcuts, window snapping and macros for your apps. Your settings and approval stay on your Mac, and Scurry doesn't use the internet." width="100%">
+  <img src="docs/architecture.svg" alt="Your mouse's wheel and extra buttons go to Scurry, which runs only on your Mac. It turns them into smooth scrolling, shortcuts, window snapping and macros for your apps. Your settings are saved on your Mac, and your approval is checked about once an hour." width="100%">
 </p>
 
 ## Your privacy
 
-- **Scurry doesn't use the internet.** Your settings stay on your Mac.
+- **Your settings, clicks and typing stay on your Mac.** There's no tracking.
+- **Scurry goes online for one thing.** About once an hour it downloads a small public list from GitHub to check that your approval is still valid. It sends nothing about you, though GitHub sees your internet address, as any website does. You can be offline for up to 14 days.
 - **It doesn't record what you type or what's on your screen.** It reads keys only while you're recording a shortcut.
-- **The owner sees only what you send:** your name, your message and a code for your Mac.
+- **The owner sees only what you send:** your name, your email, your message and a code for your Mac.
 
 The **Privacy** page in the app lists everything Scurry can access.
 
@@ -93,13 +94,19 @@ The **Privacy** page in the app lists everything Scurry can access.
 | Problem | What to do |
 |---|---|
 | macOS won't open Scurry | Follow step 4 of [Install it](#1-install-it). **Open Anyway** appears only after you've tried to open the app. |
-| The approval code doesn't work | Copy the whole code. It works only on the Mac that sent the request, so send a new request from this one. |
+| The approval link doesn't open Scurry | Copy the whole message. In Scurry, open **Approval** and click **Paste approval**. |
+| Scurry says the approval is for a different Mac | An approval works only on the Mac that sent the request, so send a new request from this one. |
+| Scurry says it can't check your approval | Connect to the internet, open **Approval** and click **Check now**. |
 | Scurry says it needs permission, but it's already on | In Accessibility settings, remove Scurry with the **−** button, then add it again. |
 | The menu bar icon is missing | Open Scurry again from Applications, then turn on **Show icon in the menu bar** on the Home page. |
 | The mouse feels wrong | Click the menu bar icon and choose **Pause** to go back to normal. |
 
 **To remove Scurry**, quit it and drag it from Applications to the Trash.
 
+## Contributing
+
+Ideas, bug reports and code are welcome. Start with the [contributing guide](CONTRIBUTING.md).
+
 ## Licence
 
-Made by [Vijay Raj](https://vijayraj.vercel.app). © 2026 Vijay Raj, all rights reserved. You can use Scurry for free on an approved Mac. You may read the source code, but copying, changing or sharing it needs permission. See [LICENSE](LICENSE).
+Made by [Vijay Raj](https://vijayraj.vercel.app). © 2026 Vijay Raj, all rights reserved. You can use Scurry for free on an approved Mac. You may read the source code, and change it to contribute. Any other copying or sharing needs permission. See [LICENSE](LICENSE).

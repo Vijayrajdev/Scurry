@@ -265,3 +265,65 @@ import Testing
         #expect(p.cancel() == [.ended]); #expect(p.isIdle)
     }
 }
+
+@Suite struct RemovalTests {
+    let device = DeviceCode.make(from: "A"), now = Date(timeIntervalSince1970: 1_800_000_000)
+    func vault() throws -> OwnerVault {
+        let v = OwnerVault(folder: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)); try v.createKey(); return v
+    }
+    @Test func linksCarryRequestsAndApprovals() throws {
+        let v = try vault(); defer { try? FileManager.default.removeItem(at: v.folder) }
+        for name in ["Asha", "Zoë 🐭??>>", "அருண்"] {
+            let r = try #require(ApprovalRequest(name: name, device: device, email: " a.b+c@example.com "))
+            #expect(r.email == "a.b+c@example.com")
+            #expect(TextCode.decodeRequest("Hi,\n\(TextCode.link(r))\nThanks!") == r)
+            let link = try #require(try v.approve(r, days: 30, now: now).record.link)
+            #expect(link.count < 700); #expect(URL(string: link) != nil)
+            for text in [link, "Click <\(link)>.", link.replacingOccurrences(of: "https://vijayrajdev.github.io/Scurry/#approval=", with: "scurry://approval/")] {
+                let file = try #require(TextCode.decodeLicense(text))
+                #expect(try LicenseCodec.verify(file, publicKey: v.publicKey(), device: device, now: now).get().name == name)
+            }
+            #expect(TextCode.decodeRequest(link) == nil)
+        }
+    }
+    @Test(arguments: ["a@b", "a b@c.com", "a@b.com?bcc=x@y.com", "a@b.com,c@d.com", "a@b.com\nBcc: x@y.com", ""])
+    func badReplyAddressesAreDropped(address: String) { #expect(ApprovalRequest(name: "A", device: device, email: address)?.email == nil) }
+
+    @Test func removingAndAllowingAgain() throws {
+        let v = try vault(); defer { try? FileManager.default.removeItem(at: v.folder) }
+        let r = try #require(ApprovalRequest(name: "A", device: device)), pub = try v.publicKey()
+        let first = try v.approve(r, days: 30, now: now).record.license, second = try v.approve(r, days: 30, now: now + 60).record.license
+        var people = ApprovedPerson.list(try v.history(), removed: try v.removedIDs())
+        #expect(people.count == 1); #expect(people[0].record.license == second); #expect(!people[0].isRemoved)
+        try v.setRemoved(true, licenses: people[0].licenseIDs)
+        #expect(try !v.removalsArePublished())
+        let sent = try v.signedRemovals(now: now)
+        let list = try #require(RemovalList.verified(sent.data, publicKey: pub))
+        for l in [first, second] { #expect(RemovalPolicy.problem(for: l, list: list, lastCheck: now, now: now) == .removed) }
+        try v.markPublished(issued: sent.issued); #expect(try v.removalsArePublished())
+        // A new approval works at once, and allowing someone again clears the old ones.
+        let third = try v.approve(r, days: 30, now: now + 120).record.license
+        #expect(RemovalPolicy.problem(for: third, list: list, lastCheck: now, now: now) == nil)
+        try v.setRemoved(false, licenses: [first.id, second.id])
+        // A change made while an older list was being sent still counts as unpublished.
+        try v.markPublished(issued: sent.issued); #expect(try !v.removalsArePublished())
+        let next = try v.signedRemovals(now: now - 9999)
+        #expect(next.issued > sent.issued)
+        #expect(RemovalList.verified(next.data, publicKey: pub)?.ids == [])
+        people = ApprovedPerson.list(try v.history(), removed: try v.removedIDs()); #expect(!people[0].isRemoved)
+    }
+    @Test func forgedListsAreIgnored() throws {
+        let key = Curve25519.Signing.PrivateKey(), pub = key.publicKey.rawRepresentation.base64EncodedString()
+        let list = RemovalList(issued: 1, ids: ["x"])
+        #expect(RemovalList.verified(try list.signed(with: key), publicKey: pub) == list)
+        #expect(RemovalList.verified(try list.signed(with: Curve25519.Signing.PrivateKey()), publicKey: pub) == nil)
+        // A licence can't pose as a list.
+        #expect(RemovalList.verified(try LicenseCodec.sign(License(name: "A", device: device, issued: now, expires: nil), with: key), publicKey: pub) == nil)
+        #expect(RemovalList.verified(Data("404: Not Found".utf8), publicKey: pub) == nil)
+    }
+    @Test func worksOfflineForTwoWeeks() {
+        let l = License(name: "A", device: device, issued: now, expires: nil)
+        #expect(RemovalPolicy.problem(for: l, list: nil, lastCheck: now, now: now + 13 * 86_400) == nil)
+        #expect(RemovalPolicy.problem(for: l, list: nil, lastCheck: now, now: now + 15 * 86_400) == .needsCheck)
+    }
+}

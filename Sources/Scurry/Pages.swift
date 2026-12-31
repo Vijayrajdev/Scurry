@@ -239,6 +239,7 @@ struct AppsPage: View {
 struct ApprovalPage: View {
     @EnvironmentObject var model: AppModel
     @Local var name = NSFullUserName()
+    @AppStorage("replyEmail") private var email = ""
     @Local var note = "Hi! Please approve my Mac for Scurry. Thank you."
     @Environment(\.openURL) private var openURL
     /// Hidden once approved, until the last month of a licence.
@@ -264,29 +265,34 @@ struct ApprovalPage: View {
                 case .rejected(let e):
                     Image(systemName: "xmark.seal.fill").face(.system(size: 30)).foregroundStyle(.yellow)
                     Text(e.explanation).face(.headline)
+                    if e == .needsCheck { Spacer(); Button(model.isChecking ? "Checking…" : "Check now", systemImage: "arrow.clockwise") { model.checkRemovals() }.buttonStyle(PillButtonStyle(prominent: true)).disabled(model.isChecking) }
                 }
             }.card().reveal(1)
             if canAsk {
             VStack(alignment: .leading, spacing: 14) {
                 Text("Ask the admin for approval").face(.title3.bold())
                 HStack(spacing: 12) {
-                    InputField(prompt: "Your name", text: $name, symbol: "person.fill").sized(width: 300)
-                    if let request = ApprovalRequest(name: name, device: model.deviceCode) {
-                        let code = TextCode.encode(request)
-                        if let mail = Links.email(subject: "Scurry approval for \(request.name)", body: "\(note.prefix(2000))\n\nMy request code:\n\(code)") {
-                            Button("Email request", systemImage: "envelope.fill") { openURL(mail) }.buttonStyle(PillButtonStyle(prominent: true))
-                        }
-                        CopyButton(title: "Copy request", text: "\(note.prefix(2000))\n\n\(code)")
-                    }
+                    InputField(prompt: "Your name", text: $name, symbol: "person.fill")
+                    InputField(prompt: "Your email, for the reply", text: $email, symbol: "envelope.fill")
                 }
                 NoteField(label: "Your message to the admin", text: $note, height: 84)
-                Text("Sends your name, your message and a code for this Mac: \(model.deviceCode)").face(.caption).foregroundStyle(Color.secondaryText).textSelection(.enabled)
+                HStack(spacing: 12) {
+                    if let request = ApprovalRequest(name: name, device: model.deviceCode, email: email) {
+                        let link = TextCode.link(request)
+                        if let mail = Links.email(subject: "Scurry approval for \(request.name)", body: "\(note.prefix(2000))\n\nOpen this link on the Mac where you approve people:\n\(link)") {
+                            Button("Email request", systemImage: "envelope.fill") { openURL(mail) }.buttonStyle(PillButtonStyle(prominent: true))
+                        }
+                        CopyButton(title: "Copy request", text: "\(note.prefix(2000))\n\n\(link)")
+                    }
+                }
+                Text("Sends your name, your email if you add it, your message and a code for this Mac: \(model.deviceCode)").face(.caption).foregroundStyle(Color.secondaryText).textSelection(.enabled)
             }.card().reveal(2)
             }
             VStack(alignment: .leading, spacing: 14) {
                 Text(canAsk ? "Got your approval?" : "Got a new approval?").face(.headline)
+                Text("Click the link in the reply. If it doesn't open Scurry, copy the whole message and paste it here.").foregroundStyle(Color.secondaryText)
                 HStack(spacing: 12) {
-                    Button("Paste approval code", systemImage: "doc.on.clipboard") {
+                    Button("Paste approval", systemImage: "doc.on.clipboard") {
                         model.importLicense(code: NSPasteboard.general.string(forType: .string) ?? "")
                     }.buttonStyle(PillButtonStyle())
                     Button("Choose licence file", systemImage: "folder") {

@@ -34,6 +34,19 @@ import SwiftUI
     private let pointer = PointerSpeed()
     private let store: ConfigStore
     private let licenseURL: URL
+    private let removalsURL: URL
+    private var removals: RemovalList?
+    private var nextCheck = Date.distantPast
+    @Published private(set) var isChecking = false
+    /// A request link the owner opened, waiting for the Admin page.
+    @Published var openedRequest: String?
+    private var lastCheck: Date {
+        get {
+            if let d = UserDefaults.standard.object(forKey: "approvalChecked") as? Date { return d }
+            let now = Date(); UserDefaults.standard.set(now, forKey: "approvalChecked"); return now
+        }
+        set { UserDefaults.standard.set(newValue, forKey: "approvalChecked") }
+    }
     private var saveTask: Task<Void, Never>?
     private var frontmost: String?
     private var observers: [NSObjectProtocol] = []
@@ -42,6 +55,7 @@ import SwiftUI
         let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent(Self.isTestCopy ? "Scurry Test" : "Scurry")
         store = ConfigStore(url: dir.appendingPathComponent("config.json"))
         licenseURL = dir.appendingPathComponent("license.scurrylicense")
+        removalsURL = dir.appendingPathComponent("removed.json")
         config = store.load()
         engine.onAction = { [runner] in runner.run($0) }
         engine.attachDisplayLink()
@@ -75,7 +89,11 @@ import SwiftUI
     private func refresh() {
         let trusted = AXIsProcessTrusted()
         if trusted != hasPermission { hasPermission = trusted }
-        if case .approved(let l) = approval, !l.isCurrent(at: Date()) { approval = .rejected(.expired) }
+        if case .approved(let l) = approval {
+            if !l.isCurrent(at: Date()) { approval = .rejected(.expired) }
+            else if let e = removalProblem(l) { approval = .rejected(e) }
+        }
+        if Date() > nextCheck { checkRemovals() }
         var approved = false
         if case .approved = approval { approved = true }
         pointer.apply(approved && !isPaused ? config.pointerSpeed : nil)
@@ -108,13 +126,43 @@ import SwiftUI
     // MARK: Approval
 
     private func loadLicense() {
-        if let data = try? Data(contentsOf: licenseURL) { approval = check(data) }
+        if removals == nil, let data = try? Data(contentsOf: removalsURL) { removals = RemovalList.verified(data, publicKey: ownerPublicKey) }
+        if let data = try? Data(contentsOf: licenseURL) { let a = check(data); if a != approval { withAnimation(.smooth) { approval = a } } }
         refresh()
+    }
+
+    /// The owner's own Mac holds the key, so it can't be shut out.
+    private func removalProblem(_ l: License) -> LicenseError? {
+        isOwner ? nil : RemovalPolicy.problem(for: l, list: removals, lastCheck: lastCheck, now: Date())
+    }
+
+    /// Looks for the newest removed list, about once an hour. Macs without a licence have nothing to check, so they stay offline.
+    func checkRemovals() {
+        guard !isOwner, !isChecking, FileManager.default.fileExists(atPath: licenseURL.path) else { nextCheck = Date() + 60; return }
+        isChecking = true
+        Task {
+            let data = await RemovalFeed.download()
+            isChecking = false
+            guard let data, let list = RemovalList.verified(data, publicKey: ownerPublicKey), list.issued >= removals?.issued ?? 0 else { nextCheck = Date() + 600; return }
+            nextCheck = Date() + 3600; lastCheck = Date()
+            if list != removals { removals = list; try? PrivateFile.write(data, to: removalsURL) }
+            loadLicense()
+        }
+    }
+
+    /// Links from the approval web page. A request only fills in the Admin page; approving still takes a click.
+    func open(_ url: URL) {
+        guard url.scheme == "scurry" else { return }
+        let text = url.absoluteString
+        if TextCode.decodeLicense(text) != nil { requestedPage = .approval; importLicense(code: text) }
+        else if TextCode.decodeRequest(text) == nil { message = "That link is damaged. Copy the whole message it came in, then paste it into Scurry." }
+        else if isOwner { requestedPage = .admin; openedRequest = text }
+        else { message = "That link is a request for the owner of Scurry, so it can't be opened here." }
     }
 
     private func check(_ data: Data) -> Approval {
         switch LicenseCodec.verify(data, publicKey: ownerPublicKey, device: deviceCode, now: Date()) {
-        case .success(let l): .approved(l)
+        case .success(let l): removalProblem(l).map(Approval.rejected) ?? .approved(l)
         case .failure(let e): .rejected(e)
         }
     }
@@ -125,15 +173,16 @@ import SwiftUI
     }
 
     func importLicense(code: String) {
-        guard let data = TextCode.decodeLicense(code) else { message = "There is no approval code in that text. Copy the owner's whole message and try again."; return }
+        guard let data = TextCode.decodeLicense(code) else { message = "There is no approval in that text. Copy the owner's whole message and try again."; return }
         importLicense(data)
     }
 
     private func importLicense(_ data: Data) {
         let result = check(data)
-        if case .rejected(let e) = result { message = e.explanation; return }
+        if case .rejected(let e) = result, e != .needsCheck { message = e.explanation; return }
         do { try PrivateFile.write(data, to: licenseURL) } catch { message = "The licence could not be saved: \(error.localizedDescription)"; return }
         withAnimation(.smooth) { approval = result }
+        nextCheck = .distantPast
         refresh()
     }
 
@@ -168,6 +217,8 @@ extension LicenseError {
         case .unreadable: "This is not a valid Scurry licence file."
         case .badSignature: "This licence was not signed by the owner of Scurry, or it has been changed."
         case .wrongDevice: "This licence was issued for a different Mac."
+        case .removed: "The owner has ended this Mac's approval. You can ask for a new one below."
+        case .needsCheck: "Scurry hasn't been able to check your approval for \(RemovalPolicy.offlineDays) days. Connect to the internet to carry on."
         case .expired: "This licence has expired or is not valid yet. Ask the owner for a new one."
         }
     }

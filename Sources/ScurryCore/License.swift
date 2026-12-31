@@ -23,6 +23,8 @@ public struct License: Codable, Equatable, Sendable {
 
 public enum LicenseError: Error, Equatable, Sendable {
     case unreadable, badSignature, wrongDevice, expired
+    /// The owner ended it early, or that couldn't be checked for too long.
+    case removed, needsCheck
 }
 
 /// Offline approval: an Ed25519 signature over a licence that names one Mac.
@@ -31,8 +33,9 @@ public enum LicenseCodec {
     private static let context = Data("Scurry-License-v1\n".utf8)
 
     public static func sign(_ license: License, with key: Curve25519.Signing.PrivateKey) throws -> Data {
-        let payload = try JSONEncoder.pretty.encode(license)
-        return try JSONEncoder.pretty.encode(Envelope(payload: payload, signature: key.signature(for: context + payload)))
+        // Compact, because it travels inside a link.
+        let payload = try JSONEncoder().encode(license)
+        return try JSONEncoder().encode(Envelope(payload: payload, signature: key.signature(for: context + payload)))
     }
 
     public static func verify(_ data: Data, publicKey: String, device: String, now: Date) -> Result<License, LicenseError> {

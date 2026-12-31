@@ -6,9 +6,10 @@ Vijay Raj ("the owner").
 
 1. Permission. If the owner has approved your Mac, you may install and run
    Scurry on that Mac, free of charge, until the approval ends. The approval is
-   personal to you and can't be passed on.
+   personal to you and can't be passed on. The owner may end it at any time.
 
-2. Limits. Without the owner's written permission you may not:
+2. Limits. Except as section 4 allows, without the owner's written permission
+   you may not:
    a. copy, publish, share, sell, rent or sublicense Scurry or its source code;
    b. change Scurry or make other works from it;
    c. remove, bypass or weaken its approval check, or issue approvals; or
@@ -16,16 +17,24 @@ Vijay Raj ("the owner").
    These limits don't apply where the law gives you a right that can't be waived.
 
 3. Source code. Being given access to the source code lets you read it. It gives
-   you no other rights.
+   you no other rights, except as section 4 allows.
 
-4. No warranty. Scurry is provided "as is", without warranty of any kind,
+4. Contributing. You may fork the source code on GitHub, change it, and build
+   and run your changes on your own Mac, only to prepare a contribution to the
+   owner's repository. You may not share the builds or remove or bypass the
+   approval check. When you send a contribution, you confirm that you have the
+   right to do so, you keep your copyright in it, and you give the owner a
+   permanent, worldwide, free right to use, change, share and license it as
+   part of Scurry.
+
+5. No warranty. Scurry is provided "as is", without warranty of any kind,
    express or implied, including fitness for a particular purpose. You use it at
    your own risk.
 
-5. Liability. As far as the law allows, the owner is not liable for any loss or
+6. Liability. As far as the law allows, the owner is not liable for any loss or
    damage that comes from using Scurry or being unable to use it.
 
-6. Ending. These permissions end if you break these terms. You must then stop
+7. Ending. These permissions end if you break these terms. You must then stop
    using Scurry and delete your copies.
 
 For any other permission, contact the owner: https://github.com/Vijayrajdev

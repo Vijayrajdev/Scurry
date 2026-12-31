@@ -21,6 +21,9 @@ do {
         print(try vault.publicKey())
     case "device":
         print(DeviceCode.current() ?? "unavailable")
+    case "removed-list":
+        guard let out = option("--out") else { fail("Usage: scurry-license removed-list --out FILE") }
+        try vault.signedRemovals().data.write(to: URL(fileURLWithPath: out), options: .atomic)
     case "issue":
         guard let name = option("--name"), let device = option("--device")?.uppercased(), let out = option("--out")
         else { fail("Usage: scurry-license issue --name NAME --device CODE --out FILE [--days 365 | --forever]") }
@@ -34,6 +37,6 @@ do {
         try vault.approve(request, days: days).file.write(to: URL(fileURLWithPath: out), options: .atomic)
         print("Licence for \(request.name) written to \(out)" + (days.map { ", valid for \($0) days" } ?? ", never expires"))
     default:
-        print("Usage: scurry-license keygen | public-key | device | issue --name NAME --device CODE --out FILE [--days N | --forever]")
+        print("Usage: scurry-license keygen | public-key | device | removed-list --out FILE | issue --name NAME --device CODE --out FILE [--days N | --forever]")
     }
 } catch { fail("Error: \(error.localizedDescription)") }

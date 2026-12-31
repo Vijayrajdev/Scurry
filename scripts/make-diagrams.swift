@@ -1,8 +1,8 @@
-// Draws docs/architecture.svg, the README diagram. Run: swift scripts/make-architecture.swift
+// Draws docs/architecture.svg and docs/contributing.svg. Run: swift scripts/make-diagrams.swift
 // Letters are outlines, so it looks the same on computers without Apple's fonts.
 import AppKit
 
-let width = 1280.0, height = 640.0
+let width = 1280.0
 func n(_ v: Double) -> String { String(format: "%.1f", v) }
 
 func text(_ s: String, _ x: Double, _ y: Double, _ size: Double, _ weight: NSFont.Weight = .medium, poster: Bool = false, centred: Bool = false, opacity: Double = 1) -> String {
@@ -46,7 +46,7 @@ func link(_ d: String, _ delay: Double) -> String {
     "<path d=\"\(d)\" fill=\"none\" stroke=\"#F000D8\" stroke-width=\"3\" marker-end=\"url(#e)\"/><path class=\"g\" pathLength=\"100\" style=\"animation-delay:\(n(delay))s\" d=\"\(d)\"/>\n"
 }
 
-let body = text("HOW IT WORKS", 60, 118, 88, poster: true)
+let architecture = text("HOW IT WORKS", 60, 118, 88, poster: true)
     // Scurry itself
     + "<rect x=\"316\" y=\"160\" width=\"648\" height=\"420\" rx=\"32\" fill=\"#1E0045\" fill-opacity=\".55\" stroke=\"#F000D8\" stroke-opacity=\".7\" stroke-width=\"2\"/>\n"
     + text("SCURRY", 346, 214, 40, poster: true) + text("runs only on your Mac", 474, 212, 17, opacity: 0.82)
@@ -59,12 +59,13 @@ let body = text("HOW IT WORKS", 60, 118, 88, poster: true)
     + card(1020, 250, 200, 140, "Your apps", ["Safari, Finder", "and the rest"])
     + "<path d=\"M346 445H934\" stroke=\"#fff\" stroke-opacity=\".16\" stroke-width=\"1.5\"/>\n"
     + card(346, 468, 284, 82, "Your settings", ["Saved on this Mac"])
-    + card(646, 468, 284, 82, "Your approval", ["Checked without the internet"])
+    + card(646, 468, 284, 82, "Your approval", ["Checked about once an hour"])
     + text("Your trackpad", 60, 500, 19, .bold) + text("isn't changed", 60, 526, 17, opacity: 0.82)
-    + text("No internet use", 1020, 500, 19, .bold) + text("Everything stays", 1020, 526, 17, opacity: 0.82) + text("on your Mac", 1020, 550, 17, opacity: 0.82)
+    + text("Private", 1020, 500, 19, .bold) + text("Your clicks and typing", 1020, 526, 17, opacity: 0.82) + text("never leave your Mac", 1020, 550, 17, opacity: 0.82)
 
+func save(_ body: String, height: Double, label: String, to file: String) {
 let out = """
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 \(Int(width)) \(Int(height))" role="img" aria-label="How Scurry works">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 \(Int(width)) \(Int(height))" role="img" aria-label="\(label)">
 <style>
 .g{fill:none;stroke:#fff;stroke-width:4;stroke-linecap:round;stroke-dasharray:26 200;stroke-dashoffset:28;opacity:0;animation:run 5s ease-in-out infinite}
 @keyframes run{0%{stroke-dashoffset:28;opacity:0}3%{opacity:1}14%{opacity:1}18%,100%{stroke-dashoffset:-100;opacity:0}}
@@ -81,5 +82,16 @@ let out = """
 \(body)</g>
 </svg>
 """
-try! out.write(to: URL(fileURLWithPath: "docs/architecture.svg"), atomically: true, encoding: .utf8)
-print("Wrote docs/architecture.svg, \(out.utf8.count / 1024) KB")
+try! out.write(to: URL(fileURLWithPath: file), atomically: true, encoding: .utf8)
+print("Wrote \(file), \(out.utf8.count / 1024) KB")
+}
+
+let steps = [("1. Pick", ["An open issue,", "or suggest an idea"]), ("2. Change", ["On your own fork", "and branch"]), ("3. Check", ["Run the tests and", "try it with a mouse"]), ("4. Send", ["Open a pull request", "that says why"])]
+var contributing = text("HELP SCURRY RUN", 60, 128, 98, poster: true)
+for (i, s) in steps.enumerated() {
+    let x = 60 + Double(i) * 300
+    if i > 0 { contributing += link("M\(n(x - 40)) 260H\(n(x - 8))", Double(i) * 0.7) }
+    contributing += card(x, 180, 260, 160, s.0, s.1, accent: i == 0)
+}
+save(architecture, height: 640, label: "How Scurry works", to: "docs/architecture.svg")
+save(contributing, height: 400, label: "How to contribute", to: "docs/contributing.svg")

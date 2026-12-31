@@ -1,3 +1,4 @@
+import ScurryCore
 import SwiftUI
 
 struct PrivacyPage: View {
@@ -15,7 +16,7 @@ struct PrivacyPage: View {
                 }.card().reveal(1)
                 VStack(alignment: .leading, spacing: 16) {
                     Text("What the admin can see").face(.title3.bold())
-                    fact("person.fill", "The name and message you send", "You choose what to write.")
+                    fact("person.fill", "The name, email and message you send", "You choose what to write.")
                     fact("number", "A code for this Mac", "It doesn't reveal your serial number.")
                     Divider()
                     Text("The admin can never see").face(.headline)
@@ -28,7 +29,7 @@ struct PrivacyPage: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text("Good to know").face(.headline)
                 Text("macOS's Accessibility permission is broad: it would let an app do more than this. Scurry uses it only for the things listed here. It ignores your typing, left clicks and right clicks, and has no analytics.")
-                Text("Scurry never connects to the internet. You send the approval request yourself, and approvals are checked on this Mac.")
+                Text("Scurry connects to the internet for one thing: about once an hour, an approved Mac downloads a public list from GitHub to check that its approval hasn't been ended. It sends nothing about you or your Mac, though GitHub sees your internet address, as any website does. It keeps working offline for up to \(RemovalPolicy.offlineDays) days.")
             }.fixedSize(horizontal: false, vertical: true).card()
         }
     }

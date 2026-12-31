@@ -29,8 +29,11 @@ struct AdminPage: View {
     @Local var text = ""
     @Local var days = 365
     @Local var latest: ApprovalRecord? = nil
-    @Local var history: [ApprovalRecord] = []
+    @Local var people: [ApprovedPerson] = []
     @Local var problem: String? = nil
+    @Local var removing: ApprovedPerson? = nil
+    @Local var isPublished = true
+    @Local var isPublishing = false
 
     var body: some View {
         let request = TextCode.decodeRequest(text)
@@ -38,8 +41,9 @@ struct AdminPage: View {
             PageHeader(title: "Admin", subtitle: "Only you can see this page. It uses the private key on this Mac.")
             VStack(alignment: .leading, spacing: 16) {
                 Text("Approve someone").face(.title3.bold())
+                if request == nil { Text("Click the link in their email and their request appears here.").foregroundStyle(Color.secondaryText) }
                 HStack(spacing: 12) {
-                    InputField(prompt: "Request code you were sent", text: $text, symbol: "number", isCode: true)
+                    InputField(prompt: "Or paste their message", text: $text, symbol: "number", isCode: true)
                     Button("Paste", systemImage: "doc.on.clipboard") { withAnimation(.smooth) { text = NSPasteboard.general.string(forType: .string) ?? "" } }
                         .buttonStyle(PillButtonStyle(prominent: request == nil))
                 }
@@ -48,52 +52,83 @@ struct AdminPage: View {
                         Image(systemName: "person.crop.circle.badge.questionmark").face(.system(size: 30)).foregroundStyle(Theme.accent)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(request.name).face(.title3.bold())
+                            Text(request.email ?? "No reply address").face(.callout).foregroundStyle(Color.secondaryText)
                             Text(request.device).face(.caption.mono()).foregroundStyle(Color.secondaryText)
                         }
                         Spacer()
                         durationPicker
-                        Button("Approve", systemImage: "checkmark") { approve(request) }.buttonStyle(PillButtonStyle(prominent: true))
+                        Button(request.email == nil ? "Approve" : "Approve and email", systemImage: "checkmark") { approve(request) }.buttonStyle(PillButtonStyle(prominent: true))
                     }.transition(.opacity)
                 } else if !text.isEmpty {
-                    Label("There is no valid request code in that text.", systemImage: "exclamationmark.triangle.fill").foregroundStyle(.yellow)
+                    Label("There is no valid request in that text.", systemImage: "exclamationmark.triangle.fill").foregroundStyle(.yellow)
                 }
                 if let latest {
                     HStack {
-                        Label("\(latest.license.name) is approved. Send back the approval code.", systemImage: "checkmark.seal.fill")
+                        Label("\(latest.license.name) is approved once they open your link.", systemImage: "checkmark.seal.fill")
                         Spacer()
-                        if let mail = Links.email(to: "", subject: "Your Scurry approval", body: "Hi \(latest.license.name),\n\nYour Mac is approved. In Scurry, open Approval, copy the code below and click Paste approval code.\n\n\(latest.code)") {
-                            Button("Email code", systemImage: "envelope.fill") { openURL(mail) }.buttonStyle(PillButtonStyle())
-                        }
-                        CopyButton(title: "Copy approval code", text: latest.code, prominent: true)
+                        reply(latest, prominent: true)
                     }.transition(.move(edge: .top).combined(with: .opacity))
                 }
-                if let problem { Label(problem, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.yellow) }
+                if let problem { Label(problem, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.yellow).fixedSize(horizontal: false, vertical: true) }
             }.card().reveal(1)
 
-            Text("Approved Macs").face(.headline).padding(.top, 4)
-            if history.isEmpty { Text("Nobody yet.").foregroundStyle(Color.secondaryText) }
-            ForEach(history) { r in
-                HStack(spacing: 14) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(r.license.name).face(.headline)
-                        Text(status(r.license)).face(.caption).foregroundStyle(r.license.isCurrent(at: Date()) ? Color.secondaryText : .yellow)
-                    }
-                    Spacer()
-                    CopyButton(title: "Copy code", text: r.code)
-                    Button("Renew", systemImage: "arrow.clockwise") {
-                        if let q = ApprovalRequest(name: r.license.name, device: r.license.device) { withAnimation(.smooth) { latest = nil; text = TextCode.encode(q) } }
-                    }.buttonStyle(PillButtonStyle())
-                }.card().reveal(2)
-            }
+            HStack {
+                Text("People").face(.headline)
+                Text("\(people.filter { !$0.isRemoved && $0.record.license.isCurrent(at: Date()) }.count) can use Scurry").foregroundStyle(Color.secondaryText)
+                Spacer()
+                if isPublishing { ProgressView().controlSize(.small); Text("Updating…").foregroundStyle(Color.secondaryText) }
+                else if !isPublished {
+                    Label("Your last change hasn't reached other Macs.", systemImage: "exclamationmark.triangle.fill").foregroundStyle(.yellow)
+                    Button("Try again", systemImage: "arrow.clockwise") { publish() }.buttonStyle(PillButtonStyle(prominent: true))
+                }
+            }.padding(.top, 4)
+            if people.isEmpty { Text("Nobody yet.").foregroundStyle(Color.secondaryText) }
+            ForEach(people) { p in row(p) }
+            Text("Someone you remove loses Scurry within about an hour if they're online, or after \(RemovalPolicy.offlineDays) days if they stay offline. Versions before 1.3 don't check, so ask people to update.")
+                .face(.caption).foregroundStyle(Color.secondaryText).fixedSize(horizontal: false, vertical: true)
             VStack(alignment: .leading, spacing: 12) {
                 Text("Where requests are emailed").face(.title3.bold())
                 InputField(prompt: "Your email address", text: $contact, symbol: "envelope.fill")
                     .onChange(of: contact) { _, new in OwnerVault().contact = new }
                 Text("People see this address when they click Email request. It's added to the app the next time you build it, and is never in the source code.").face(.caption).foregroundStyle(Color.secondaryText)
             }.card().reveal(3)
-            Text("An approval can't be withdrawn before it ends, so choose a short period if you're unsure.").face(.caption).foregroundStyle(Color.secondaryText)
         }
-        .onAppear(perform: reload)
+        .onAppear { reload(); takeRequest() }
+        .onChange(of: model.openedRequest) { _, _ in takeRequest() }
+        .confirmationDialog("Remove \(removing?.record.license.name ?? "")?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), presenting: removing) { p in
+            Button("Remove", role: .destructive) { setRemoved(true, p) }
+        } message: { _ in Text("Scurry will stop working on their Mac. You can allow them again at any time.") }
+    }
+
+    private func row(_ p: ApprovedPerson) -> some View {
+        let l = p.record.license, isCurrent = l.isCurrent(at: Date()), isMine = l.device == model.deviceCode
+        return HStack(spacing: 14) {
+            Circle().fill(p.isRemoved || !isCurrent ? Color.white.opacity(0.3) : Theme.accent).frame(width: 10, height: 10).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(isMine ? "\(l.name) (this Mac)" : l.name).face(.headline)
+                Text([p.isRemoved ? "Removed" : status(l), p.record.email].compactMap { $0 }.joined(separator: ", ")).face(.caption)
+                    .foregroundStyle(isCurrent && !p.isRemoved ? Color.secondaryText : .yellow)
+            }
+            Spacer()
+            if p.isRemoved {
+                Button("Allow again", systemImage: "arrow.uturn.backward") { setRemoved(false, p) }.buttonStyle(PillButtonStyle())
+            } else {
+                if isCurrent { reply(p.record, prominent: false) }
+                Button("Renew", systemImage: "arrow.clockwise") {
+                    if let q = ApprovalRequest(name: l.name, device: l.device, email: p.record.email) { withAnimation(.smooth) { latest = nil; text = TextCode.encode(q) } }
+                }.buttonStyle(PillButtonStyle())
+                if isCurrent && !isMine { Button("Remove", systemImage: "person.fill.xmark") { removing = p }.buttonStyle(PillButtonStyle()) }
+            }
+        }.disabled(isPublishing).card().reveal(2)
+    }
+
+    @ViewBuilder private func reply(_ r: ApprovalRecord, prominent: Bool) -> some View {
+        if prominent, let mail = mail(r) { Button("Email link", systemImage: "envelope.fill") { openURL(mail) }.buttonStyle(PillButtonStyle()) }
+        if let link = r.link { CopyButton(title: "Copy link", text: link, prominent: prominent) }
+    }
+    private func mail(_ r: ApprovalRecord) -> URL? {
+        guard let link = r.link else { return nil }
+        return Links.email(to: r.email ?? "", subject: "Your Scurry approval", body: "Hi \(r.license.name),\n\nYour Mac is approved. Click this link on that Mac to finish:\n\(link)\n\nIf it doesn't open Scurry, copy this whole message. In Scurry, open Approval and click Paste approval.")
     }
 
     private var durationPicker: some View {
@@ -102,19 +137,40 @@ struct AdminPage: View {
         }.fixedSize()
     }
 
+    private func takeRequest() {
+        guard let r = model.openedRequest else { return }
+        model.openedRequest = nil
+        withAnimation(.smooth) { text = r; latest = nil }
+    }
     private func approve(_ request: ApprovalRequest) {
         do {
             let record = try OwnerVault().approve(request, days: days == 0 ? nil : days).record
             withAnimation(.spring(duration: 0.45, bounce: 0.25)) { latest = record; text = ""; problem = nil }
             reload()
+            if record.email != nil, let mail = mail(record) { openURL(mail) }
         } catch { problem = error.localizedDescription }
     }
+    private func setRemoved(_ removed: Bool, _ p: ApprovedPerson) {
+        do { try OwnerVault().setRemoved(removed, licenses: p.licenseIDs); reload(); publish() } catch { problem = error.localizedDescription }
+    }
+    private func publish() {
+        guard !isPublishing else { return }
+        isPublishing = true; problem = nil
+        Task {
+            do { try await RemovalFeed.publish() } catch { problem = error.localizedDescription }
+            isPublishing = false; reload()
+        }
+    }
     private func reload() {
-        do { let h = try OwnerVault().history(); withAnimation(.smooth) { history = h } } catch { problem = error.localizedDescription }
+        do {
+            let v = OwnerVault(), removed = try v.removedIDs(), list = ApprovedPerson.list(try v.history(), removed: removed)
+            let done = try v.removalsArePublished()
+            withAnimation(.smooth) { people = list; isPublished = done }
+        } catch { problem = error.localizedDescription }
     }
     private func status(_ l: License) -> String {
-        guard let e = l.expires else { return "Does not expire" }
-        return (l.isCurrent(at: Date()) ? "Until " : "Expired ") + Date(timeIntervalSince1970: TimeInterval(e)).formatted(date: .abbreviated, time: .omitted)
+        guard let e = l.expires else { return "Approved, doesn't expire" }
+        return (l.isCurrent(at: Date()) ? "Approved until " : "Expired ") + Date(timeIntervalSince1970: TimeInterval(e)).formatted(date: .abbreviated, time: .omitted)
     }
 }
 
