@@ -141,6 +141,15 @@ public struct ResolvedProfile: Equatable, Sendable {
     public init() {}
 }
 
+/// Converts between macOS's tracking-speed number and how fast the pointer really moves.
+/// 1 is the fastest setting in System Settings (3). Measured from the curves macOS builds: from
+/// speed 1 upwards, every 4 steps add one whole multiple, well past where System Settings stops.
+public enum PointerGain {
+    public static let range = 0.3...5.0
+    public static func speed(_ multiple: Double) -> Double { max(4 * multiple - 1, 0.1) }
+    public static func multiple(_ speed: Double) -> Double { (speed + 1) / 4 }
+}
+
 public struct AppConfig: Codable, Equatable, Sendable {
     public var version = 1
     public var defaultProfile: Profile

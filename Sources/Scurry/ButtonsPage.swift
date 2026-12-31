@@ -151,8 +151,8 @@ extension DragSet {
     }
     var detail: String {
         switch self {
-        case .pages: "Go back and forward"
-        case .spaces: "Move between desktops"
+        case .pages: "Back and forward"
+        case .spaces: "Switch desktops"
         case .windows: "Snap to a side"
         case .media: "Volume and tracks"
         case .off: "Dragging does nothing"

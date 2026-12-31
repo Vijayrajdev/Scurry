@@ -72,6 +72,12 @@ import Testing
         #expect(DragSet.matching([.click: .system(.back), .dragLeft: .disabled]) == .off)
         #expect(DragSet.matching([.dragLeft: .system(.copy)]) == nil)
     }
+    @Test func pointerSpeedMultiples() {
+        #expect(PointerGain.speed(1) == 3)
+        #expect(PointerGain.speed(2) == 7)
+        for m in [0.3, 0.5, 1, 2.5, 5] { #expect(abs(PointerGain.multiple(PointerGain.speed(m)) - m) < 1e-9) }
+        #expect(PointerGain.speed(PointerGain.range.lowerBound) > 0)
+    }
     @Test func settingDragsKeepsClicks() {
         var p = AppConfig().defaultProfile
         p.setDrags(.media, button: 3); p.setDrags(.pages, button: 3)

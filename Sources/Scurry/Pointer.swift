@@ -99,11 +99,11 @@ struct PointerPage: View {
     @Namespace private var chosen
     @Environment(\.uiScale) private var scale
     static let presets: [(String, String, String, Double)] = [
-        ("Steady", "Fine control", "tortoise.fill", 0.7), ("Balanced", "Everyday use", "circle.lefthalf.filled", 1.5),
-        ("Quick", "Fastest in macOS", "hare.fill", 3), ("Extra", "Large screens", "bolt.fill", 5)]
+        ("Steady", "Half speed", "tortoise.fill", PointerGain.speed(0.5)), ("Quick", "Fastest in macOS", "hare.fill", PointerGain.speed(1)),
+        ("Extra", "Twice as fast", "bolt.fill", PointerGain.speed(2)), ("Ultra", "Three times as fast", "bolt.horizontal.fill", PointerGain.speed(3))]
 
     var body: some View {
-        let speed = Binding(get: { model.config.pointerSpeed ?? PointerSpeed.system }, set: { model.config.pointerSpeed = ($0 * 10).rounded() / 10 })
+        let speed = Binding(get: { PointerGain.multiple(model.config.pointerSpeed ?? PointerSpeed.system) }, set: { model.config.pointerSpeed = PointerGain.speed(($0 * 20).rounded() / 20) })
         let isOn = model.config.pointerSpeed != nil
         PageStack {
             PageHeader(title: "Pointer", subtitle: "Your mouse, and how far the pointer travels.")
@@ -120,11 +120,11 @@ struct PointerPage: View {
                 Toggle(isOn: Binding(get: { isOn }, set: { on in withAnimation(.smooth) { model.config.pointerSpeed = on ? PointerSpeed.system : nil } })) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Set my own pointer speed").face(.title3.bold())
-                        Text(isOn ? "Speed \(speed.wrappedValue.formatted(.number.precision(.fractionLength(1)))). System Settings stops at 3." : "Using the speed from System Settings.")
+                        Text(isOn ? "\(speed.wrappedValue.formatted(.number.precision(.fractionLength(0...2))))× the fastest setting in macOS." : "Using the speed from System Settings.")
                             .foregroundStyle(Color.secondaryText).monospacedDigit()
                     }
                 }.toggleStyle(TrailingSwitchStyle())
-                SliderRow(title: "Pointer speed", low: "Slower", high: "Faster", value: speed, range: 0.1...6).disabled(!isOn)
+                SliderRow(title: "Pointer speed", low: "Slower", high: "Faster", value: speed, range: PointerGain.range).disabled(!isOn)
                 Text("This works like changing DPI. The sensor's own DPI is stored inside the mouse, so only its DPI button or its maker's app can change that number.")
                     .face(.callout).foregroundStyle(Color.secondaryText).fixedSize(horizontal: false, vertical: true)
             }.card().reveal(3)
