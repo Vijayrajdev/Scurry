@@ -58,6 +58,12 @@ public struct OwnerVault {
     var historyURL: URL { folder.appendingPathComponent("approvals.json") }
     public init(folder: URL = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".scurry-keys")) { self.folder = folder }
 
+    /// Where approval requests are emailed. Builds include it; it stays out of the repository.
+    public var contact: String {
+        get { (try? String(contentsOf: folder.appendingPathComponent("contact.txt"), encoding: .utf8))?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "" }
+        nonmutating set { try? PrivateFile.write(Data(newValue.trimmingCharacters(in: .whitespacesAndNewlines).utf8), to: folder.appendingPathComponent("contact.txt")) }
+    }
+
     func key() throws -> Curve25519.Signing.PrivateKey {
         guard let raw = try? Data(contentsOf: keyURL), let k = try? Curve25519.Signing.PrivateKey(rawRepresentation: raw) else { throw Problem.noKey }
         return k

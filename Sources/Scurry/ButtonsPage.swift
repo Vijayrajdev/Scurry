@@ -10,17 +10,18 @@ struct ButtonsPage: View {
     @Local var showsMore = false
     @Namespace private var chip
     @Namespace private var chosen
+    @Environment(\.uiScale) private var scale
 
     var body: some View {
         let profile = model.profile(profileID)
         let isDefault = profile.wrappedValue.bundleID == nil
         let actions = effective(profile.wrappedValue)
-        VStack(alignment: .leading, spacing: 28) {
+        PageStack {
             PageHeader(title: "Buttons", subtitle: isDefault ? "Pick a button, then choose what it does." : "Only while \(profile.wrappedValue.name) is in front.")
             HStack(spacing: 8) {
                 ForEach(buttons(profile.wrappedValue), id: \.self) { n in
                     Button { select(n) } label: {
-                        Text(buttonName(n)).font(.system(size: 14, weight: .bold)).padding(.horizontal, 16).padding(.vertical, 9)
+                        Text(buttonName(n)).face(.system(size: 14, weight: .bold)).padding(.horizontal, 16 * scale.text).padding(.vertical, 9 * scale.text)
                             .background {
                                 Capsule().fill(.white.opacity(0.09))
                                 if selected == n { Capsule().fill(Theme.accent).matchedGeometryEffect(id: "chip", in: chip) }
@@ -30,23 +31,29 @@ struct ButtonsPage: View {
                 Button("Find mine", systemImage: "dot.radiowaves.left.and.right") { detecting = true }.buttonStyle(PillButtonStyle())
                 Spacer(minLength: 0)
                 ProfilePicker(profileID: $profileID)
+                Picker("My mouse has", selection: Binding(get: { model.config.hasSideButtons }, set: setSideButtons)) {
+                    Text("Side buttons").tag(true)
+                    Text("Middle button only").tag(false)
+                }.fixedSize()
             }.reveal(1)
-            HStack(alignment: .top, spacing: 26) {
-                MouseStage(button: selected, actions: actions, onSelect: select).frame(width: 330, height: 400).reveal(2)
-                VStack(alignment: .leading, spacing: 26) {
+            HStack(alignment: .top, spacing: 26 * scale.layout) {
+                MouseStage(button: selected, actions: actions, onSelect: select).sized(width: 330, height: 400).reveal(2)
+                VStack(alignment: .leading, spacing: 26 * scale.layout) {
                     VStack(alignment: .leading, spacing: 10) {
-                        Text("Click").font(.title3.bold())
+                        Text("Click").face(.title3.bold())
                         row(.click, actions, profile)
                     }
                     VStack(alignment: .leading, spacing: 10) {
                         HStack {
-                            Text("Hold and drag").font(.title3.bold())
+                            Text("Hold and drag").face(.title3.bold())
                             Spacer()
                             if DragSet.matching(actions) == nil { Text("Custom").foregroundStyle(Color.secondaryText) }
+                            Toggle("Hold and drag", isOn: Binding(get: { DragSet.matching(actions) != .off }, set: { choose($0 ? (selected == 2 ? .pages : .spaces) : .off, profile) }))
+                                .labelsHidden().toggleStyle(.switch)
                         }
                         Grid(horizontalSpacing: 12, verticalSpacing: 12) {
-                            GridRow { drag(.spaces, actions, profile); drag(.windows, actions, profile) }
-                            GridRow { drag(.media, actions, profile); drag(.off, actions, profile) }
+                            GridRow { drag(.pages, actions, profile); drag(.spaces, actions, profile) }
+                            GridRow { drag(.windows, actions, profile); drag(.media, actions, profile) }
                         }
                     }
                 }.reveal(3)
@@ -54,8 +61,8 @@ struct ButtonsPage: View {
             VStack(alignment: .leading, spacing: 14) {
                 Button { withAnimation(.spring(duration: 0.4, bounce: 0.15)) { showsMore.toggle() } } label: {
                     HStack(spacing: 8) {
-                        Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold)).rotationEffect(.degrees(showsMore ? 90 : 0))
-                        Text("More options").font(.headline)
+                        Image(systemName: "chevron.right").face(.system(size: 12, weight: .bold)).rotationEffect(.degrees(showsMore ? 90 : 0))
+                        Text("More options").face(.headline)
                         Spacer()
                     }.contentShape(Rectangle())
                 }.buttonStyle(.plain).accessibilityHint("Double-click, hold and separate drag directions")
@@ -73,11 +80,15 @@ struct ButtonsPage: View {
                 }
             }.clipped().reveal(4)
         }
-        .sheet(isPresented: $detecting) { DetectSheet { select($0) } }
+        .sheet(isPresented: $detecting) { DetectSheet { n in if n > 2 { model.config.setSideButtons(true) }; select(n) } }
+        .onAppear { if !model.config.hasSideButtons { selected = 2 } }
     }
 
     private func select(_ n: Int) { withAnimation(.spring(duration: 0.4, bounce: 0.3)) { selected = n } }
-    private func buttons(_ p: Profile) -> [Int] { Set([2, 3, 4, selected] + p.mappings.map(\.button)).sorted() }
+    private func setSideButtons(_ present: Bool) {
+        withAnimation(.spring(duration: 0.4, bounce: 0.3)) { model.config.setSideButtons(present); if !present { selected = 2 } }
+    }
+    private func buttons(_ p: Profile) -> [Int] { !model.config.hasSideButtons ? [2] : Set([2, 3, 4, selected] + p.mappings.map(\.button)).sorted() }
 
     /// What the button does now, including anything inherited from All apps.
     private func effective(_ p: Profile) -> [Trigger: Action] {
@@ -97,10 +108,13 @@ struct ButtonsPage: View {
 
     private func drag(_ choice: DragSet, _ actions: [Trigger: Action], _ profile: Binding<Profile>) -> some View {
         ChoiceTile(title: choice.title, detail: choice.detail, symbol: choice.symbol, isOn: DragSet.matching(actions) == choice, namespace: chosen) {
-            // In an app's own settings, "Off" has to override what All apps would do.
-            let empty: Action? = profile.wrappedValue.bundleID == nil ? nil : .disabled
-            set(Dictionary(uniqueKeysWithValues: Trigger.drags.map { ($0, choice.actions[$0] ?? empty) }), profile)
+            choose(choice, profile)
         }
+    }
+    private func choose(_ choice: DragSet, _ profile: Binding<Profile>) {
+        // In an app's own settings, an empty direction has to override what All apps would do.
+        let empty: Action? = profile.wrappedValue.bundleID == nil ? nil : .disabled
+        set(Dictionary(uniqueKeysWithValues: Trigger.drags.map { ($0, choice.actions[$0] ?? empty) }), profile)
     }
 
     private func row(_ t: Trigger, _ actions: [Trigger: Action], _ profile: Binding<Profile>, titled: Bool = false) -> some View {
@@ -108,16 +122,16 @@ struct ButtonsPage: View {
         let shown = actions[t]
         return ActionMenu(action: Binding(get: { own }, set: { set([t: $0], profile) })) {
             HStack(spacing: 13) {
-                Image(systemName: shown?.symbol ?? "circle.dashed").font(.system(size: 18, weight: .bold)).contentTransition(.symbolEffect(.replace))
-                    .frame(width: 44, height: 44).background(shown == nil ? .white.opacity(0.12) : Theme.accent, in: Circle())
+                Image(systemName: shown?.symbol ?? "circle.dashed").face(.system(size: 18, weight: .bold)).contentTransition(.symbolEffect(.replace))
+                    .sized(width: 44, height: 44).background(shown == nil ? .white.opacity(0.12) : Theme.accent, in: Circle())
                 VStack(alignment: .leading, spacing: 1) {
-                    if titled { Text(t.title).font(.callout).foregroundStyle(Color.secondaryText) }
-                    Text(shown?.title ?? (t == .click ? "Normal click" : "Nothing")).font(.system(size: 15, weight: .bold)).lineLimit(1).contentTransition(.opacity)
+                    if titled { Text(t.title).face(.callout).foregroundStyle(Color.secondaryText) }
+                    Text(shown?.title ?? (t == .click ? "Normal click" : "Nothing")).face(.system(size: 15, weight: .bold)).lineLimit(1).contentTransition(.opacity)
                 }
                 Spacer(minLength: 0)
-                Image(systemName: "chevron.up.chevron.down").font(.system(size: 12, weight: .bold)).foregroundStyle(Color.secondaryText)
+                Image(systemName: "chevron.up.chevron.down").face(.system(size: 12, weight: .bold)).foregroundStyle(Color.secondaryText)
             }
-            .padding(.horizontal, 14).frame(maxWidth: .infinity).frame(height: 68)
+            .padding(.horizontal, 14).frame(maxWidth: .infinity).sized(height: 68)
             .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
             .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         }
@@ -128,6 +142,7 @@ struct ButtonsPage: View {
 extension DragSet {
     var title: String {
         switch self {
+        case .pages: "Pages"
         case .spaces: "Spaces"
         case .windows: "Windows"
         case .media: "Media"
@@ -136,6 +151,7 @@ extension DragSet {
     }
     var detail: String {
         switch self {
+        case .pages: "Go back and forward"
         case .spaces: "Move between desktops"
         case .windows: "Snap to a side"
         case .media: "Volume and tracks"
@@ -144,6 +160,7 @@ extension DragSet {
     }
     var symbol: String {
         switch self {
+        case .pages: "arrow.left.arrow.right"
         case .spaces: "rectangle.3.group.fill"
         case .windows: "rectangle.split.2x1.fill"
         case .media: "playpause.fill"
@@ -158,6 +175,7 @@ struct MouseStage: View {
     var actions: [Trigger: Action]
     var onSelect: (Int) -> Void
     @Local var active: Trigger? = nil
+    @Environment(\.uiScale) private var scale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private static let directions: [(Trigger, CGVector)] = [(.dragLeft, CGVector(dx: -1, dy: 0)), (.dragUp, CGVector(dx: 0, dy: -1)),
                                                             (.dragRight, CGVector(dx: 1, dy: 0)), (.dragDown, CGVector(dx: 0, dy: 1))]
@@ -169,19 +187,19 @@ struct MouseStage: View {
             let push = Self.directions.first { $0.0 == active }?.1 ?? .zero
             ZStack {
                 ForEach(Self.directions, id: \.0) { t, v in
-                    let end = CGPoint(x: c.x + v.dx * (c.x - 28), y: c.y + v.dy * (c.y - 26)), action = drags[t]
+                    let end = CGPoint(x: c.x + v.dx * (c.x - 28 * scale.layout), y: c.y + v.dy * (c.y - 26 * scale.layout)), action = drags[t]
                     ForEach(0..<3, id: \.self) { i in
-                        Tendril(end: end, bend: Double(i - 1) * 26).trim(from: 0, to: action == nil ? 0 : 1)
-                            .stroke(Theme.accent.opacity(active == t ? 1 : i == 1 ? 0.75 : 0.35), style: StrokeStyle(lineWidth: i == 1 ? 3 : 1.4, lineCap: .round))
+                        Tendril(end: end, bend: Double(i - 1) * 26 * scale.layout).trim(from: 0, to: action == nil ? 0 : 1)
+                            .stroke(Theme.accent.opacity(active == t ? 1 : i == 1 ? 0.75 : 0.35), style: StrokeStyle(lineWidth: (i == 1 ? 3 : 1.4) * scale.layout, lineCap: .round))
                     }
-                    Image(systemName: action?.symbol ?? "circle").font(.system(size: 19, weight: .bold)).contentTransition(.symbolEffect(.replace))
-                        .frame(width: 50, height: 50)
+                    Image(systemName: action?.symbol ?? "circle").face(.system(size: 19, weight: .bold)).contentTransition(.symbolEffect(.replace))
+                        .sized(width: 50, height: 50)
                         .background { Circle().fill(Theme.base); Circle().fill(active == t ? Theme.accent : .white.opacity(0.16)) }
                         .scaleEffect(active == t && !reduceMotion ? 1.22 : 1)
                         .scaleEffect(action == nil ? 0.4 : 1).opacity(action == nil ? 0 : 1)
                         .position(end).help(action?.title ?? "")
                 }
-                MouseArt(selected: button, onSelect: onSelect).scaleEffect(0.86)
+                MouseArt(selected: button, onSelect: onSelect).scaleEffect(0.86 * scale.layout)
                     .offset(x: reduceMotion ? 0 : push.dx * 20, y: reduceMotion ? 0 : push.dy * 16).position(c)
             }
         }
@@ -264,10 +282,11 @@ struct SheetFrame<Content: View>: View {
     @ViewBuilder var content: Content
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text(title).font(.system(size: 20, weight: .bold))
+            Text(title).face(.system(size: 20, weight: .bold))
             content
         }
-        .padding(24).frame(width: 460).foregroundStyle(.white).tint(Theme.accent).background(Theme.base)
+        .padding(24).sized(width: 460).foregroundStyle(.white).tint(Theme.accent).background(Theme.base)
+        .environment(\.uiScale, UIScale())
     }
 }
 
@@ -280,8 +299,8 @@ struct DetectSheet: View {
     var body: some View {
         SheetFrame(title: "Press a button on your mouse") {
             HStack { Spacer()
-                Image(systemName: "computermouse.fill").font(.system(size: 52)).symbolEffect(.pulse)
-                    .frame(width: 120, height: 120).glass(Circle(), tint: Theme.surface.opacity(0.4))
+                Image(systemName: "computermouse.fill").face(.system(size: 52)).symbolEffect(.pulse)
+                    .sized(width: 120, height: 120).glass(Circle(), tint: Theme.surface.opacity(0.4))
                 Spacer() }
             Text("Point at this window and press any button except left or right click. You can also pick one:").foregroundStyle(Color.secondaryText)
             HStack {
@@ -312,7 +331,7 @@ struct KeySheet: View {
 
     var body: some View {
         SheetFrame(title: "Press a keyboard shortcut") {
-            Text(combo?.label ?? "Waiting for keys…").font(.system(size: 26, weight: .semibold))
+            Text(combo?.label ?? "Waiting for keys…").face(.system(size: 26, weight: .semibold))
                 .frame(maxWidth: .infinity).padding(.vertical, 22).glass(RoundedRectangle(cornerRadius: 16))
             HStack { Spacer()
                 Button("Cancel") { dismiss() }
@@ -345,7 +364,7 @@ struct ShortcutSheet: View {
     init(name: String, done: @escaping (String) -> Void) { _name = Local(wrappedValue: name); self.done = done }
     var body: some View {
         SheetFrame(title: "Run an Apple Shortcut") {
-            TextField("Name exactly as shown in the Shortcuts app", text: $name).textFieldStyle(.roundedBorder)
+            InputField(prompt: "Name exactly as shown in the Shortcuts app", text: $name, symbol: "square.2.layers.3d")
             HStack { Spacer()
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
                 Button("Save") { done(name.trimmingCharacters(in: .whitespaces)); dismiss() }.keyboardShortcut(.defaultAction)
@@ -370,7 +389,7 @@ struct MacroSheet: View {
                                 Label(step.action.title, systemImage: step.action.symbol).lineLimit(1).padding(.vertical, 4)
                             }
                             Spacer(minLength: 0)
-                            Stepper("wait \(step.delayMs) ms", value: $step.delayMs, in: 0...10_000, step: 50).font(.caption).fixedSize()
+                            Stepper("wait \(step.delayMs) ms", value: $step.delayMs, in: 0...10_000, step: 50).face(.caption).fixedSize()
                             Button("Remove step", systemImage: "minus.circle.fill") {
                                 let id = step.id
                                 withAnimation(.smooth) { steps.removeAll { $0.id == id } }
@@ -378,7 +397,7 @@ struct MacroSheet: View {
                         }
                     }
                 }
-            }.frame(height: 220)
+            }.sized(height: 220)
             HStack {
                 Button("Add step", systemImage: "plus") { withAnimation(.smooth) { steps.append(MacroStep(action: .system(.copy))) } }.disabled(steps.count >= 50)
                 Spacer()

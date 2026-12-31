@@ -72,6 +72,21 @@ import Testing
         #expect(DragSet.matching([.click: .system(.back), .dragLeft: .disabled]) == .off)
         #expect(DragSet.matching([.dragLeft: .system(.copy)]) == nil)
     }
+    @Test func middleOnlyMouse() throws {
+        var c = AppConfig()
+        // Files saved before this setting existed must still load.
+        let old = try JSONSerialization.jsonObject(with: JSONEncoder().encode(c)) as? [String: Any]
+        #expect(old?["middleOnly"] == nil)
+        #expect(c.hasSideButtons)
+        c.setSideButtons(false)
+        #expect(DragSet.matching(c.resolved(for: nil).buttons[2] ?? [:]) == .pages)
+        #expect(try JSONDecoder().decode(AppConfig.self, from: JSONEncoder().encode(c)) == c)
+        // Switching back and forth keeps whatever the middle button was given.
+        c.defaultProfile.mappings.removeAll { $0.button == 2 }
+        c.defaultProfile.mappings.append(Mapping(button: 2, trigger: .click, action: .system(.mute)))
+        c.setSideButtons(true); c.setSideButtons(false)
+        #expect(c.resolved(for: nil).buttons[2] == [.click: .system(.mute)])
+    }
 }
 
 @Suite struct ButtonTests {
@@ -208,5 +223,31 @@ import Testing
         let forged = Data(#"{"name":"A","device":"../../x"}"#.utf8).base64EncodedString()
         #expect(TextCode.decodeRequest("SCURRY-REQUEST:" + forged) == nil)
         #expect(TextCode.decodeRequest("hello") == nil)
+    }
+}
+
+@Suite struct ScrollPhaseTests {
+    /// Runs one flick of the wheel through the real scroller and collects what apps would be told.
+    @Test func wheelReadsLikeAFinger() {
+        var s = SmoothScroller(), p = ScrollPhases(), out: [ScrollPhases.Phase] = [], sent = 0, sinceNotch = 0.0
+        for frame in 0..<400 {
+            if [0, 5, 10, 40].contains(frame) { s.add(dx: 0, dy: 60); sinceNotch = 0 }
+            let d = s.step(dt: 1.0 / 60).dy
+            for phase in p.frame(moved: d != 0, active: s.isActive, sinceNotch: sinceNotch) { out.append(phase); if phase.carriesMotion { sent += d } }
+            sinceNotch += 1.0 / 60
+        }
+        #expect(p.isIdle)
+        #expect(sent == 240)
+        // Every touch that begins also ends, and coasting only follows a lifted finger.
+        #expect(out.filter { $0 == .began }.count == out.filter { $0 == .ended }.count)
+        #expect(out.filter { $0 == .coastBegan }.count == out.filter { $0 == .coastEnded }.count)
+        #expect(out.first == .began && out.contains(.coastBegan))
+        for (a, b) in zip(out, out.dropFirst()) where b == .coastBegan { #expect(a == .ended) }
+    }
+    @Test func stoppingClosesTheGesture() {
+        var p = ScrollPhases()
+        #expect(p.cancel().isEmpty)
+        _ = p.frame(moved: true, active: true, sinceNotch: 0)
+        #expect(p.cancel() == [.ended]); #expect(p.isIdle)
     }
 }

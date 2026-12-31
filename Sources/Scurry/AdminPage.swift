@@ -23,6 +23,8 @@ struct CopyButton: View {
 
 /// Shown only on a Mac that holds the owner's private key.
 struct AdminPage: View {
+    @Environment(\.openURL) private var openURL
+    @Local var contact = OwnerVault().contact
     @EnvironmentObject var model: AppModel
     @Local var text = ""
     @Local var days = 365
@@ -32,20 +34,21 @@ struct AdminPage: View {
 
     var body: some View {
         let request = TextCode.decodeRequest(text)
-        VStack(alignment: .leading, spacing: 28) {
+        PageStack {
             PageHeader(title: "Admin", subtitle: "Only you can see this page. It uses the private key on this Mac.")
-            VStack(alignment: .leading, spacing: 12) {
-                Text("Approve someone").font(.headline)
-                HStack {
-                    TextField("Paste the request code you were sent", text: $text).textFieldStyle(.roundedBorder)
-                    Button("Paste") { text = NSPasteboard.general.string(forType: .string) ?? "" }
+            VStack(alignment: .leading, spacing: 16) {
+                Text("Approve someone").face(.title3.bold())
+                HStack(spacing: 12) {
+                    InputField(prompt: "Request code you were sent", text: $text, symbol: "number", isCode: true)
+                    Button("Paste", systemImage: "doc.on.clipboard") { withAnimation(.smooth) { text = NSPasteboard.general.string(forType: .string) ?? "" } }
+                        .buttonStyle(PillButtonStyle(prominent: request == nil))
                 }
                 if let request {
                     HStack(spacing: 14) {
-                        Image(systemName: "person.crop.circle.badge.questionmark").font(.system(size: 30)).foregroundStyle(Theme.accent)
+                        Image(systemName: "person.crop.circle.badge.questionmark").face(.system(size: 30)).foregroundStyle(Theme.accent)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(request.name).font(.title3.bold())
-                            Text(request.device).font(.system(.caption, design: .monospaced)).foregroundStyle(Color.secondaryText)
+                            Text(request.name).face(.title3.bold())
+                            Text(request.device).face(.caption.mono()).foregroundStyle(Color.secondaryText)
                         }
                         Spacer()
                         durationPicker
@@ -58,19 +61,22 @@ struct AdminPage: View {
                     HStack {
                         Label("\(latest.license.name) is approved. Send back the approval code.", systemImage: "checkmark.seal.fill")
                         Spacer()
+                        if let mail = Links.email(to: "", subject: "Your Scurry approval", body: "Hi \(latest.license.name),\n\nYour Mac is approved. In Scurry, open Approval, copy the code below and click Paste approval code.\n\n\(latest.code)") {
+                            Button("Email code", systemImage: "envelope.fill") { openURL(mail) }.buttonStyle(PillButtonStyle())
+                        }
                         CopyButton(title: "Copy approval code", text: latest.code, prominent: true)
                     }.transition(.move(edge: .top).combined(with: .opacity))
                 }
                 if let problem { Label(problem, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.yellow) }
             }.card().reveal(1)
 
-            Text("Approved Macs").font(.headline).padding(.top, 4)
+            Text("Approved Macs").face(.headline).padding(.top, 4)
             if history.isEmpty { Text("Nobody yet.").foregroundStyle(Color.secondaryText) }
             ForEach(history) { r in
                 HStack(spacing: 14) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(r.license.name).font(.headline)
-                        Text(status(r.license)).font(.caption).foregroundStyle(r.license.isCurrent(at: Date()) ? Color.secondaryText : .yellow)
+                        Text(r.license.name).face(.headline)
+                        Text(status(r.license)).face(.caption).foregroundStyle(r.license.isCurrent(at: Date()) ? Color.secondaryText : .yellow)
                     }
                     Spacer()
                     CopyButton(title: "Copy code", text: r.code)
@@ -79,7 +85,13 @@ struct AdminPage: View {
                     }.buttonStyle(PillButtonStyle())
                 }.card().reveal(2)
             }
-            Text("An approval can't be withdrawn before it ends, so choose a short period if you're unsure.").font(.caption).foregroundStyle(Color.secondaryText)
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Where requests are emailed").face(.title3.bold())
+                InputField(prompt: "Your email address", text: $contact, symbol: "envelope.fill")
+                    .onChange(of: contact) { _, new in OwnerVault().contact = new }
+                Text("People see this address when they click Email request. It's added to the app the next time you build it, and is never in the source code.").face(.caption).foregroundStyle(Color.secondaryText)
+            }.card().reveal(3)
+            Text("An approval can't be withdrawn before it ends, so choose a short period if you're unsure.").face(.caption).foregroundStyle(Color.secondaryText)
         }
         .onAppear(perform: reload)
     }
@@ -114,30 +126,29 @@ struct SupportPage: View {
     @Local var rupees = 99
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 28) {
+        PageStack {
             PageHeader(title: "Support", subtitle: "Share an idea, report a problem or say thanks.")
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
-                    Text("Send feedback").font(.title3.bold())
+                    Text("Send feedback").face(.title3.bold())
                     Spacer()
                     Picker("Type", selection: $kind) { ForEach(Kind.allCases, id: \.self) { Text($0.rawValue) } }.pickerStyle(.segmented).labelsHidden().fixedSize()
                 }
-                TextEditor(text: $message).font(.body).scrollContentBackground(.hidden).padding(10).frame(height: 110)
-                    .background(.black.opacity(0.22), in: RoundedRectangle(cornerRadius: 14)).accessibilityLabel("Your feedback")
+                NoteField(label: "Your feedback", text: $message, height: 110)
                 HStack(spacing: 12) {
                     if let mail = Links.email(subject: "Scurry feedback: \(kind.rawValue)", body: "\(message.prefix(6000))\n\n\(details)") {
                         Button("Email feedback", systemImage: "envelope.fill") { openURL(mail) }.buttonStyle(PillButtonStyle(prominent: true))
                     }
-                    CopyButton(title: "Copy feedback", text: "\(kind.rawValue): \(message)\n\n\(details)", prominent: Links.adminContact == nil)
+                    CopyButton(title: "Copy feedback", text: "\(kind.rawValue): \(message)\n\n\(details)")
                     Spacer()
-                    Text("Adds \(details)").font(.caption).foregroundStyle(Color.secondaryText)
+                    Text("Adds \(details)").face(.caption).foregroundStyle(Color.secondaryText)
                 }.disabled(message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }.card().reveal(1)
             HStack(alignment: .center, spacing: 28) {
                 VStack(alignment: .leading, spacing: 14) {
                     HStack(spacing: 12) {
-                        CoinSpin { Image(systemName: "cup.and.saucer.fill").font(.system(size: 20, weight: .bold)).frame(width: 48, height: 48).background(Theme.accent, in: Circle()) }.accessibilityHidden(true)
-                        Text("Buy me a coffee").font(.system(size: 26, weight: .heavy))
+                        CoinSpin { Image(systemName: "cup.and.saucer.fill").face(.system(size: 20, weight: .bold)).sized(width: 48, height: 48).background(Theme.accent, in: Circle()) }.accessibilityHidden(true)
+                        Text("Buy me a coffee").face(.system(size: 26, weight: .heavy))
                     }
                     Text("Scurry is free. If it makes your day smoother, scan the code with any UPI app to say thanks.")
                         .foregroundStyle(Color.secondaryText).fixedSize(horizontal: false, vertical: true)
@@ -145,13 +156,13 @@ struct SupportPage: View {
                         Text("₹49").tag(49); Text("₹99").tag(99); Text("₹199").tag(199); Text("Any").tag(0)
                     }.pickerStyle(.segmented).fixedSize()
                     HStack(spacing: 12) {
-                        Text(Links.upi).font(.system(.body, design: .monospaced)).textSelection(.enabled)
+                        Text(Links.upi).face(.body.mono()).textSelection(.enabled)
                         CopyButton(title: "Copy UPI ID", text: Links.upi)
                     }
                 }
                 Spacer(minLength: 0)
                 if let qr = qrCode(Links.upiPayment(rupees)) {
-                    Image(nsImage: qr).interpolation(.none).resizable().frame(width: 168, height: 168).padding(12)
+                    Image(nsImage: qr).interpolation(.none).resizable().sized(width: 168, height: 168).padding(12)
                         .background(.white, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
                         .accessibilityLabel("UPI payment QR code for \(Links.upi)")
                 }

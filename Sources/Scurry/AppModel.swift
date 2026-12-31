@@ -15,7 +15,10 @@ import SwiftUI
     @Published var isPaused = false { didSet { if isPaused { runner.cancelAll() }; refresh() } }
     @Published private(set) var launchesAtLogin = SMAppService.mainApp.status == .enabled
     @Published var message: String?
-    @Published var hidesSidebar = false
+    @Published var isFullScreen = false
+    @Published var showsMenuBarIcon = !UserDefaults.standard.bool(forKey: "hidesMenuBarIcon") {
+        didSet { UserDefaults.standard.set(!showsMenuBarIcon, forKey: "hidesMenuBarIcon") }
+    }
 
     /// The 3D entrance plays once per window, not on every page change.
     var playedEntrance = false
@@ -26,6 +29,7 @@ import SwiftUI
     let deviceCode = DeviceCode.current() ?? "unavailable"
     let engine = InputEngine()
     private let runner = ActionRunner()
+    private let pointer = PointerSpeed()
     private let store: ConfigStore
     private let licenseURL: URL
     private var saveTask: Task<Void, Never>?
@@ -72,6 +76,7 @@ import SwiftUI
         if case .approved(let l) = approval, !l.isCurrent(at: Date()) { approval = .rejected(.expired) }
         var approved = false
         if case .approved = approval { approved = true }
+        pointer.apply(approved && !isPaused ? config.pointerSpeed : nil)
         let shouldRun = approved && trusted && !isPaused
         guard shouldRun != isRunning else { return }
         engine.setRunning(shouldRun) { [weak self] running in
@@ -81,8 +86,12 @@ import SwiftUI
 
     private func pushProfile() { engine.setProfile(config.resolved(for: frontmost)) }
 
+    /// Leaves the Mac as it was found.
+    func restorePointer() { pointer.apply(nil) }
+
     private func configChanged() {
         pushProfile()
+        refresh()
         saveTask?.cancel()
         saveTask = Task {
             try? await Task.sleep(for: .milliseconds(300))

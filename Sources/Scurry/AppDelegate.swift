@@ -1,10 +1,12 @@
 import AppKit
+import Combine
 import SwiftUI
 
 @MainActor final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDelegate {
     private var model: AppModel!
     private var statusItem: NSStatusItem!
     private var window: NSWindow?
+    private var iconSetting: AnyCancellable?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Two copies would both process every event.
@@ -19,11 +21,14 @@ import SwiftUI
         statusItem.button?.image = NSImage(systemSymbolName: "computermouse.fill", accessibilityDescription: "Scurry")
         let menu = NSMenu(); menu.delegate = self
         statusItem.menu = menu
-        if model.status == .needsApproval || model.status == .needsPermission { showWindow() }
+        iconSetting = model.$showsMenuBarIcon.sink { [weak self] in self?.statusItem.isVisible = $0 }
+        // Without an icon, opening Scurry yourself has to show something. Opening at login stays quiet.
+        let atLogin = NSAppleEventManager.shared().currentAppleEvent?.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem
+        if model.status == .needsApproval || model.status == .needsPermission || (!model.showsMenuBarIcon && !atLogin) { showWindow() }
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool { showWindow(); return true }
-    func applicationWillTerminate(_ notification: Notification) { model?.saveNow() }
+    func applicationWillTerminate(_ notification: Notification) { model?.saveNow(); model?.restorePointer() }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
@@ -44,19 +49,16 @@ import SwiftUI
 
     @objc private func togglePause() { model.isPaused.toggle() }
 
-    @objc private func toggleSidebar() { withAnimation(.smooth(duration: 0.25)) { model.hidesSidebar.toggle() } }
     @objc private func showSupport() { model.requestedPage = .support; showWindow() }
 
     @objc private func showWindow() {
         if window == nil {
-            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1120, height: 780),
+            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1120, height: 805),
                              styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
             w.title = "Scurry"
             w.titleVisibility = .hidden
             w.titlebarAppearsTransparent = true
-            // An empty toolbar gives the window buttons Apple's standard inset, inside the sidebar.
-            let bar = NSToolbar(identifier: "main"); bar.showsBaselineSeparator = false
-            w.toolbar = bar; w.toolbarStyle = .unified; w.titlebarSeparatorStyle = .none
+            w.titlebarSeparatorStyle = .none
             w.isReleasedWhenClosed = false
             w.appearance = NSAppearance(named: .darkAqua)
             w.backgroundColor = NSColor(Theme.base)
@@ -71,10 +73,19 @@ import SwiftUI
         NSApp.activate()
     }
 
+    func windowWillEnterFullScreen(_ notification: Notification) { setFullScreen(true) }
+    func windowDidFailToEnterFullScreen(_ window: NSWindow) { setFullScreen(false) }
+    func windowWillExitFullScreen(_ notification: Notification) { setFullScreen(false) }
+    func windowDidFailToExitFullScreen(_ window: NSWindow) { setFullScreen(true) }
+    private func setFullScreen(_ on: Bool) {
+        withAnimation(.smooth(duration: 0.35)) { model.isFullScreen = on }
+    }
+
     /// Dropping the window frees its views, so the app costs almost nothing in the background.
     func windowWillClose(_ notification: Notification) {
         model.engine.captureNextButton(nil)
         window = nil
+        model.isFullScreen = false
         model.playedEntrance = false
         NSApp.setActivationPolicy(.accessory)
     }
@@ -89,7 +100,8 @@ import SwiftUI
         submenu("Scurry", [("Settings…", #selector(showWindow), ","), ("Hide Scurry", #selector(NSApplication.hide(_:)), "h"), ("Quit Scurry", #selector(NSApplication.terminate(_:)), "q")])
         submenu("Edit", [("Undo", Selector(("undo:")), "z"), ("Cut", #selector(NSText.cut(_:)), "x"), ("Copy", #selector(NSText.copy(_:)), "c"),
                          ("Paste", #selector(NSText.paste(_:)), "v"), ("Select All", #selector(NSText.selectAll(_:)), "a")])
-        submenu("View", [("Show or Hide Sidebar", #selector(toggleSidebar), "")])
+        submenu("View", [("Enter or Exit Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f")])
+        main.items.last?.submenu?.items.first?.keyEquivalentModifierMask = [.command, .control]
         submenu("Window", [("Close", #selector(NSWindow.performClose(_:)), "w"), ("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m")])
         return main
     }

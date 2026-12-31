@@ -18,6 +18,8 @@ final class InputEngine: NSObject, @unchecked Sendable {
     private var deadlineTimer: CFRunLoopTimer?
     private var scroller = SmoothScroller()
     private var tuner = WheelTuner()
+    private var phases = ScrollPhases()
+    private var lastNotch = 0.0
     private var scrollFlags: CGEventFlags = []
     private var displayLink: CADisplayLink?
     private var lastFrame: CFTimeInterval = 0
@@ -105,6 +107,7 @@ final class InputEngine: NSObject, @unchecked Sendable {
         recognizers = [:]; capture = nil
         scheduleDeadline()
         scroller.stop(); displayLink?.isPaused = true
+        for p in phases.cancel() { post(dx: 0, dy: 0, phase: p) }
     }
 
     /// Returns false to swallow the event.
@@ -208,7 +211,8 @@ final class InputEngine: NSObject, @unchecked Sendable {
             if dx == 0 { dx = dy; dy = 0 }
             scrollFlags.remove(.maskShift)
         }
-        let tuned = tuner.notch(lines: dy != 0 ? dy : dx, at: ProcessInfo.processInfo.systemUptime, settings: s)
+        lastNotch = ProcessInfo.processInfo.systemUptime
+        let tuned = tuner.notch(lines: dy != 0 ? dy : dx, at: lastNotch, settings: s)
         scroller.glide = tuned.glide
         scroller.add(dx: dx * tuned.pixelsPerLine * sign, dy: dy * tuned.pixelsPerLine * sign)
         startFrames()
@@ -241,12 +245,38 @@ final class InputEngine: NSObject, @unchecked Sendable {
         let dt = lastFrame == 0 ? link.targetTimestamp - link.timestamp : link.targetTimestamp - lastFrame
         lastFrame = link.targetTimestamp
         let d = scroller.step(dt: min(max(dt, 1.0 / 500), 1.0 / 20))
-        if d.dx != 0 || d.dy != 0,
-           let e = CGEvent(scrollWheelEvent2Source: source, units: .pixel, wheelCount: 2,
-                           wheel1: Int32(clamping: d.dy), wheel2: Int32(clamping: d.dx), wheel3: 0) {
-            e.flags = scrollFlags
-            e.post(tap: .cgSessionEventTap)
+        let moved = d.dx != 0 || d.dy != 0
+        if profile.scroll.edgeBounce {
+            let now = ProcessInfo.processInfo.systemUptime
+            for p in phases.frame(moved: moved, active: scroller.isActive, sinceNotch: now - lastNotch) {
+                post(dx: p.carriesMotion ? d.dx : 0, dy: p.carriesMotion ? d.dy : 0, phase: p)
+            }
+        } else {
+            for p in phases.cancel() { post(dx: 0, dy: 0, phase: p) }
+            if moved { post(dx: d.dx, dy: d.dy, phase: nil) }
         }
-        if !scroller.isActive { link.isPaused = true }
+        if !scroller.isActive, phases.isIdle { link.isPaused = true }
+    }
+
+    /// With a phase, this is what a Magic Mouse sends: a scroll event and, while touching, a matching gesture event.
+    private func post(dx: Int, dy: Int, phase: ScrollPhases.Phase?) {
+        guard let e = CGEvent(scrollWheelEvent2Source: source, units: .pixel, wheelCount: 2,
+                              wheel1: Int32(clamping: dy), wheel2: Int32(clamping: dx), wheel3: 0) else { return }
+        e.flags = scrollFlags
+        if let f = phase?.fields {
+            e.setIntegerValueField(.scrollWheelEventScrollPhase, value: f.scroll)
+            e.setIntegerValueField(.scrollWheelEventMomentumPhase, value: f.momentum)
+        }
+        e.post(tap: .cgSessionEventTap)
+        guard let f = phase?.fields, f.scroll != 0, let g = CGEvent(source: source), let type = CGEventType(rawValue: 29) else { return }
+        g.type = type
+        g.flags = scrollFlags
+        // Not in Apple's headers: gesture kind (6 is scrolling), its x and y movement, and its phase.
+        func set(_ field: UInt32, _ value: Double) { if let k = CGEventField(rawValue: field) { g.setDoubleValueField(k, value: value) } }
+        if let kind = CGEventField(rawValue: 110), let state = CGEventField(rawValue: 132) {
+            g.setIntegerValueField(kind, value: 6); g.setIntegerValueField(state, value: f.scroll)
+        }
+        set(116, Double(dx)); set(119, Double(dy))
+        g.post(tap: .cgSessionEventTap)
     }
 }

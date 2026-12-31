@@ -2,13 +2,18 @@ import ScurryCore
 import SwiftUI
 
 enum Page: String, CaseIterable, Identifiable {
-    case home = "Home", buttons = "Buttons", scrolling = "Scrolling", apps = "Apps", approval = "Approval", admin = "Admin", privacy = "Privacy", support = "Support", author = "Author"
+    case home = "Home", buttons = "Buttons", scrolling = "Scrolling", pointer = "Pointer", apps = "Apps", approval = "Approval", admin = "Admin", privacy = "Privacy", support = "Support", author = "Author"
     var id: Self { self }
+    /// In the navbar.
+    static let main: [Page] = [.home, .buttons, .scrolling, .pointer, .apps, .approval, .admin]
+    /// In the footer.
+    static let more: [Page] = [.privacy, .support, .author]
     var symbol: String {
         switch self {
         case .home: "house.fill"
         case .buttons: "computermouse.fill"
         case .scrolling: "scroll.fill"
+        case .pointer: "cursorarrow.motionlines"
         case .apps: "square.grid.2x2.fill"
         case .approval: "checkmark.seal.fill"
         case .admin: "key.fill"
@@ -28,19 +33,28 @@ struct RootView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        HStack(spacing: 0) {
-            if !model.hidesSidebar { sidebar.transition(.move(edge: .leading).combined(with: .opacity)) }
+        GeometryReader { g in layout(UIScale(window: g.size)) }.ignoresSafeArea()
+    }
+
+    private func layout(_ scale: UIScale) -> some View {
+        let k = scale.layout
+        return VStack(spacing: 0) {
+            navbar(scale.text)
             ScrollView {
-                content.padding(.init(top: 48, leading: 34, bottom: 40, trailing: 44))
-                    .frame(maxWidth: 940, alignment: .topLeading).frame(maxWidth: .infinity)
+                content.padding(.init(top: 26 * k, leading: 40 * k, bottom: 30 * k, trailing: 40 * k))
+                    .frame(maxWidth: 1000 * k, alignment: .topLeading).frame(maxWidth: .infinity)
             }
+            .mask { edgeFade }
             .id(page)
             .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: 14)))
+            footer(scale.text)
         }
         .foregroundStyle(.white)
         .tint(Theme.accent)
-        .background(backdrop)
-        .ignoresSafeArea()
+        .face(.body)
+        .controlSize(k > 1.2 ? .large : .regular)
+        .background(backdrop(k))
+        .environment(\.uiScale, scale)
         .onChange(of: model.requestedPage) { _, p in if let p { page = p; model.requestedPage = nil } }
         .onAppear { if let p = model.requestedPage { page = p; model.requestedPage = nil } }
         .alert("Scurry", isPresented: Binding(get: { model.message != nil }, set: { if !$0 { model.message = nil } })) {
@@ -48,43 +62,71 @@ struct RootView: View {
         } message: { Text(model.message ?? "") }
     }
 
-    /// Static on purpose: nothing here redraws while you are not interacting.
-    private var backdrop: some View {
-        ZStack {
-            Theme.base
-            RadialGradient(colors: [Theme.accent.opacity(0.50), .clear], center: .topTrailing, startRadius: 0, endRadius: 560)
-            RadialGradient(colors: [Theme.accent.opacity(0.30), .clear], center: .bottomLeading, startRadius: 0, endRadius: 460)
-            RadialGradient(colors: [Theme.accent.opacity(0.20), .clear], center: .init(x: 0.95, y: 1.05), startRadius: 0, endRadius: 420)
+    /// Scrolled content fades out before it reaches the navbar and footer.
+    private var edgeFade: some View {
+        VStack(spacing: 0) {
+            LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 18)
+            Color.black
+            LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 18)
         }
     }
 
-    private var sidebar: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            ForEach(Page.allCases.filter { $0 != .admin || model.isOwner }) { p in
-                Button { withAnimation(reduceMotion ? nil : .spring(duration: 0.4, bounce: 0.28)) { page = p } } label: {
-                    HStack(spacing: 10) { Image(systemName: p.symbol).symbolEffect(.bounce, options: .speed(1.4), value: page == p).frame(width: 20).foregroundStyle(page == p ? Theme.accent : .white); Text(p.rawValue) }
-                        .font(.system(size: 14, weight: page == p ? .bold : .medium))
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 12).padding(.vertical, 10)
-                        .background {
-                            if page == p {
-                                Capsule().fill(Theme.surface.opacity(0.55)).overlay(Capsule().stroke(.white.opacity(0.22)))
-                                    .matchedGeometryEffect(id: "pill", in: pill)
-                            }
-                        }
-                        .contentShape(Capsule())
+    /// Static on purpose: nothing here redraws while you are not interacting.
+    private func backdrop(_ k: CGFloat) -> some View {
+        ZStack {
+            Theme.base
+            RadialGradient(colors: [Theme.accent.opacity(0.50), .clear], center: .topTrailing, startRadius: 0, endRadius: 560 * k)
+            RadialGradient(colors: [Theme.accent.opacity(0.30), .clear], center: .bottomLeading, startRadius: 0, endRadius: 460 * k)
+            RadialGradient(colors: [Theme.accent.opacity(0.20), .clear], center: .init(x: 0.95, y: 1.05), startRadius: 0, endRadius: 420 * k)
+        }
+    }
+
+    private func go(_ p: Page) { withAnimation(reduceMotion ? nil : .spring(duration: 0.4, bounce: 0.28)) { page = p } }
+
+    /// The pages people set things up on. In a window it sits below the title bar, where macOS would take clicks as window drags.
+    private func navbar(_ k: CGFloat) -> some View {
+        HStack(spacing: 2) {
+            ForEach(Page.main.filter { $0 != .admin || model.isOwner }) { p in
+                Button { go(p) } label: {
+                    HStack(spacing: 7 * k) {
+                        Image(systemName: p.symbol).symbolEffect(.bounce, options: .speed(1.4), value: page == p)
+                        Text(p.rawValue)
+                    }
+                    .face(.system(size: 13, weight: .bold))
+                    .padding(.horizontal, 13 * k).frame(height: 30 * k)
+                    .background { if page == p { Capsule().fill(Theme.accent).matchedGeometryEffect(id: "pill", in: pill) } }
+                    .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(page == p ? .isSelected : [])
             }
-            Spacer()
-            Label(model.status.shortTitle, systemImage: model.status.symbol).font(.callout).help(model.status.title)
-                .foregroundStyle(Color.secondaryText).padding(.horizontal, 10)
         }
-        .padding(.init(top: 58, leading: 12, bottom: 18, trailing: 12))
-        .frame(width: 200)
-        .glass(RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .padding(8)
+        .padding(4)
+        .glass(Capsule())
+        .padding(.top, model.isFullScreen ? 18 : 32)
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .contain).accessibilityLabel("Pages")
+    }
+
+    private func footer(_ k: CGFloat) -> some View {
+        HStack(spacing: 22 * k) {
+            Label(model.status.shortTitle, systemImage: model.status.symbol).help(model.status.title).foregroundStyle(Color.secondaryText)
+            Spacer()
+            ForEach(Page.more) { p in
+                Button { go(p) } label: {
+                    Label(p.rawValue, systemImage: p.symbol).fontWeight(page == p ? .bold : .medium)
+                        .foregroundStyle(page == p ? .white : Color.secondaryText)
+                        .frame(height: 40 * k)
+                        .overlay(alignment: .top) { if page == p { Capsule().fill(Theme.accent).frame(height: 3).matchedGeometryEffect(id: "mark", in: pill) } }
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(page == p ? .isSelected : [])
+            }
+        }
+        .face(.callout)
+        .padding(.horizontal, 24 * k)
+        .overlay(alignment: .top) { Rectangle().fill(.white.opacity(0.14)).frame(height: 1) }
     }
 
     @ViewBuilder private var content: some View {
@@ -92,6 +134,7 @@ struct RootView: View {
         case .home: HomePage(page: $page, selectedButton: $selectedButton)
         case .buttons: ButtonsPage(profileID: $profileID, selected: $selectedButton)
         case .scrolling: ScrollingPage(profileID: $profileID)
+        case .pointer: PointerPage()
         case .apps: AppsPage(page: $page, profileID: $profileID)
         case .approval: ApprovalPage()
         case .admin: if model.isOwner { AdminPage() }

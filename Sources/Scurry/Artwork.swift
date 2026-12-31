@@ -45,6 +45,8 @@ struct CoinSpin<Content: View>: View {
 /// A mouse built from stacked layers. Its middle and side buttons can be clicked to select them.
 struct MouseArt: View {
     var selected: Int?
+    /// The wheel turns each time this changes.
+    var spins = 0
     var onSelect: (Int) -> Void
     @Local var hovered: Int? = nil
     @Local var landed = false
@@ -70,18 +72,21 @@ struct MouseArt: View {
                     }.stroke(Theme.base.opacity(0.22), lineWidth: 1.5)
                 }.frame(width: 134, height: 226).clipShape(Capsule())
                 part(2, width: 22, height: 50).offset(x: t.width * 7, y: -62 + t.height * 7)
+                if model.config.hasSideButtons {
                 part(4, width: 13, height: 36).offset(x: -66 + t.width * 3, y: -14 + t.height * 3)
                 part(3, width: 13, height: 36).offset(x: -66 + t.width * 3, y: 28 + t.height * 3)
+                }
             }.frame(width: 180, height: 250)
         }
         .rotation3DEffect(.degrees(landed || reduceMotion ? 0 : -65), axis: (0.4, 1, 0), perspective: 0.6)
         .scaleEffect(landed || reduceMotion ? 1 : 0.8)
+        .onChange(of: spins) { if !reduceMotion { roll += 3 } }
         .onAppear {
             guard !model.playedEntrance, !reduceMotion else { landed = true; return }
             // Next turn, so everything on this page still sees the first entrance.
             Task { model.playedEntrance = true }
             withAnimation(.spring(duration: 0.7, bounce: 0.3)) { landed = true }
-            withAnimation(.easeOut(duration: 1.0)) { roll += 4 }
+            roll += 4
         }
     }
 
@@ -89,10 +94,10 @@ struct MouseArt: View {
         let lit = selected == n || hovered == n
         return Button {
             onSelect(n)
-            if n == 2, !reduceMotion { withAnimation(.easeOut(duration: 0.9)) { roll += 3 } }
+            if n == 2, !reduceMotion { roll += 3 }
         } label: {
             Capsule().fill(lit || selected == nil ? Theme.accent : Theme.base.opacity(0.75))
-                .overlay { if n == 2 { WheelRidges(phase: roll).stroke(.white.opacity(0.55), lineWidth: 1.5).clipShape(Capsule()) } }
+                .overlay { if n == 2 { RollingWheel(turns: roll).clipShape(Capsule()).allowsHitTesting(false) } }
                 .overlay(LinearGradient(colors: [.black.opacity(0.35), .clear, .black.opacity(0.35)], startPoint: .top, endPoint: .bottom).clipShape(Capsule()))
                 .frame(width: width, height: height)
                 .background(Capsule().fill(Theme.accent.opacity(lit ? 0.35 : 0)).padding(-5))
@@ -107,7 +112,6 @@ struct MouseArt: View {
 /// Ridges on a turning cylinder: they bunch up towards the top and bottom edges.
 struct WheelRidges: Shape {
     var phase: Double
-    var animatableData: Double { get { phase } set { phase = newValue } }
     func path(in r: CGRect) -> Path {
         Path { p in
             let fraction = phase - phase.rounded(.down)
@@ -127,7 +131,7 @@ struct MotionCurve: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text("How one notch moves").font(.headline)
+                Text("How one notch moves").face(.headline)
                 Spacer()
                 Text(settings.smooth ? "\(Int(WheelTuner.pixelsPerLine * settings.speed)) px over \(duration) ms" : "Jumps straight away")
                     .foregroundStyle(Color.secondaryText).monospacedDigit().contentTransition(.numericText()).animation(.snappy, value: settings)
@@ -138,8 +142,8 @@ struct MotionCurve: View {
                     line.fill(LinearGradient(colors: [Theme.accent.opacity(0.40), .clear], startPoint: .top, endPoint: .bottom))
                     line.stroke(Theme.accent, style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
                 }
-            }.frame(height: 130).accessibilityHidden(true)
-            HStack { Text("Wheel turns"); Spacer(); Text("1 second") }.font(.caption).foregroundStyle(Color.secondaryText)
+            }.sized(height: 130).accessibilityHidden(true)
+            HStack { Text("Wheel turns"); Spacer(); Text("1 second") }.face(.caption).foregroundStyle(Color.secondaryText)
         }
     }
 
@@ -181,9 +185,12 @@ struct Strand: Shape {
     static let mouseY = 0.60
     var index: Int
     var sway: Double
+    /// Draws the same picture larger, so its curves keep their shape.
+    var scale = 1.0
     var animatableData: Double { get { sway } set { sway = newValue } }
 
-    func path(in r: CGRect) -> Path {
+    func path(in rect: CGRect) -> Path {
+        let r = CGRect(x: 0, y: 0, width: rect.width / scale, height: rect.height / scale)
         let i = Double(index), spread = i / 8
         let start = CGPoint(x: r.width * 0.72 - 44 + i * 3, y: r.height * Self.mouseY + 90 + i)
         let end = CGPoint(x: r.width * (0.01 + 0.40 * spread) + sway * (26 + i * 3), y: r.height * (0.76 + 0.24 * abs(sin(i * 1.9 + 0.6))))
@@ -193,43 +200,53 @@ struct Strand: Shape {
             p.addCurve(to: end,
                        control1: CGPoint(x: r.width * 0.56 + wave - sway * 34, y: r.height * 1.02 + wave * 0.3),
                        control2: CGPoint(x: r.width * (0.18 + 0.3 * spread) + sway * 44, y: r.height * 0.50 + wave * 1.2))
-        }
+        }.applying(CGAffineTransform(scaleX: scale, y: scale))
     }
 }
 
 /// The signature picture: the name in poster type, with the mouse drifting in front like a deep-sea creature.
+/// It moves in short bursts with rest in between, and stops when the window isn't in use.
 struct DepthsHero: View {
     var onSelect: (Int) -> Void
     @EnvironmentObject private var model: AppModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.controlActiveState) private var windowState
     @Local var drawn = 0.0
+    @Local var burst = 0
+    @Environment(\.uiScale) private var scale
 
     var body: some View {
+        let k = scale.layout
         Tilt(degrees: 4) { t in
             ZStack {
-                Text("SCURRY").font(.poster(360)).lineLimit(1).minimumScaleFactor(0.4)
-                    .foregroundStyle(LinearGradient(colors: [.white, .white.opacity(0.86)], startPoint: .top, endPoint: .bottom))
-                    .frame(height: 440).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top).offset(x: -t.width * 6, y: -t.height * 4 - 88)
-                    .accessibilityLabel("Scurry").accessibilityAddTraits(.isHeader)
-                ZStack {
-                    ForEach(0..<9, id: \.self) { i in
-                        let strand = Strand(index: i, sway: t.width).trim(from: 0, to: drawn)
-                        // A wide faint stroke under a thin bright one reads as glow without a blur filter.
-                        strand.stroke(Theme.accent.opacity(0.16), style: StrokeStyle(lineWidth: 12, lineCap: .round))
-                        strand.stroke(LinearGradient(colors: [Theme.accent.opacity(0.15), Theme.accent, .white], startPoint: .leading, endPoint: .init(x: 0.75, y: 0.4)),
-                                      style: StrokeStyle(lineWidth: i.isMultiple(of: 3) ? 3.5 : 1.6, lineCap: .round))
-                    }
+                PosterWord(text: "SCURRY", burst: burst, moves: !reduceMotion).offset(x: -t.width * 6, y: -t.height * 4)
+                    .accessibilityElement(children: .ignore).accessibilityLabel("Scurry").accessibilityAddTraits(.isHeader)
+                ForEach(0..<9, id: \.self) { i in
+                    let strand = Strand(index: i, sway: t.width, scale: k).trim(from: 0, to: drawn)
+                    // A wide faint stroke under a thin bright one reads as glow without a blur filter.
+                    strand.stroke(Theme.accent.opacity(0.16), style: StrokeStyle(lineWidth: 12 * k, lineCap: .round))
+                    strand.stroke(LinearGradient(colors: [Theme.accent.opacity(0.15), Theme.accent, .white], startPoint: .leading, endPoint: .init(x: 0.75, y: 0.4)),
+                                  style: StrokeStyle(lineWidth: (i.isMultiple(of: 3) ? 3.5 : 1.6) * k, lineCap: .round))
                 }.allowsHitTesting(false).accessibilityHidden(true)
+                StrandLights(burst: burst, sway: t.width, scale: k).allowsHitTesting(false).accessibilityHidden(true)
                 GeometryReader { g in
-                    MouseArt(selected: nil, onSelect: onSelect).rotationEffect(.degrees(24))
-                        .position(x: g.size.width * 0.72 + t.width * 10, y: g.size.height * Strand.mouseY + t.height * 8)
+                    Darting(burst: burst, scale: k) {
+                        MouseArt(selected: nil, spins: burst, onSelect: onSelect).scaleEffect(k).rotationEffect(.degrees(24)).environmentObject(model)
+                    }
+                    .frame(width: 320 * k, height: 320 * k)
+                    .position(x: g.size.width * 0.72 + t.width * 10, y: g.size.height * Strand.mouseY + t.height * 8)
                 }
             }
         }
-        .frame(height: 400)
+        .frame(height: 400 * k)
         .onAppear {
             // Read before the mouse marks the entrance as played.
             if model.playedEntrance || reduceMotion { drawn = 1 } else { withAnimation(.easeOut(duration: 1.1)) { drawn = 1 } }
+        }
+        .task(id: windowState == .key && !reduceMotion) {
+            guard windowState == .key, !reduceMotion else { return }
+            var rest = 2.0
+            while (try? await Task.sleep(for: .seconds(rest))) != nil { burst += 1; rest = 6 }
         }
     }
 }

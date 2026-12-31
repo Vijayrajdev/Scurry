@@ -59,6 +59,8 @@ public struct ScrollSettings: Codable, Hashable, Sendable {
     public var smoothness = 0.55
     /// Slow turns move precisely and quick flicks travel further.
     public var adaptive = true
+    /// Report motion like a Magic Mouse, so pages stretch at the edge and pull to refresh works.
+    public var edgeBounce = true
     public init() {}
     public init(speed: Double, smoothness: Double, adaptive: Bool) {
         self.speed = speed; self.smoothness = smoothness; self.adaptive = adaptive
@@ -71,6 +73,7 @@ public struct ScrollSettings: Codable, Hashable, Sendable {
         speed = try c.decodeIfPresent(Double.self, forKey: .speed) ?? 1
         smoothness = try c.decodeIfPresent(Double.self, forKey: .smoothness) ?? 0.55
         adaptive = try c.decodeIfPresent(Bool.self, forKey: .adaptive) ?? true
+        edgeBounce = try c.decodeIfPresent(Bool.self, forKey: .edgeBounce) ?? true
         // Files from before presets existed: move the untouched old default to the new one.
         if !c.contains(.adaptive), smoothness == 0.4 { smoothness = 0.55 }
     }
@@ -86,16 +89,20 @@ public enum ScrollPreset: String, CaseIterable, Sendable {
         case .fast: ScrollSettings(speed: 2, smoothness: 0.6, adaptive: true)
         }
     }
-    /// Keeps the wheel direction, which is a separate choice.
-    public func applied(to old: ScrollSettings) -> ScrollSettings { var s = settings; s.reverse = old.reverse; return s }
+    /// Keeps the wheel direction and edge bounce, which are separate choices.
+    public func applied(to old: ScrollSettings) -> ScrollSettings { var s = settings; s.reverse = old.reverse; s.edgeBounce = old.edgeBounce; return s }
     public static func matching(_ s: ScrollSettings) -> ScrollPreset? { allCases.first { $0.applied(to: s) == s } }
 }
 
 /// Ready-made meanings for holding a button and dragging.
 public enum DragSet: String, CaseIterable, Sendable {
-    case spaces, windows, media, off
+    case pages, spaces, windows, media, off
+    /// The ones to pick from. "Off" is a switch instead.
+    public static let choices: [DragSet] = [.pages, .spaces, .windows, .media]
     public var actions: [Trigger: Action] {
         switch self {
+        // The same directions as swiping on a trackpad.
+        case .pages: [.dragRight: .system(.back), .dragLeft: .system(.forward)]
         case .spaces: [.dragLeft: .system(.spaceRight), .dragRight: .system(.spaceLeft), .dragUp: .system(.missionControl), .dragDown: .system(.appExpose)]
         case .windows: [.dragLeft: .snap(.leftHalf), .dragRight: .snap(.rightHalf), .dragUp: .snap(.maximize), .dragDown: .snap(.center)]
         case .media: [.dragLeft: .system(.previousTrack), .dragRight: .system(.nextTrack), .dragUp: .system(.volumeUp), .dragDown: .system(.volumeDown)]
@@ -133,6 +140,18 @@ public struct AppConfig: Codable, Equatable, Sendable {
     public var version = 1
     public var defaultProfile: Profile
     public var appProfiles: [Profile] = []
+    /// Tracking speed on the scale macOS uses. nil leaves the choice to System Settings.
+    public var pointerSpeed: Double?
+    /// True for a mouse whose only extra button is the wheel. Optional, so older files still load.
+    public private(set) var middleOnly: Bool?
+    public var hasSideButtons: Bool { middleOnly != true }
+
+    /// A middle-only mouse has nowhere else for Back and Forward, so an unused middle button gets them.
+    public mutating func setSideButtons(_ present: Bool) {
+        middleOnly = !present
+        guard !present, !defaultProfile.mappings.contains(where: { $0.button == 2 }) else { return }
+        for t in [Trigger.dragLeft, .dragRight] { if let a = DragSet.pages.actions[t] { defaultProfile.mappings.append(Mapping(button: 2, trigger: t, action: a)) } }
+    }
 
     public init() {
         defaultProfile = Profile(name: "All apps", scroll: ScrollSettings(), mappings: [

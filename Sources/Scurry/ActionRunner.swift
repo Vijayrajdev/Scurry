@@ -103,6 +103,11 @@ enum WindowSnapper {
             return NSScreen.screens.map { SnapGeometry.flip($0.visibleFrame, primaryHeight: primary.frame.height) }
         }
         guard let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier else { return }
+        // For Scurry's own window these calls run right here instead of in another app, and AppKit needs the main thread.
+        if pid == getpid() { DispatchQueue.main.sync { move(pid, position, screens) } } else { move(pid, position, screens) }
+    }
+
+    private static func move(_ pid: pid_t, _ position: SnapPosition, _ screens: [CGRect]) {
         let app = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(app, 0.5)
         var ref: CFTypeRef?
