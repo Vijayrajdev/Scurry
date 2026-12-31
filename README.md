@@ -9,6 +9,7 @@
 
 <p align="center">
   <a href="https://github.com/Vijayrajdev/Scurry/releases/latest"><img src="https://img.shields.io/badge/Download-Scurry-F000D8?style=for-the-badge&labelColor=35006F&logo=apple&logoColor=white" alt="Download Scurry"></a>
+  <a href="https://vijayrajdev.github.io/Scurry/"><img src="https://img.shields.io/badge/Visit-Product%20page-35006F?style=for-the-badge&labelColor=F000D8" alt="Visit the product page"></a>
 </p>
 <p align="center">
   <img src="https://img.shields.io/badge/macOS-14%2B-F000D8?style=flat-square&labelColor=35006F" alt="macOS 14 or later">
