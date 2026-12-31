@@ -54,6 +54,9 @@ import SwiftUI
             w.title = "Scurry"
             w.titleVisibility = .hidden
             w.titlebarAppearsTransparent = true
+            // An empty toolbar gives the window buttons Apple's standard inset, inside the sidebar.
+            let bar = NSToolbar(identifier: "main"); bar.showsBaselineSeparator = false
+            w.toolbar = bar; w.toolbarStyle = .unified; w.titlebarSeparatorStyle = .none
             w.isReleasedWhenClosed = false
             w.appearance = NSAppearance(named: .darkAqua)
             w.backgroundColor = NSColor(Theme.base)

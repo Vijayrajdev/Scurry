@@ -73,33 +73,100 @@ struct HomePage: View {
 struct ScrollingPage: View {
     @EnvironmentObject var model: AppModel
     @Binding var profileID: UUID?
+    @Namespace private var chosen
+
     var body: some View {
         let profile = model.profile(profileID)
         let isDefault = profile.wrappedValue.bundleID == nil
         let scroll = Binding(
             get: { profile.wrappedValue.scroll ?? model.config.defaultProfile.scroll ?? ScrollSettings() },
             set: { profile.wrappedValue.scroll = $0 })
+        let current = ScrollPreset.matching(scroll.wrappedValue)
         VStack(alignment: .leading, spacing: 28) {
-            PageHeader(title: "Scrolling", subtitle: "Applies to mouse wheels only. Your trackpad stays as it is.")
-            MotionCurve(settings: scroll.wrappedValue)
+            PageHeader(title: "Scrolling", subtitle: "Pick a feel. Your trackpad stays as it is.")
             ProfilePicker(profileID: $profileID)
             if !isDefault {
                 Toggle("Use different scrolling in \(profile.wrappedValue.name)", isOn: Binding(
                     get: { profile.wrappedValue.scroll != nil },
-                    set: { profile.wrappedValue.scroll = $0 ? scroll.wrappedValue : nil })).toggleStyle(TrailingSwitchStyle()).card()
+                    set: { profile.wrappedValue.scroll = $0 ? scroll.wrappedValue : nil })).toggleStyle(TrailingSwitchStyle())
             }
-            VStack(alignment: .leading, spacing: 16) {
-                Toggle("Smooth scrolling", isOn: scroll.smooth)
-                if scroll.wrappedValue.smooth {
-                    SliderRow(title: "Feel", low: "Snappy", high: "Floaty", value: scroll.smoothness, range: 0...1).transition(.opacity)
-                }
-                SliderRow(title: "Speed", low: "Slower", high: "Faster", value: scroll.speed, range: 0.25...4)
-                Toggle("Reverse the wheel direction", isOn: scroll.reverse)
+            Group {
+                HStack(spacing: 14) {
+                    ForEach(ScrollPreset.allCases, id: \.self) { p in
+                        ChoiceTile(title: p.title, detail: p.detail, symbol: p.symbol, isOn: current == p, namespace: chosen) {
+                            scroll.wrappedValue = p.applied(to: scroll.wrappedValue)
+                        }
+                    }
+                }.reveal(1)
+                HStack(alignment: .top, spacing: 18) {
+                    MotionCurve(settings: scroll.wrappedValue).card()
+                    TryScrolling().frame(width: 250)
+                }.reveal(2)
+                VStack(alignment: .leading, spacing: 18) {
+                    HStack {
+                        Text("Fine-tune").font(.title3.bold())
+                        Spacer()
+                        Text(current == nil ? "Custom" : current!.title).foregroundStyle(Color.secondaryText).contentTransition(.opacity)
+                    }
+                    Toggle(isOn: scroll.adaptive) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Auto adjust")
+                            Text("Slow turns stay precise and quick flicks travel further.").font(.callout).foregroundStyle(Color.secondaryText)
+                        }
+                    }.disabled(!scroll.wrappedValue.smooth)
+                    SliderRow(title: "Speed", low: "Slower", high: "Faster", value: scroll.speed, range: 0.25...4)
+                    SliderRow(title: "Glide", low: "Short", high: "Long", value: scroll.smoothness, range: 0...1).disabled(!scroll.wrappedValue.smooth)
+                    Toggle("Reverse the wheel direction", isOn: scroll.reverse)
+                    Toggle("Smooth scrolling", isOn: scroll.smooth)
+                }.toggleStyle(TrailingSwitchStyle()).card().reveal(3)
             }
-            .toggleStyle(TrailingSwitchStyle()).card()
             .disabled(!isDefault && profile.wrappedValue.scroll == nil)
-            .animation(.smooth(duration: 0.25), value: scroll.wrappedValue.smooth)
+            .animation(.smooth(duration: 0.3), value: scroll.wrappedValue)
         }
+    }
+}
+
+extension ScrollPreset {
+    var title: String {
+        switch self {
+        case .trackpad: "Trackpad"
+        case .reading: "Reading"
+        case .precise: "Precise"
+        case .fast: "Fast"
+        }
+    }
+    var detail: String {
+        switch self {
+        case .trackpad: "Natural glide"
+        case .reading: "Slow and soft"
+        case .precise: "Stops quickly"
+        case .fast: "Long pages"
+        }
+    }
+    var symbol: String {
+        switch self {
+        case .trackpad: "hand.draw.fill"
+        case .reading: "book.fill"
+        case .precise: "scope"
+        case .fast: "hare.fill"
+        }
+    }
+}
+
+/// Something to scroll, so a change can be felt straight away.
+struct TryScrolling: View {
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 8) {
+                Text("Scroll here to try it").font(.headline).frame(height: 44)
+                ForEach(1..<61) { i in
+                    HStack { Text("\(i)").font(.poster(26)); Spacer(); Capsule().fill(.white.opacity(0.35)).frame(width: CGFloat(40 + i * 37 % 90), height: 6) }
+                        .padding(.horizontal, 14).frame(height: 42)
+                        .background(Theme.accent.opacity(0.18 + 0.5 * Double(i % 6) / 6), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                }
+            }.padding(12)
+        }
+        .frame(height: 226).background(.black.opacity(0.22)).clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
     }
 }
 

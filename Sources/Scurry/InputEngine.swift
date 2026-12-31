@@ -17,6 +17,7 @@ final class InputEngine: NSObject, @unchecked Sendable {
     private var recognizers: [Int: ButtonRecognizer] = [:]
     private var deadlineTimer: CFRunLoopTimer?
     private var scroller = SmoothScroller()
+    private var tuner = WheelTuner()
     private var scrollFlags: CGEventFlags = []
     private var displayLink: CADisplayLink?
     private var lastFrame: CFTimeInterval = 0
@@ -52,7 +53,7 @@ final class InputEngine: NSObject, @unchecked Sendable {
     // MARK: Control (any thread)
 
     func setProfile(_ p: ResolvedProfile) {
-        perform { [self] in profile = p; scroller.smoothness = p.scroll.smoothness }
+        perform { [self] in profile = p }
     }
 
     /// Reports the next extra button pressed instead of acting on it.
@@ -207,8 +208,9 @@ final class InputEngine: NSObject, @unchecked Sendable {
             if dx == 0 { dx = dy; dy = 0 }
             scrollFlags.remove(.maskShift)
         }
-        let pixels = 32 * s.speed * sign
-        scroller.add(dx: dx * pixels, dy: dy * pixels)
+        let tuned = tuner.notch(lines: dy != 0 ? dy : dx, at: ProcessInfo.processInfo.systemUptime, settings: s)
+        scroller.glide = tuned.glide
+        scroller.add(dx: dx * tuned.pixelsPerLine * sign, dy: dy * tuned.pixelsPerLine * sign)
         startFrames()
         return false
     }

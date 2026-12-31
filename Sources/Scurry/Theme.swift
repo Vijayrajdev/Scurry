@@ -130,3 +130,29 @@ struct Reveal: ViewModifier {
     }
 }
 extension View { func reveal(_ order: Int) -> some View { modifier(Reveal(order: order)) } }
+
+/// One of several options. The highlight slides to whichever is chosen.
+struct ChoiceTile: View {
+    var title: String, detail: String, symbol: String, isOn: Bool
+    var namespace: Namespace.ID
+    var action: () -> Void
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
+        Button { withAnimation(.spring(duration: 0.42, bounce: 0.26)) { action() } } label: {
+            VStack(alignment: .leading, spacing: 10) {
+                Image(systemName: symbol).font(.system(size: 22, weight: .bold)).frame(height: 26).symbolEffect(.bounce, value: isOn)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.system(size: 15, weight: .bold)).lineLimit(1)
+                    Text(detail).font(.callout).foregroundStyle(.white.opacity(isOn ? 0.95 : 0.74)).lineLimit(1).minimumScaleFactor(0.85)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading).padding(16)
+            .background {
+                shape.fill(.white.opacity(0.08))
+                if isOn { shape.fill(Theme.accent).matchedGeometryEffect(id: "choice", in: namespace) }
+            }
+            .contentShape(shape)
+        }
+        .buttonStyle(TileButtonStyle()).accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+}

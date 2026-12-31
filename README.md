@@ -16,8 +16,8 @@ Needs macOS 14 or later on Apple silicon. The sidebar and buttons use Liquid Gla
 
 ## What it does
 
-- **Smooth scrolling** paced to your display, with speed, feel and direction settings that leave the trackpad alone
-- **Button remapping** for the middle and side buttons: click, double-click, hold, and hold + drag in four directions
+- **Smooth scrolling** paced to your display, with Trackpad, Reading, Precise and Fast presets, and an Auto adjust that keeps slow turns precise and lets quick flicks travel further. Your trackpad is left alone
+- **Button remapping** for the middle and side buttons: choose a click, then one of four ready-made sets for hold and drag. Double-click, hold and single directions are under More options
 - **Gestures** for Spaces, Mission Control and App Exposé
 - **Window snapping** to halves, thirds, quarters, full screen or the next display
 - **Macros** that chain shortcuts, apps and Apple Shortcuts

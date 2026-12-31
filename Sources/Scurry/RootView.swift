@@ -81,10 +81,10 @@ struct RootView: View {
             Label(model.status.shortTitle, systemImage: model.status.symbol).font(.callout).help(model.status.title)
                 .foregroundStyle(Color.secondaryText).padding(.horizontal, 10)
         }
-        .padding(.init(top: 54, leading: 12, bottom: 18, trailing: 12))
+        .padding(.init(top: 58, leading: 12, bottom: 18, trailing: 12))
         .frame(width: 200)
         .glass(RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .padding(10)
+        .padding(8)
     }
 
     @ViewBuilder private var content: some View {

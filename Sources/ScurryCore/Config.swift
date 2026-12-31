@@ -55,9 +55,58 @@ public struct ScrollSettings: Codable, Hashable, Sendable {
     public var reverse = false
     /// 0.25...4
     public var speed = 1.0
-    /// 0 (snappy) ... 1 (floaty)
-    public var smoothness = 0.4
+    /// 0 (stops quickly) ... 1 (long glide)
+    public var smoothness = 0.55
+    /// Slow turns move precisely and quick flicks travel further.
+    public var adaptive = true
     public init() {}
+    public init(speed: Double, smoothness: Double, adaptive: Bool) {
+        self.speed = speed; self.smoothness = smoothness; self.adaptive = adaptive
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        smooth = try c.decodeIfPresent(Bool.self, forKey: .smooth) ?? true
+        reverse = try c.decodeIfPresent(Bool.self, forKey: .reverse) ?? false
+        speed = try c.decodeIfPresent(Double.self, forKey: .speed) ?? 1
+        smoothness = try c.decodeIfPresent(Double.self, forKey: .smoothness) ?? 0.55
+        adaptive = try c.decodeIfPresent(Bool.self, forKey: .adaptive) ?? true
+        // Files from before presets existed: move the untouched old default to the new one.
+        if !c.contains(.adaptive), smoothness == 0.4 { smoothness = 0.55 }
+    }
+}
+
+public enum ScrollPreset: String, CaseIterable, Sendable {
+    case trackpad, reading, precise, fast
+    public var settings: ScrollSettings {
+        switch self {
+        case .trackpad: ScrollSettings()
+        case .reading: ScrollSettings(speed: 0.75, smoothness: 0.9, adaptive: false)
+        case .precise: ScrollSettings(speed: 0.6, smoothness: 0.1, adaptive: false)
+        case .fast: ScrollSettings(speed: 2, smoothness: 0.6, adaptive: true)
+        }
+    }
+    /// Keeps the wheel direction, which is a separate choice.
+    public func applied(to old: ScrollSettings) -> ScrollSettings { var s = settings; s.reverse = old.reverse; return s }
+    public static func matching(_ s: ScrollSettings) -> ScrollPreset? { allCases.first { $0.applied(to: s) == s } }
+}
+
+/// Ready-made meanings for holding a button and dragging.
+public enum DragSet: String, CaseIterable, Sendable {
+    case spaces, windows, media, off
+    public var actions: [Trigger: Action] {
+        switch self {
+        case .spaces: [.dragLeft: .system(.spaceRight), .dragRight: .system(.spaceLeft), .dragUp: .system(.missionControl), .dragDown: .system(.appExpose)]
+        case .windows: [.dragLeft: .snap(.leftHalf), .dragRight: .snap(.rightHalf), .dragUp: .snap(.maximize), .dragDown: .snap(.center)]
+        case .media: [.dragLeft: .system(.previousTrack), .dragRight: .system(.nextTrack), .dragUp: .system(.volumeUp), .dragDown: .system(.volumeDown)]
+        case .off: [:]
+        }
+    }
+    /// nil means a custom mix.
+    public static func matching(_ actions: [Trigger: Action]) -> DragSet? {
+        let drags = actions.filter { Trigger.drags.contains($0.key) && $0.value != .disabled }
+        return allCases.first { $0.actions == drags }
+    }
 }
 
 public struct Profile: Codable, Hashable, Identifiable, Sendable {

@@ -7,117 +7,198 @@ struct ButtonsPage: View {
     @Binding var profileID: UUID?
     @Binding var selected: Int
     @Local var detecting = false
+    @Local var showsMore = false
     @Namespace private var chip
+    @Namespace private var chosen
 
     var body: some View {
         let profile = model.profile(profileID)
+        let isDefault = profile.wrappedValue.bundleID == nil
+        let actions = effective(profile.wrappedValue)
         VStack(alignment: .leading, spacing: 28) {
-            PageHeader(title: "Buttons", subtitle: profile.wrappedValue.bundleID == nil
-                ? "Pick a button, then choose what each gesture does. Left and right click never change."
-                : "These replace the All apps settings while \(profile.wrappedValue.name) is in front.")
+            PageHeader(title: "Buttons", subtitle: isDefault ? "Pick a button, then choose what it does." : "Only while \(profile.wrappedValue.name) is in front.")
             HStack(spacing: 8) {
                 ForEach(buttons(profile.wrappedValue), id: \.self) { n in
                     Button { select(n) } label: {
-                        Text(buttonName(n)).font(.system(size: 13, weight: .bold))
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 14).padding(.vertical, 8)
+                        Text(buttonName(n)).font(.system(size: 14, weight: .bold)).padding(.horizontal, 16).padding(.vertical, 9)
                             .background {
+                                Capsule().fill(.white.opacity(0.09))
                                 if selected == n { Capsule().fill(Theme.accent).matchedGeometryEffect(id: "chip", in: chip) }
-                                else { Capsule().fill(.white.opacity(0.09)) }
                             }.contentShape(Capsule())
                     }.buttonStyle(.plain).accessibilityAddTraits(selected == n ? .isSelected : [])
                 }
-                Button("Find a button", systemImage: "dot.radiowaves.left.and.right") { detecting = true }.buttonStyle(PillButtonStyle())
+                Button("Find mine", systemImage: "dot.radiowaves.left.and.right") { detecting = true }.buttonStyle(PillButtonStyle())
                 Spacer(minLength: 0)
                 ProfilePicker(profileID: $profileID)
+            }.reveal(1)
+            HStack(alignment: .top, spacing: 26) {
+                MouseStage(button: selected, actions: actions, onSelect: select).frame(width: 330, height: 400).reveal(2)
+                VStack(alignment: .leading, spacing: 26) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Click").font(.title3.bold())
+                        row(.click, actions, profile)
+                    }
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack {
+                            Text("Hold and drag").font(.title3.bold())
+                            Spacer()
+                            if DragSet.matching(actions) == nil { Text("Custom").foregroundStyle(Color.secondaryText) }
+                        }
+                        Grid(horizontalSpacing: 12, verticalSpacing: 12) {
+                            GridRow { drag(.spaces, actions, profile); drag(.windows, actions, profile) }
+                            GridRow { drag(.media, actions, profile); drag(.off, actions, profile) }
+                        }
+                    }
+                }.reveal(3)
             }
-            GestureMap(button: selected, profile: profile, onSelect: select)
+            VStack(alignment: .leading, spacing: 14) {
+                Button { withAnimation(.spring(duration: 0.4, bounce: 0.15)) { showsMore.toggle() } } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold)).rotationEffect(.degrees(showsMore ? 90 : 0))
+                        Text("More options").font(.headline)
+                        Spacer()
+                    }.contentShape(Rectangle())
+                }.buttonStyle(.plain).accessibilityHint("Double-click, hold and separate drag directions")
+                if showsMore {
+                    Grid(horizontalSpacing: 14, verticalSpacing: 14) {
+                        GridRow { row(.doubleClick, actions, profile, titled: true); row(.hold, actions, profile, titled: true) }
+                        GridRow { row(.dragLeft, actions, profile, titled: true); row(.dragRight, actions, profile, titled: true) }
+                        GridRow { row(.dragUp, actions, profile, titled: true); row(.dragDown, actions, profile, titled: true) }
+                    }.transition(.move(edge: .top).combined(with: .opacity))
+                    if !isDefault, profile.wrappedValue.mappings.contains(where: { $0.button == selected }) {
+                        Button("Use the All apps settings for this button", systemImage: "arrow.uturn.backward") {
+                            withAnimation(.smooth) { profile.wrappedValue.mappings.removeAll { $0.button == selected } }
+                        }.buttonStyle(PillButtonStyle())
+                    }
+                }
+            }.clipped().reveal(4)
         }
         .sheet(isPresented: $detecting) { DetectSheet { select($0) } }
     }
 
     private func select(_ n: Int) { withAnimation(.spring(duration: 0.4, bounce: 0.3)) { selected = n } }
     private func buttons(_ p: Profile) -> [Int] { Set([2, 3, 4, selected] + p.mappings.map(\.button)).sorted() }
-}
 
-/// The page's main control. The mouse sits in the middle and a strand of light runs to
-/// each drag action, in the direction you would drag.
-struct GestureMap: View {
-    var button: Int
-    @Binding var profile: Profile
-    var onSelect: (Int) -> Void
-    @EnvironmentObject var model: AppModel
+    /// What the button does now, including anything inherited from All apps.
+    private func effective(_ p: Profile) -> [Trigger: Action] {
+        var result: [Trigger: Action] = [:]
+        for m in (p.bundleID == nil ? [] : model.config.defaultProfile.mappings) + p.mappings where m.button == selected { result[m.trigger] = m.action }
+        return result
+    }
 
-    var body: some View {
-        VStack(spacing: 28) {
-            GeometryReader { g in
-                let c = CGPoint(x: g.size.width / 2, y: g.size.height / 2)
-                let ends: [(Trigger, CGPoint)] = [
-                    (.dragUp, CGPoint(x: c.x, y: 36)), (.dragDown, CGPoint(x: c.x, y: g.size.height - 36)),
-                    (.dragLeft, CGPoint(x: 100, y: c.y)), (.dragRight, CGPoint(x: g.size.width - 100, y: c.y))]
-                ZStack {
-                    ForEach(ends, id: \.0) { t, end in
-                        ForEach(0..<3, id: \.self) { i in
-                            Tendril(end: end, bend: Double(i - 1) * 34)
-                                .stroke(action(t).0 == nil ? .white.opacity(0.18) : Theme.accent.opacity(i == 1 ? 1 : 0.5),
-                                        style: StrokeStyle(lineWidth: i == 1 ? 3 : 1.4, lineCap: .round, dash: action(t).0 == nil ? [3, 7] : []))
-                        }
-                    }
-                    MouseArt(selected: button, onSelect: onSelect).scaleEffect(0.78).position(c)
-                    ForEach(ends, id: \.0) { t, end in tile(t).frame(width: 196, height: 72).position(end) }
+    private func set(_ changes: [Trigger: Action?], _ profile: Binding<Profile>) {
+        var p = profile.wrappedValue
+        for (t, action) in changes {
+            p.mappings.removeAll { $0.button == selected && $0.trigger == t }
+            if let action { p.mappings.append(Mapping(button: selected, trigger: t, action: action)) }
+        }
+        withAnimation(.spring(duration: 0.42, bounce: 0.24)) { profile.wrappedValue = p }
+    }
+
+    private func drag(_ choice: DragSet, _ actions: [Trigger: Action], _ profile: Binding<Profile>) -> some View {
+        ChoiceTile(title: choice.title, detail: choice.detail, symbol: choice.symbol, isOn: DragSet.matching(actions) == choice, namespace: chosen) {
+            // In an app's own settings, "Off" has to override what All apps would do.
+            let empty: Action? = profile.wrappedValue.bundleID == nil ? nil : .disabled
+            set(Dictionary(uniqueKeysWithValues: Trigger.drags.map { ($0, choice.actions[$0] ?? empty) }), profile)
+        }
+    }
+
+    private func row(_ t: Trigger, _ actions: [Trigger: Action], _ profile: Binding<Profile>, titled: Bool = false) -> some View {
+        let own = profile.wrappedValue.mappings.last { $0.button == selected && $0.trigger == t }?.action
+        let shown = actions[t]
+        return ActionMenu(action: Binding(get: { own }, set: { set([t: $0], profile) })) {
+            HStack(spacing: 13) {
+                Image(systemName: shown?.symbol ?? "circle.dashed").font(.system(size: 18, weight: .bold)).contentTransition(.symbolEffect(.replace))
+                    .frame(width: 44, height: 44).background(shown == nil ? .white.opacity(0.12) : Theme.accent, in: Circle())
+                VStack(alignment: .leading, spacing: 1) {
+                    if titled { Text(t.title).font(.callout).foregroundStyle(Color.secondaryText) }
+                    Text(shown?.title ?? (t == .click ? "Normal click" : "Nothing")).font(.system(size: 15, weight: .bold)).lineLimit(1).contentTransition(.opacity)
                 }
-            }.frame(height: 390)
-            HStack(spacing: 18) { tile(.click); tile(.doubleClick); tile(.hold) }.frame(height: 72)
-        }
-    }
-
-    /// The action in effect, and whether it comes from All apps.
-    private func action(_ t: Trigger) -> (Action?, Bool) {
-        func find(_ p: Profile) -> Action? { p.mappings.last { $0.button == button && $0.trigger == t }?.action }
-        if let own = find(profile) { return (own, false) }
-        let inherited = profile.bundleID == nil ? nil : find(model.config.defaultProfile)
-        return (inherited, inherited != nil)
-    }
-
-    private func tile(_ t: Trigger) -> some View {
-        let (current, inherited) = action(t)
-        return ActionMenu(action: Binding(get: { inherited ? nil : current }, set: { set(t, $0) })) {
-            GestureTile(trigger: t, action: current, isInherited: inherited)
-        }
-        .accessibilityLabel("\(buttonName(button)), \(t.title): \(current?.title ?? "not set")")
-    }
-
-    private func set(_ t: Trigger, _ action: Action?) {
-        withAnimation(.smooth(duration: 0.3)) {
-            profile.mappings.removeAll { $0.button == button && $0.trigger == t }
-            if let action { profile.mappings.append(Mapping(button: button, trigger: t, action: action)) }
-        }
-    }
-}
-
-struct GestureTile: View {
-    var trigger: Trigger, action: Action?, isInherited: Bool
-    var body: some View {
-        let shape = Capsule()
-        HStack(spacing: 11) {
-            Image(systemName: action?.symbol ?? "plus").font(.system(size: 17, weight: .bold))
-                .foregroundStyle(.white).contentTransition(.symbolEffect(.replace))
-                .frame(width: 44, height: 44).background(action == nil ? .white.opacity(0.12) : Theme.accent, in: Circle())
-            VStack(alignment: .leading, spacing: 2) {
-                Text(action?.title ?? "Not set").contentTransition(.opacity).font(.system(size: 14, weight: .bold)).lineLimit(1).minimumScaleFactor(0.75)
-                Text(isInherited ? "From All apps" : trigger.title).font(.system(size: 11)).foregroundStyle(Color.secondaryText).lineLimit(1)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.up.chevron.down").font(.system(size: 12, weight: .bold)).foregroundStyle(Color.secondaryText)
             }
-            Spacer(minLength: 0)
+            .padding(.horizontal, 14).frame(maxWidth: .infinity).frame(height: 68)
+            .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         }
-        .padding(.horizontal, 14).frame(maxWidth: .infinity, maxHeight: .infinity)
-        // Opaque, so the strands end cleanly at its edge.
-        .background { shape.fill(Theme.base); shape.fill(.white.opacity(action == nil ? 0.06 : 0.14)) }
-        .overlay(shape.strokeBorder(.white.opacity(0.2)))
-        .contentShape(shape).opacity(isInherited ? 0.8 : 1)
+        .accessibilityLabel("\(buttonName(selected)), \(t.title): \(shown?.title ?? "not set")")
     }
 }
 
-/// A curved line of light from the centre of the map to one action.
+extension DragSet {
+    var title: String {
+        switch self {
+        case .spaces: "Spaces"
+        case .windows: "Windows"
+        case .media: "Media"
+        case .off: "Off"
+        }
+    }
+    var detail: String {
+        switch self {
+        case .spaces: "Move between desktops"
+        case .windows: "Snap to a side"
+        case .media: "Volume and tracks"
+        case .off: "Dragging does nothing"
+        }
+    }
+    var symbol: String {
+        switch self {
+        case .spaces: "rectangle.3.group.fill"
+        case .windows: "rectangle.split.2x1.fill"
+        case .media: "playpause.fill"
+        case .off: "circle.slash"
+        }
+    }
+}
+
+/// The mouse acts out the chosen gestures once whenever they change, then rests.
+struct MouseStage: View {
+    var button: Int
+    var actions: [Trigger: Action]
+    var onSelect: (Int) -> Void
+    @Local var active: Trigger? = nil
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private static let directions: [(Trigger, CGVector)] = [(.dragLeft, CGVector(dx: -1, dy: 0)), (.dragUp, CGVector(dx: 0, dy: -1)),
+                                                            (.dragRight, CGVector(dx: 1, dy: 0)), (.dragDown, CGVector(dx: 0, dy: 1))]
+    private var drags: [Trigger: Action] { actions.filter { Trigger.drags.contains($0.key) && $0.value != .disabled } }
+
+    var body: some View {
+        GeometryReader { g in
+            let c = CGPoint(x: g.size.width / 2, y: g.size.height / 2)
+            let push = Self.directions.first { $0.0 == active }?.1 ?? .zero
+            ZStack {
+                ForEach(Self.directions, id: \.0) { t, v in
+                    let end = CGPoint(x: c.x + v.dx * (c.x - 28), y: c.y + v.dy * (c.y - 26)), action = drags[t]
+                    ForEach(0..<3, id: \.self) { i in
+                        Tendril(end: end, bend: Double(i - 1) * 26).trim(from: 0, to: action == nil ? 0 : 1)
+                            .stroke(Theme.accent.opacity(active == t ? 1 : i == 1 ? 0.75 : 0.35), style: StrokeStyle(lineWidth: i == 1 ? 3 : 1.4, lineCap: .round))
+                    }
+                    Image(systemName: action?.symbol ?? "circle").font(.system(size: 19, weight: .bold)).contentTransition(.symbolEffect(.replace))
+                        .frame(width: 50, height: 50)
+                        .background { Circle().fill(Theme.base); Circle().fill(active == t ? Theme.accent : .white.opacity(0.16)) }
+                        .scaleEffect(active == t && !reduceMotion ? 1.22 : 1)
+                        .scaleEffect(action == nil ? 0.4 : 1).opacity(action == nil ? 0 : 1)
+                        .position(end).help(action?.title ?? "")
+                }
+                MouseArt(selected: button, onSelect: onSelect).scaleEffect(0.86)
+                    .offset(x: reduceMotion ? 0 : push.dx * 20, y: reduceMotion ? 0 : push.dy * 16).position(c)
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .task(id: "\(button)\(drags.keys.map(\.rawValue).sorted())\(DragSet.matching(actions)?.rawValue ?? "")") {
+            active = nil
+            guard !drags.isEmpty, (try? await Task.sleep(for: .milliseconds(450))) != nil else { return }
+            for (t, _) in Self.directions where drags[t] != nil {
+                withAnimation(.spring(duration: 0.32, bounce: 0.35)) { active = t }
+                guard (try? await Task.sleep(for: .milliseconds(380))) != nil else { return }
+            }
+            withAnimation(.spring(duration: 0.5, bounce: 0.3)) { active = nil }
+        }
+    }
+}
+
+/// A curved line of light from the mouse to one action.
 struct Tendril: Shape {
     var end: CGPoint, bend: Double
     func path(in r: CGRect) -> Path {

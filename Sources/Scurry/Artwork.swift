@@ -129,7 +129,7 @@ struct MotionCurve: View {
             HStack {
                 Text("How one notch moves").font(.headline)
                 Spacer()
-                Text(settings.smooth ? "\(Int(32 * settings.speed)) px over \(duration) ms" : "Jumps straight away")
+                Text(settings.smooth ? "\(Int(WheelTuner.pixelsPerLine * settings.speed)) px over \(duration) ms" : "Jumps straight away")
                     .foregroundStyle(Color.secondaryText).monospacedDigit().contentTransition(.numericText()).animation(.snappy, value: settings)
             }
             GeometryReader { g in
@@ -138,21 +138,21 @@ struct MotionCurve: View {
                     line.fill(LinearGradient(colors: [Theme.accent.opacity(0.40), .clear], startPoint: .top, endPoint: .bottom))
                     line.stroke(Theme.accent, style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
                 }
-            }.frame(height: 170).accessibilityHidden(true)
-            HStack { Text("Wheel turns"); Spacer(); Text("0.6 seconds") }.font(.caption).foregroundStyle(Color.secondaryText)
+            }.frame(height: 130).accessibilityHidden(true)
+            HStack { Text("Wheel turns"); Spacer(); Text("1 second") }.font(.caption).foregroundStyle(Color.secondaryText)
         }
     }
 
     private var duration: Int {
-        var s = SmoothScroller(), frames = 0; s.smoothness = settings.smoothness
-        s.add(dx: 0, dy: 32 * settings.speed)
+        var s = SmoothScroller(), frames = 0; s.glide = WheelTuner.glide(settings.smoothness)
+        s.add(dx: 0, dy: WheelTuner.pixelsPerLine * settings.speed)
         while s.isActive, frames < 480 { _ = s.step(dt: 1.0 / 240); frames += 1 }
         return frames * 1000 / 240
     }
 
     /// Speed per frame at 240 Hz. A large distance keeps whole-pixel rounding out of the drawing.
     private var samples: [Double] {
-        var s = SmoothScroller(); s.smoothness = settings.smoothness
+        var s = SmoothScroller(); s.glide = WheelTuner.glide(settings.smoothness)
         s.add(dx: 0, dy: 100_000)
         var travelled = 0.0, out: [Double] = []
         while s.isActive, travelled < 99_950, out.count < 480 { let d = Double(s.step(dt: 1.0 / 240).dy); travelled += d; out.append(d) }
@@ -160,7 +160,7 @@ struct MotionCurve: View {
     }
 
     private func path(in size: CGSize) -> Path {
-        let frames = 144.0
+        let frames = 240.0
         var values = settings.smooth ? samples : [1, 0]
         let peak = values.max() ?? 1
         while Double(values.count) <= frames { values.append(0) }

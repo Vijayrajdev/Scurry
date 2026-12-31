@@ -9,15 +9,21 @@ import Testing
         while s.isActive && out.count < 5000 { out.append(s.step(dt: 1 / hz).dy) }
         return out
     }
-    @Test(arguments: [0.0, 0.4, 1.0], [60.0, 120.0, 240.0])
-    func travelsExactDistanceWithoutOvershoot(smoothness: Double, hz: Double) {
-        for distance in [1.0, 30, -90, 1000] {
-            var s = SmoothScroller(); s.smoothness = smoothness
+    @Test(arguments: [0.06, 0.2, 0.38], [60.0, 120.0, 240.0])
+    func travelsExactDistanceWithoutOvershootOrStutter(glide: Double, hz: Double) {
+        for distance in [1.0, 36, -90, 1000] {
+            var s = SmoothScroller(); s.glide = glide
             s.add(dx: 0, dy: distance)
             let frames = run(&s, hz: hz)
             #expect(frames.reduce(0, +) == Int(distance))
             #expect(frames.allSatisfy { Double($0) * distance >= 0 })
-            #expect(Double(frames.count) / hz < 1.2)
+            #expect(Double(frames.count) / hz < 3)
+            // Once past its fastest point, every frame moves until it stops. Motion that never
+            // reaches a pixel a frame has unavoidable gaps, so it is left out.
+            if frames.map(abs).max()! >= 2 {
+                let peak = frames.firstIndex(of: distance > 0 ? frames.max()! : frames.min()!)!
+                #expect(!frames[peak...].dropLast().contains(0))
+            }
         }
     }
     @Test func startsGentlyThenAccelerates() {
@@ -25,10 +31,46 @@ import Testing
         let f = run(&s, hz: 120)
         #expect(f[0] < f.max()! / 2)
     }
+    @Test func notchesBlendIntoSteadyMotion() {
+        var s = SmoothScroller(); s.glide = WheelTuner.glide(ScrollSettings().smoothness)
+        var f: [Int] = []
+        for i in 0..<120 { if i % 12 == 0 { s.add(dx: 0, dy: 60) }; f.append(s.step(dt: 1 / 120).dy) }
+        let steady = f[60...]
+        #expect(Double(steady.min()!) > 0.5 * Double(steady.max()!))
+    }
+    @Test func changingGlideMidwayNeverOvershoots() {
+        var s = SmoothScroller(), total = 0
+        for i in 0..<400 { if i < 40, i % 5 == 0 { s.add(dx: 0, dy: 50); s.glide = i % 10 == 0 ? 0.4 : 0.06 }; let d = s.step(dt: 1 / 120).dy; #expect(d >= 0); total += d }
+        #expect(total == 400)
+    }
     @Test func reversingDropsOldMotion() {
         var s = SmoothScroller(); s.add(dx: 0, dy: 500); _ = s.step(dt: 1 / 120)
         s.add(dx: 0, dy: -30)
         #expect(run(&s, hz: 120).reduce(0, +) == -30)
+    }
+    @Test func autoAdjustRewardsQuickFlicks() {
+        func last(gap: Double, _ settings: ScrollSettings) -> (pixelsPerLine: Double, glide: Double) {
+            var t = WheelTuner(), r = (pixelsPerLine: 0.0, glide: 0.0)
+            for i in 0..<12 { r = t.notch(lines: 1, at: Double(i) * gap, settings: settings) }
+            return r
+        }
+        let slow = last(gap: 0.5, ScrollSettings()), quick = last(gap: 0.03, ScrollSettings())
+        #expect(quick.pixelsPerLine > slow.pixelsPerLine * 1.8); #expect(quick.glide > slow.glide)
+        let fixed = ScrollPreset.precise.settings
+        #expect(last(gap: 0.5, fixed) == last(gap: 0.03, fixed))
+    }
+    @Test func presetsAndOlderFiles() throws {
+        for p in ScrollPreset.allCases {
+            var old = ScrollSettings(); old.reverse = true
+            #expect(ScrollPreset.matching(p.applied(to: old)) == p); #expect(p.applied(to: old).reverse)
+        }
+        let old = try JSONDecoder().decode(ScrollSettings.self, from: Data(#"{"smooth":true,"reverse":true,"speed":1,"smoothness":0.4}"#.utf8))
+        #expect(ScrollPreset.matching(old) == .trackpad); #expect(old.reverse)
+    }
+    @Test func dragSets() {
+        for d in DragSet.allCases { #expect(DragSet.matching(d.actions) == d) }
+        #expect(DragSet.matching([.click: .system(.back), .dragLeft: .disabled]) == .off)
+        #expect(DragSet.matching([.dragLeft: .system(.copy)]) == nil)
     }
 }
 
