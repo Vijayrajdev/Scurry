@@ -25,7 +25,9 @@ import SwiftUI
     /// Set to open the window on a particular page.
     @Published var requestedPage: Page?
     /// True only where the private key matching this build is present.
-    let isOwner = !ownerPublicKey.isEmpty && (try? OwnerVault().publicKey()) == ownerPublicKey
+    let isOwner = !AppModel.isTestCopy && !ownerPublicKey.isEmpty && (try? OwnerVault().publicKey()) == ownerPublicKey
+    /// A copy built with `build-app.sh --test`. It acts like a new person's Mac, with its own settings and no Admin page.
+    static let isTestCopy = Bundle.main.bundleIdentifier?.hasSuffix(".test") == true
     let deviceCode = DeviceCode.current() ?? "unavailable"
     let engine = InputEngine()
     private let runner = ActionRunner()
@@ -37,7 +39,7 @@ import SwiftUI
     private var observers: [NSObjectProtocol] = []
 
     init() {
-        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Scurry")
+        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent(Self.isTestCopy ? "Scurry Test" : "Scurry")
         store = ConfigStore(url: dir.appendingPathComponent("config.json"))
         licenseURL = dir.appendingPathComponent("license.scurrylicense")
         config = store.load()

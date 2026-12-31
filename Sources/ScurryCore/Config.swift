@@ -127,6 +127,11 @@ public struct Profile: Codable, Hashable, Identifiable, Sendable {
     public init(name: String, bundleID: String? = nil, scroll: ScrollSettings? = nil, mappings: [Mapping] = []) {
         self.name = name; self.bundleID = bundleID; self.scroll = scroll; self.mappings = mappings
     }
+    /// Replaces what holding and dragging this button does. Its clicks stay as they are.
+    public mutating func setDrags(_ set: DragSet, button: Int) {
+        mappings.removeAll { $0.button == button && Trigger.drags.contains($0.trigger) }
+        for t in Trigger.allCases { if let a = set.actions[t] { mappings.append(Mapping(button: button, trigger: t, action: a)) } }
+    }
 }
 
 /// The settings in effect for one app, flattened for fast lookup on the input thread.

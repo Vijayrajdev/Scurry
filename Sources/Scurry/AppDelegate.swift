@@ -2,11 +2,14 @@ import AppKit
 import Combine
 import SwiftUI
 
-@MainActor final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDelegate {
+@MainActor final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDelegate, NSPopoverDelegate {
     private var model: AppModel!
     private var statusItem: NSStatusItem!
     private var window: NSWindow?
     private var iconSetting: AnyCancellable?
+    private var iconState: AnyCancellable?
+    private var panel: NSPopover?
+    private var panelClosed = Date.distantPast
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Two copies would both process every event.
@@ -18,9 +21,12 @@ import SwiftUI
         model = AppModel()
         NSApp.mainMenu = makeMainMenu()
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        statusItem.button?.image = NSImage(systemSymbolName: "computermouse.fill", accessibilityDescription: "Scurry")
-        let menu = NSMenu(); menu.delegate = self
-        statusItem.menu = menu
+        statusItem.button?.target = self
+        statusItem.button?.action = #selector(iconClicked)
+        statusItem.button?.sendAction(on: [.leftMouseDown, .rightMouseDown])
+        updateIcon()
+        // Published values change just after this fires, so look on the next turn.
+        iconState = model.objectWillChange.receive(on: DispatchQueue.main).sink { [weak self] _ in self?.updateIcon() }
         iconSetting = model.$showsMenuBarIcon.sink { [weak self] in self?.statusItem.isVisible = $0 }
         // Without an icon, opening Scurry yourself has to show something. Opening at login stays quiet.
         let atLogin = NSAppleEventManager.shared().currentAppleEvent?.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem
@@ -29,6 +35,52 @@ import SwiftUI
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool { showWindow(); return true }
     func applicationWillTerminate(_ notification: Notification) { model?.saveNow(); model?.restorePointer() }
+
+    /// Solid when on, outlined when paused, and a hand when something needs doing.
+    private func updateIcon() {
+        let name = switch model.status { case .active: "computermouse.fill"; case .paused: "computermouse"; default: "hand.raised.fill" }
+        guard let b = statusItem.button, b.image?.name() != name else { return }
+        let image = NSImage(systemSymbolName: name, accessibilityDescription: "Scurry, \(model.status.title)")
+        image?.setName(name)
+        b.image = image; b.toolTip = model.status.title
+    }
+
+    /// A click opens the panel. A right click or Control-click opens a plain menu.
+    @objc private func iconClicked() {
+        guard let button = statusItem.button else { return }
+        if let e = NSApp.currentEvent, e.type == .rightMouseDown || e.modifierFlags.contains(.control) {
+            let menu = NSMenu(); menu.delegate = self
+            statusItem.menu = menu; button.performClick(nil); statusItem.menu = nil
+            return
+        }
+        if let panel, panel.isShown { panel.close(); return }
+        // The click that dismissed the panel also lands here.
+        guard Date().timeIntervalSince(panelClosed) > 0.25 else { return }
+        let p = NSPopover()
+        p.behavior = .transient; p.delegate = self
+        p.appearance = NSAppearance(named: .darkAqua)
+        p.hasFullSizeContent = true
+        let host = NSHostingController(rootView: MenuPanel { [weak self] page in
+            self?.panel?.close()
+            if let page { self?.model.requestedPage = page }
+            self?.showWindow()
+        }.environmentObject(model))
+        host.sizingOptions = []
+        host.preferredContentSize = MenuPanel.size
+        p.contentViewController = host
+        // Setting the content resets the size, so this comes after it.
+        p.contentSize = MenuPanel.size
+        p.animates = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        panel = p
+        p.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        NSApp.activate()
+        p.contentViewController?.view.window?.makeKey()
+    }
+    /// Like the main window, the panel is thrown away when it closes.
+    func popoverDidClose(_ notification: Notification) {
+        panel?.contentViewController = nil; panel = nil; panelClosed = Date()
+        if window == nil { model.playedEntrance = false }
+    }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()

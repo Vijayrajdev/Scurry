@@ -26,6 +26,7 @@ Needs macOS 14 or later on Apple silicon. The navbar and buttons use Liquid Glas
 - **Window snapping** to halves, thirds, quarters, full screen or the next display
 - **Macros** that chain shortcuts, apps and Apple Shortcuts
 - **App profiles** with different settings for each app
+- **Menu bar panel** with pages for status, scrolling, pointer speed and buttons. Right-click the icon for a plain menu
 
 ## Install (approved users)
 
@@ -49,6 +50,7 @@ Only the Xcode Command Line Tools are needed to build. To have request emails ad
 | Build a zip to share | `scripts/build-app.sh --zip` |
 | Approve someone for a year | `scripts/approve.sh "Name" DEVICE-CODE` |
 | Approve someone for 30 days | `scripts/approve.sh "Name" DEVICE-CODE 30` |
+| Try the approval steps yourself with a separate, unapproved copy | `scripts/build-app.sh --test` |
 | Run the app tests | `swift test` |
 
 Your keys are in `~/.scurry-keys`, outside this repository. **Back that folder up and never share it.** Anyone who has it can approve users, and if you lose it you must issue every licence again.

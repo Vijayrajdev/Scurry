@@ -98,7 +98,7 @@ struct PointerPage: View {
     @Local var mice: [ConnectedMouse] = []
     @Namespace private var chosen
     @Environment(\.uiScale) private var scale
-    private static let presets: [(String, String, String, Double)] = [
+    static let presets: [(String, String, String, Double)] = [
         ("Steady", "Fine control", "tortoise.fill", 0.7), ("Balanced", "Everyday use", "circle.lefthalf.filled", 1.5),
         ("Quick", "Fastest in macOS", "hare.fill", 3), ("Extra", "Large screens", "bolt.fill", 5)]
 

@@ -72,6 +72,14 @@ import Testing
         #expect(DragSet.matching([.click: .system(.back), .dragLeft: .disabled]) == .off)
         #expect(DragSet.matching([.dragLeft: .system(.copy)]) == nil)
     }
+    @Test func settingDragsKeepsClicks() {
+        var p = AppConfig().defaultProfile
+        p.setDrags(.media, button: 3); p.setDrags(.pages, button: 3)
+        let three = Dictionary(uniqueKeysWithValues: p.mappings.filter { $0.button == 3 }.map { ($0.trigger, $0.action) })
+        #expect(DragSet.matching(three) == .pages)
+        #expect(three[.click] == .system(.back))
+        #expect(p.mappings.filter { $0.button == 4 } == AppConfig().defaultProfile.mappings.filter { $0.button == 4 }.enumerated().map { i, m in var m = m; m.id = p.mappings.filter { $0.button == 4 }[i].id; return m })
+    }
     @Test func middleOnlyMouse() throws {
         var c = AppConfig()
         // Files saved before this setting existed must still load.
