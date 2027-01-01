@@ -36,7 +36,7 @@ Your trackpad keeps working as it always has.
 ## Before you start
 
 - You need a Mac with **Apple silicon** (M1 or later) and **macOS 14** or later. To check, open the Apple menu and choose **About This Mac**.
-- Scurry is free, but **the owner approves each Mac**. You send a request from the app and get a link back, so allow some time for the reply.
+- Scurry is free and open source. There's nothing to sign up for.
 
 ## Set up Scurry
 
@@ -53,20 +53,14 @@ Your trackpad keeps working as it always has.
 >
 > You'll need to do steps 3 to 5 again each time you download a new version.
 
-### 2. Get approved
-
-1. In Scurry, open the **Approval** page. Enter your name, your email and a short message.
-2. Click **Email request**, then send the email that opens. You can also click **Copy request** and send it to the owner another way.
-3. When the reply arrives, click the link in it on the same Mac, then click **Open Scurry**. That's it.
-
-### 3. Turn it on
+### 2. Turn it on
 
 1. On the **Home** page, click **Open Accessibility settings**.
 2. Switch on **Scurry** in the list. macOS requires this for any app that changes how a mouse works.
 
 Scurry is ready when the Home page says it's on.
 
-### 4. Make it yours
+### 3. Make it yours
 
 1. On **Scrolling**, pick the preset that feels best.
 2. On **Buttons**, choose a mouse button and what holding and dragging it does.
@@ -84,15 +78,15 @@ After that, click the mouse icon in the menu bar to change the main settings.
 ## How it works
 
 <p align="center">
-  <img src="docs/architecture.svg" alt="Your mouse's wheel and extra buttons go to Scurry, which runs only on your Mac. It turns them into smooth scrolling, shortcuts, window snapping and macros for your apps. Your settings are saved on your Mac, and your approval is checked about once an hour." width="100%">
+  <img src="docs/architecture.svg" alt="Your mouse's wheel and extra buttons go to Scurry, which runs only on your Mac. It turns them into smooth scrolling, shortcuts, window snapping and macros for your apps. Your settings are saved on your Mac, and nothing is sent over the internet." width="100%">
 </p>
 
 ## Your privacy
 
 - **Your settings, clicks and typing stay on your Mac.** There's no tracking.
-- **Scurry goes online for one thing.** About once an hour it downloads a small public list from GitHub to check that your approval is still valid. It sends nothing about you, though GitHub sees your internet address, as any website does. You can be offline for up to 14 days.
+- **Scurry doesn't use the internet.**
 - **It doesn't record what you type or what's on your screen.** It reads keys only while you're recording a shortcut.
-- **The owner sees only what you send:** your name, your email, your message and a code for your Mac.
+- **Feedback is up to you.** The Support page opens an email in your mail app, and nothing is sent until you send it.
 
 The **Privacy** page in the app lists everything Scurry can access.
 
@@ -101,11 +95,9 @@ The **Privacy** page in the app lists everything Scurry can access.
 | Problem | What to do |
 |---|---|
 | macOS says "Apple could not verify" Scurry | Follow steps 3 to 5 of [Install it](#1-install-it). **Open Anyway** appears only for about an hour after you try to open the app, so try again if it's missing. |
-| The approval link doesn't open Scurry | Copy the whole message. In Scurry, open **Approval** and click **Paste approval**. |
-| Scurry says the approval is for a different Mac | An approval works only on the Mac that sent the request, so send a new request from this one. |
-| Scurry says it can't check your approval | Connect to the internet, open **Approval** and click **Check now**. |
 | Scurry says it needs permission, but it's already on | In Accessibility settings, remove Scurry with the **−** button, then add it again. |
 | The menu bar icon is missing | Open Scurry again from Applications, then turn on **Show icon in the menu bar** on the Home page. |
+| One app should use the mouse without Scurry | On the **Apps** page, add the app and turn on **Turn Scurry off in this app**. |
 | The mouse feels wrong | Click the menu bar icon and choose **Pause** to go back to normal. |
 
 **To remove Scurry**, quit it and drag it from Applications to the Trash.
@@ -116,4 +108,4 @@ Ideas, bug reports and code are welcome. Start with the [contributing guide](CON
 
 ## Licence
 
-Made by [Vijay Raj](https://vijayraj.vercel.app). © 2026 Vijay Raj, all rights reserved. You can use Scurry for free on an approved Mac. You may read the source code, and change it to contribute. Any other copying or sharing needs permission. See [LICENSE](LICENSE).
+Made by [Vijay Raj](https://vijayraj.vercel.app). Scurry is open source under the [MIT licence](LICENSE), so you can use, change and share it. The Scurry name and icon and the author's photo [aren't included](NOTICE).

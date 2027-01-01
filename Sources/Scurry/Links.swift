@@ -1,19 +1,18 @@
 import Foundation
-import ScurryCore
 
 /// Addresses and contact details used by the app.
 enum Links {
-    static let copyright = "© 2026 Vijay Raj. All rights reserved."
+    static let copyright = "© 2026 Vijay Raj. MIT licence."
     static let website = URL(string: "https://vijayraj.vercel.app")!
     static let github = URL(string: "https://github.com/Vijayrajdev")!
     static let linkedIn = URL(string: "https://www.linkedin.com/in/vijay-raj-02/")!
-    /// Added at build time, so it is never in the source. The owner sets it on the Admin page.
+    /// For feedback. Added at build time, so it is never in the source.
     /// Without it, emails open with the recipient left blank.
-    static var adminContact: String? { (Bundle.main.object(forInfoDictionaryKey: "ScurryAdminContact") as? String).flatMap { $0.contains("@") ? $0 : nil } ?? { let c = OwnerVault().contact; return c.contains("@") ? c : nil }() }
+    static var contact: String? { (Bundle.main.object(forInfoDictionaryKey: "ScurryAdminContact") as? String).flatMap { $0.contains("@") ? $0 : nil } }
     /// Coffee money, by UPI. The same ID QueryForge uses.
     static let upi = "9150199456@yescred"
 
-    static func email(to: String? = adminContact, subject: String, body: String) -> URL? {
+    static func email(to: String? = contact, subject: String, body: String) -> URL? {
         var c = URLComponents(); c.scheme = "mailto"; c.path = to ?? ""
         c.queryItems = [URLQueryItem(name: "subject", value: subject), URLQueryItem(name: "body", value: body)]
         // Mail apps would otherwise show a bare "+" literally or as a space.

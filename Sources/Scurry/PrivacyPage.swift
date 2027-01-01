@@ -4,7 +4,7 @@ import SwiftUI
 struct PrivacyPage: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 28) {
-            PageHeader(title: "Privacy", subtitle: "What Scurry can use, and what the admin can see.")
+            PageHeader(title: "Privacy", subtitle: "What Scurry can use, and what it never does.")
             HStack(alignment: .top, spacing: 18) {
                 VStack(alignment: .leading, spacing: 16) {
                     Text("What Scurry uses").face(.title3.bold())
@@ -15,21 +15,18 @@ struct PrivacyPage: View {
                     fact("keyboard", "Keys in the shortcut recorder", "Only while the recorder is open.")
                 }.card().reveal(1)
                 VStack(alignment: .leading, spacing: 16) {
-                    Text("What the admin can see").face(.title3.bold())
-                    fact("person.fill", "The name, email and message you send", "You choose what to write.")
-                    fact("number", "A code for this Mac", "It doesn't reveal your serial number.")
+                    Text("What Scurry never does").face(.title3.bold())
+                    fact("network.slash", "Go online", "Nothing about you or your Mac is sent anywhere.")
+                    fact("eye.slash.fill", "Watch you", "It doesn't record your typing, clicks or screen.")
+                    fact("folder.fill", "Read your files", "It keeps only its own settings, on this Mac.")
                     Divider()
-                    Text("The admin can never see").face(.headline)
-                    ForEach(["Your clicks, scrolling or typing", "Your screen, files or open apps", "Your settings, gestures or macros"], id: \.self) {
-                        Label($0, systemImage: "eye.slash.fill")
-                    }
-                    Text("The admin also can't control your Mac.").foregroundStyle(Color.secondaryText)
+                    Text("Feedback is up to you").face(.headline)
+                    Text("The Support page opens an email in your mail app. Nothing is sent until you send it.").foregroundStyle(Color.secondaryText).fixedSize(horizontal: false, vertical: true)
                 }.card().reveal(2)
             }
             VStack(alignment: .leading, spacing: 8) {
                 Text("Good to know").face(.headline)
                 Text("macOS's Accessibility permission is broad: it would let an app do more than this. Scurry uses it only for the things listed here. It ignores your typing, left clicks and right clicks, and has no analytics.")
-                Text("Scurry connects to the internet for one thing: about once an hour, an approved Mac downloads a public list from GitHub to check that its approval hasn't been ended. It sends nothing about you or your Mac, though GitHub sees your internet address, as any website does. It keeps working offline for up to \(RemovalPolicy.offlineDays) days.")
             }.fixedSize(horizontal: false, vertical: true).card()
         }
     }

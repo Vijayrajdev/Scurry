@@ -93,16 +93,14 @@ struct ButtonsPage: View {
     /// What the button does now, including anything inherited from All apps.
     private func effective(_ p: Profile) -> [Trigger: Action] {
         var result: [Trigger: Action] = [:]
+        if p.usesNormally(selected) { return [.click: .passThrough] }
         for m in (p.bundleID == nil ? [] : model.config.defaultProfile.mappings) + p.mappings where m.button == selected { result[m.trigger] = m.action }
         return result
     }
 
     private func set(_ changes: [Trigger: Action?], _ profile: Binding<Profile>) {
         var p = profile.wrappedValue
-        for (t, action) in changes {
-            p.mappings.removeAll { $0.button == selected && $0.trigger == t }
-            if let action { p.mappings.append(Mapping(button: selected, trigger: t, action: action)) }
-        }
+        p.set(changes, button: selected)
         withAnimation(.spring(duration: 0.42, bounce: 0.24)) { profile.wrappedValue = p }
     }
 
@@ -120,7 +118,7 @@ struct ButtonsPage: View {
     private func row(_ t: Trigger, _ actions: [Trigger: Action], _ profile: Binding<Profile>, titled: Bool = false) -> some View {
         let own = profile.wrappedValue.mappings.last { $0.button == selected && $0.trigger == t }?.action
         let shown = actions[t]
-        return ActionMenu(action: Binding(get: { own }, set: { set([t: $0], profile) })) {
+        return ActionMenu(action: Binding(get: { own }, set: { set([t: $0], profile) }), allowsNormal: profile.wrappedValue.bundleID != nil) {
             HStack(spacing: 13) {
                 Image(systemName: shown?.symbol ?? "circle.dashed").face(.system(size: 18, weight: .bold)).contentTransition(.symbolEffect(.replace))
                     .sized(width: 44, height: 44).background(shown == nil ? .white.opacity(0.12) : Theme.accent, in: Circle())
@@ -234,6 +232,7 @@ struct Tendril: Shape {
 struct ActionMenu<Content: View>: View {
     @Binding var action: Action?
     var allowsMacro = true
+    var allowsNormal = false
     @ViewBuilder var label: Content
     @Local var editor: ActionEditor? = nil
 
@@ -252,6 +251,7 @@ struct ActionMenu<Content: View>: View {
             Button("Run an Apple Shortcut…", systemImage: "square.2.layers.3d") { editor = .shortcut }
             if allowsMacro { Button("Macro…", systemImage: "list.number") { editor = .macro } }
             Divider()
+            if allowsNormal { item(.passThrough) }
             item(.disabled)
             if allowsMacro, action != nil { Button("Clear", systemImage: "xmark") { action = nil } }
         } label: { label }
@@ -380,7 +380,7 @@ struct MacroSheet: View {
     init(steps: [MacroStep], done: @escaping ([MacroStep]) -> Void) { _steps = Local(wrappedValue: steps); self.done = done }
     var body: some View {
         SheetFrame(title: "Macro") {
-            Text("Steps run from top to bottom. Pausing Scurry stops a running macro.").foregroundStyle(Color.secondaryText).fixedSize(horizontal: false, vertical: true)
+            Text("Steps run from top to bottom. To stop a macro, use its button again or pause Scurry.").foregroundStyle(Color.secondaryText).fixedSize(horizontal: false, vertical: true)
             ScrollView {
                 VStack(spacing: 8) {
                     ForEach($steps) { $step in

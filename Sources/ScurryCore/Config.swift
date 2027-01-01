@@ -12,7 +12,7 @@ public struct KeyCombo: Codable, Hashable, Sendable {
 
 public enum SystemAction: String, Codable, CaseIterable, Sendable {
     case back, forward, missionControl, appExpose, spaceLeft, spaceRight, showDesktop, spotlight
-    case copy, paste, undo, newTab, closeTab, reopenTab, screenshot, lockScreen
+    case copy, paste, undo, newTab, closeTab, reopenTab, screenshot, screenshotToolbar, lockScreen
     case playPause, nextTrack, previousTrack, volumeUp, volumeDown, mute
 }
 
@@ -26,6 +26,8 @@ public struct MacroStep: Codable, Hashable, Identifiable, Sendable {
 
 public enum Action: Codable, Hashable, Sendable {
     case disabled
+    /// Set for an app, this gives it the whole button back, as if Scurry weren't there.
+    case passThrough
     case key(KeyCombo)
     case system(SystemAction)
     case snap(SnapPosition)
@@ -124,8 +126,19 @@ public struct Profile: Codable, Hashable, Identifiable, Sendable {
     /// nil means "same as default".
     public var scroll: ScrollSettings?
     public var mappings: [Mapping]
+    /// True turns off buttons and scrolling in this app. Optional, so older files still load.
+    public var turnedOff: Bool?
+    public var isOff: Bool { get { turnedOff == true } set { turnedOff = newValue ? true : nil } }
     public init(name: String, bundleID: String? = nil, scroll: ScrollSettings? = nil, mappings: [Mapping] = []) {
         self.name = name; self.bundleID = bundleID; self.scroll = scroll; self.mappings = mappings
+    }
+    public func usesNormally(_ button: Int) -> Bool { mappings.contains { $0.button == button && $0.action == .passThrough } }
+    /// Changes what a button does. nil goes back to All apps. Using the button normally covers every trigger, so it replaces the others.
+    public mutating func set(_ changes: [Trigger: Action?], button: Int) {
+        let normal = changes.values.contains(.passThrough)
+        mappings.removeAll { $0.button == button && (normal || $0.action == .passThrough || changes.keys.contains($0.trigger)) }
+        if normal { mappings.append(Mapping(button: button, trigger: .click, action: .passThrough)); return }
+        for t in Trigger.allCases { if let change = changes[t], let action = change { mappings.append(Mapping(button: button, trigger: t, action: action)) } }
     }
     /// Replaces what holding and dragging this button does. Its clicks stay as they are.
     public mutating func setDrags(_ set: DragSet, button: Int) {
@@ -139,6 +152,12 @@ public struct ResolvedProfile: Equatable, Sendable {
     public var scroll = ScrollSettings()
     public var buttons: [Int: [Trigger: Action]] = [:]
     public init() {}
+    /// Leaves every button and wheel event as it came.
+    public static let off: ResolvedProfile = {
+        var p = ResolvedProfile()
+        p.scroll.smooth = false; p.scroll.reverse = false; p.scroll.speed = 1
+        return p
+    }()
 }
 
 /// Converts between macOS's tracking-speed number and how fast the pointer really moves.
@@ -187,10 +206,12 @@ public struct AppConfig: Codable, Equatable, Sendable {
         var result = ResolvedProfile()
         result.scroll = defaultProfile.scroll ?? ScrollSettings()
         let app = bundleID.flatMap { id in appProfiles.first { $0.bundleID == id } }
+        if app?.isOff == true { return .off }
         if let scroll = app?.scroll { result.scroll = scroll }
         for m in defaultProfile.mappings + (app?.mappings ?? []) where m.button >= 2 {
             result.buttons[m.button, default: [:]][m.trigger] = m.action
         }
+        for button in Array(result.buttons.keys) where (app ?? defaultProfile).usesNormally(button) { result.buttons[button] = nil }
         return result
     }
 }

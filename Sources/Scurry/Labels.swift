@@ -36,7 +36,7 @@ extension Trigger {
 extension SystemAction {
     static let groups: [(String, [SystemAction])] = [
         ("Navigation", [.back, .forward, .missionControl, .appExpose, .spaceLeft, .spaceRight, .showDesktop, .spotlight]),
-        ("Editing and tabs", [.copy, .paste, .undo, .newTab, .closeTab, .reopenTab, .screenshot, .lockScreen]),
+        ("Editing and tabs", [.copy, .paste, .undo, .newTab, .closeTab, .reopenTab, .screenshot, .screenshotToolbar, .lockScreen]),
         ("Media", [.playPause, .nextTrack, .previousTrack, .volumeUp, .volumeDown, .mute]),
     ]
     var title: String {
@@ -56,6 +56,7 @@ extension SystemAction {
         case .closeTab: "Close tab"
         case .reopenTab: "Reopen closed tab"
         case .screenshot: "Screenshot of an area"
+        case .screenshotToolbar: "Screenshot toolbar"
         case .lockScreen: "Lock screen"
         case .playPause: "Play or pause"
         case .nextTrack: "Next track"
@@ -92,6 +93,7 @@ extension Action {
     var title: String {
         switch self {
         case .disabled: "Do nothing"
+        case .passThrough: "Use the button normally"
         case .key(let k): k.label
         case .system(let s): s.title
         case .snap(let p): "Window: \(p.title)"
@@ -106,6 +108,7 @@ extension Action {
     var symbol: String {
         switch self {
         case .disabled: "nosign"
+        case .passThrough: "computermouse"
         case .key: "keyboard"
         case .snap(let p): p.symbol
         case .openApp: "app.badge"
@@ -128,6 +131,7 @@ extension Action {
             case .closeTab: "xmark.square"
             case .reopenTab: "arrow.counterclockwise"
             case .screenshot: "camera.viewfinder"
+            case .screenshotToolbar: "menubar.rectangle"
             case .lockScreen: "lock"
             case .playPause: "playpause"
             case .nextTrack: "forward"
@@ -170,7 +174,6 @@ extension AppModel.Status {
         switch self {
         case .active: "Scurry is on"
         case .paused: "Paused"
-        case .needsApproval: "Approval needed"
         case .needsPermission: "Accessibility permission needed"
         case .failed: "Could not connect to the mouse"
         }
@@ -179,7 +182,6 @@ extension AppModel.Status {
         switch self {
         case .active: "checkmark.circle.fill"
         case .paused: "pause.circle.fill"
-        case .needsApproval: "person.badge.key.fill"
         case .needsPermission: "hand.raised.fill"
         case .failed: "exclamationmark.triangle.fill"
         }

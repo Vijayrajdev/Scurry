@@ -1,24 +1,18 @@
 #!/bin/bash
-# Builds dist/Scurry.app. Add --zip to also make a file you can send to approved users.
-# Use --test for "Scurry Test", a separate copy that starts out unapproved, like on a new person's Mac.
+# Builds dist/Scurry.app. Add --zip to also pack it for a release.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 KEYS="$HOME/.scurry-keys"
 swift build -c release --product Scurry
 APP=dist/Scurry.app
-[ "${1:-}" = "--test" ] && APP="dist/Scurry Test.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$(swift build -c release --show-bin-path)/Scurry" "$APP/Contents/MacOS/"
 cp Resources/Info.plist "$APP/Contents/"
-CONTACT="${SCURRY_ADMIN_EMAIL:-$(cat "$KEYS/contact.txt" 2>/dev/null || true)}"
-if [ "${1:-}" = "--test" ]; then
-  plutil -replace CFBundleIdentifier -string com.vijayrajdev.scurry.test "$APP/Contents/Info.plist"
-  plutil -replace CFBundleName -string "Scurry Test" "$APP/Contents/Info.plist"
-fi
-# Contact address for the app's email buttons. Kept out of the source: set it on the Admin page.
+CONTACT="${SCURRY_CONTACT:-$(cat "$KEYS/contact.txt" 2>/dev/null || true)}"
+# Contact address for the app's feedback button. Kept out of the source, in ~/.scurry-keys/contact.txt.
 if [ -n "$CONTACT" ]; then plutil -insert ScurryAdminContact -string "$CONTACT" "$APP/Contents/Info.plist"; fi
-cp Resources/AppIcon.icns Resources/Author.jpg Resources/PrivacyInfo.xcprivacy LICENSE "$APP/Contents/Resources/"
+cp Resources/AppIcon.icns Resources/Author.jpg Resources/PrivacyInfo.xcprivacy LICENSE NOTICE "$APP/Contents/Resources/"
 
 if [ -f "$KEYS/signing.keychain-db" ]; then
   security unlock-keychain -p "$(cat "$KEYS/signing.password")" "$KEYS/signing.keychain-db"

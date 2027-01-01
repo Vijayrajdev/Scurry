@@ -122,7 +122,6 @@ struct MenuPanel: View {
         switch model.status {
         case .active, .paused:
             wide(model.isPaused ? "Resume" : "Pause", model.isPaused ? "play.fill" : "pause.fill") { spins += 1; withAnimation(.smooth) { model.isPaused.toggle() } }
-        case .needsApproval: wide("Get approved", "person.badge.key.fill") { open(.approval) }
         case .needsPermission: wide("Open Accessibility settings", "hand.raised.fill") { model.requestPermission() }
         case .failed: wide("Open Scurry", "macwindow") { open(.home) }
         }

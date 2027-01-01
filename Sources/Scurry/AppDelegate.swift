@@ -10,8 +10,6 @@ import SwiftUI
     private var iconState: AnyCancellable?
     private var panel: PanelWindow?
     private var panelClosed = Date.distantPast
-    /// Links that arrive while Scurry is still starting.
-    private var waitingLinks: [URL] = []
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Two copies would both process every event.
@@ -32,16 +30,7 @@ import SwiftUI
         iconSetting = model.$showsMenuBarIcon.sink { [weak self] in self?.statusItem.isVisible = $0 }
         // Without an icon, opening Scurry yourself has to show something. Opening at login stays quiet.
         let atLogin = NSAppleEventManager.shared().currentAppleEvent?.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem
-        if model.status == .needsApproval || model.status == .needsPermission || (!model.showsMenuBarIcon && !atLogin) { showWindow() }
-        if !waitingLinks.isEmpty { application(NSApp, open: waitingLinks); waitingLinks = [] }
-    }
-
-    func application(_ application: NSApplication, open urls: [URL]) {
-        guard model != nil else { waitingLinks += urls; return }
-        urls.prefix(1).forEach(model.open)
-        // The test copy passes requests on, so it stays out of the way.
-        if AppModel.isTestCopy, model.requestedPage == nil, model.message == nil { return }
-        showWindow()
+        if model.status == .needsPermission || (!model.showsMenuBarIcon && !atLogin) { showWindow() }
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool { showWindow(); return true }

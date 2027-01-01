@@ -52,7 +52,6 @@ struct HomePage: View {
 
     @ViewBuilder private var mainButton: some View {
         switch model.status {
-        case .needsApproval: Button("Get approved") { go(.approval) }.buttonStyle(PillButtonStyle(prominent: true))
         case .needsPermission: Button("Open Accessibility settings") { model.requestPermission() }.buttonStyle(PillButtonStyle(prominent: true))
         case .active, .paused:
             Button(model.isPaused ? "Resume" : "Pause", systemImage: model.isPaused ? "play.fill" : "pause.fill") {
@@ -66,7 +65,6 @@ struct HomePage: View {
         switch model.status {
         case .active: "Your buttons, gestures and smooth scrolling are working."
         case .paused: "Your mouse is behaving as it would without Scurry."
-        case .needsApproval: "This Mac needs a licence from the owner before Scurry can run."
         case .needsPermission: "macOS needs your permission before Scurry can change what your mouse does."
         case .failed: "Turn Scurry off and on again in System Settings, under Privacy & Security, Accessibility."
         }
@@ -195,12 +193,16 @@ struct AppsPage: View {
                             icon(p).resizable().sized(width: 34, height: 34).accessibilityHidden(true)
                             VStack(alignment: .leading) {
                                 Text(p.name).face(.headline)
-                                Text("\(p.mappings.count) button change\(p.mappings.count == 1 ? "" : "s")" + (p.scroll == nil ? "" : ", own scrolling"))
+                                Text(p.isOff ? "Scurry is off here" : "\(p.mappings.count) button change\(p.mappings.count == 1 ? "" : "s")" + (p.scroll == nil ? "" : ", own scrolling"))
                                     .face(.caption).foregroundStyle(Color.secondaryText)
                             }
                             Spacer()
-                            Button("Buttons") { profileID = p.id; withAnimation(.smooth) { page = .buttons } }
-                            Button("Scrolling") { profileID = p.id; withAnimation(.smooth) { page = .scrolling } }
+                            Toggle("Turn Scurry off in this app", isOn: Binding(get: { p.isOff }, set: { model.profile(p.id).wrappedValue.isOff = $0 }))
+                                .toggleStyle(.switch).controlSize(.small).accessibilityLabel("Turn Scurry off in \(p.name)")
+                            Group {
+                                Button("Buttons") { profileID = p.id; withAnimation(.smooth) { page = .buttons } }
+                                Button("Scrolling") { profileID = p.id; withAnimation(.smooth) { page = .scrolling } }
+                            }.disabled(p.isOff)
                             Button("Remove \(p.name)", systemImage: "trash") {
                                 if profileID == p.id { profileID = nil }
                                 withAnimation(.smooth) { model.config.appProfiles.removeAll { $0.id == p.id } }
@@ -233,69 +235,6 @@ struct AppsPage: View {
     panel.directoryURL = URL(fileURLWithPath: "/Applications")
     panel.allowedContentTypes = [.application]
     return panel.runModal() == .OK ? panel.url : nil
-}
-
-struct ApprovalPage: View {
-    @EnvironmentObject var model: AppModel
-    @Local var name = NSFullUserName()
-    @AppStorage("replyEmail") private var email = ""
-    @Local var note = "Hi! Please approve my Mac for Scurry. Thank you."
-    @Environment(\.openURL) private var openURL
-    /// Hidden once approved, until the last month of a licence.
-    private var canAsk: Bool {
-        guard case .approved(let l) = model.approval else { return true }
-        return l.expires.map { Double($0) - Date().timeIntervalSince1970 < 30 * 86_400 } ?? false
-    }
-    var body: some View {
-        PageStack {
-            PageHeader(title: "Approval", subtitle: "Scurry runs only on Macs the owner has approved.")
-            HStack(spacing: 14) {
-                switch model.approval {
-                case .approved(let l):
-                    Image(systemName: "checkmark.seal.fill").face(.system(size: 30))
-                    VStack(alignment: .leading) {
-                        Text("Approved for \(l.name)").face(.headline)
-                        Text(l.expires.map { "Valid until \(Date(timeIntervalSince1970: TimeInterval($0)).formatted(date: .long, time: .omitted))" } ?? "Does not expire")
-                            .foregroundStyle(Color.secondaryText)
-                    }
-                case .none:
-                    Image(systemName: "seal").face(.system(size: 30))
-                    Text("This Mac has no licence yet.").face(.headline)
-                case .rejected(let e):
-                    Image(systemName: "xmark.seal.fill").face(.system(size: 30)).foregroundStyle(.yellow)
-                    Text(e.explanation).face(.headline)
-                    if e == .needsCheck { Spacer(); Button(model.isChecking ? "Checking…" : "Check now", systemImage: "arrow.clockwise") { model.checkRemovals() }.buttonStyle(PillButtonStyle(prominent: true)).disabled(model.isChecking) }
-                }
-            }.card().reveal(1)
-            if canAsk {
-            VStack(alignment: .leading, spacing: 14) {
-                Text("Ask the admin for approval").face(.title3.bold())
-                HStack(spacing: 12) {
-                    InputField(prompt: "Your name", text: $name, symbol: "person.fill")
-                    InputField(prompt: "Your email, for the reply", text: $email, symbol: "envelope.fill")
-                }
-                NoteField(label: "Your message to the admin", text: $note, height: 84)
-                HStack(spacing: 12) {
-                    if let request = ApprovalRequest(name: name, device: model.deviceCode, email: email) {
-                        let link = TextCode.link(request)
-                        if let mail = Links.email(subject: "Scurry approval for \(request.name)", body: "\(note.prefix(2000))\n\nOpen this link on the Mac where you approve people:\n\(link)") {
-                            Button("Email request", systemImage: "envelope.fill") { openURL(mail) }.buttonStyle(PillButtonStyle(prominent: true))
-                        }
-                        CopyButton(title: "Copy request", text: "\(note.prefix(2000))\n\n\(link)")
-                    }
-                }
-                Text("Sends your name, your email if you add it, your message and a code for this Mac: \(model.deviceCode)").face(.caption).foregroundStyle(Color.secondaryText).textSelection(.enabled)
-            }.card().reveal(2)
-            }
-            VStack(alignment: .leading, spacing: 14) {
-                Text(canAsk ? "Got your approval?" : "Got a new approval?").face(.headline)
-                Text("Click the link in the reply. If it doesn't open Scurry, copy the whole message and paste it here.").foregroundStyle(Color.secondaryText)
-                Button("Paste approval", systemImage: "doc.on.clipboard") {
-                    model.importLicense(code: NSPasteboard.general.string(forType: .string) ?? "")
-                }.buttonStyle(PillButtonStyle())
-            }.card().reveal(3)
-        }
-    }
 }
 
 struct AuthorPage: View {
@@ -339,7 +278,7 @@ struct AuthorPage: View {
                 }.card().reveal(1)
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Licence").face(.headline)
-                    Text("Free to use on Macs the owner has approved. Please don't copy, change or share it without permission.")
+                    Text("Free and open source, under the MIT licence. You can use, change and share it.")
                         .fixedSize(horizontal: false, vertical: true)
                     Text(Links.copyright).foregroundStyle(Color.secondaryText)
                 }.card().reveal(2)

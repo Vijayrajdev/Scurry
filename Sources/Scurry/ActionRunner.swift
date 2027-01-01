@@ -2,40 +2,46 @@ import AppKit
 import ApplicationServices
 import ScurryCore
 
-/// Carries out actions away from the input thread, one at a time.
+/// Carries out actions away from the input thread, one at a time. Macros wait on their own, so they never hold up the rest.
 final class ActionRunner: @unchecked Sendable {
     private let queue = DispatchQueue(label: "Scurry actions", qos: .userInteractive)
     private let lock = NSLock()
     private var generation = 0
     private let source = CGEventSource(stateID: .hidSystemState)
+    private let keyboard = KeyboardFinder()
+    private var macros: MacroPlayer!
+    /// Clicks one of the mouse's own buttons.
+    private let clickButton: @Sendable (Int) -> Void
 
-    func run(_ action: Action) {
-        let g = lock.withLock { generation }
-        queue.async { [self] in execute(action, generation: g) }
+    init(clickButton: @escaping @Sendable (Int) -> Void) {
+        self.clickButton = clickButton
+        macros = MacroPlayer { [weak self] in self?.enqueue($0) }
     }
 
-    /// Stops a running macro and anything still queued.
-    func cancelAll() { lock.withLock { generation += 1 } }
+    func run(_ action: Action, button: Int, trigger: Trigger) {
+        if !macros.handle(action, button: button, trigger: trigger) { enqueue(action) }
+    }
 
-    private func isCurrent(_ g: Int) -> Bool { lock.withLock { generation == g } }
+    /// Stops running macros and anything still queued.
+    func cancelAll() {
+        macros.stopAll()
+        lock.withLock { generation += 1 }
+    }
 
-    private func execute(_ action: Action, generation g: Int) {
-        guard isCurrent(g) else { return }
+    private func enqueue(_ action: Action) {
+        let g = lock.withLock { generation }
+        queue.async { [self] in if lock.withLock({ generation == g }) { execute(action) } }
+    }
+
+    private func execute(_ action: Action) {
         switch action {
-        case .disabled: break
+        case .disabled, .passThrough, .macro: break
         case .key(let k): press(k.keyCode, CGEventFlags(rawValue: k.modifiers))
         case .system(let a): system(a)
         case .snap(let p): WindowSnapper.snap(p)
         case .openApp(let path):
             NSWorkspace.shared.openApplication(at: URL(fileURLWithPath: path), configuration: .init())
         case .shortcut(let name): runShortcut(name)
-        case .macro(let steps):
-            for step in steps.prefix(50) {
-                if case .macro = step.action { continue }
-                guard isCurrent(g) else { return }
-                execute(step.action, generation: g)
-                usleep(UInt32(min(max(step.delayMs, 0), 10_000)) * 1000)
-            }
         }
     }
 
@@ -59,30 +65,27 @@ final class ActionRunner: @unchecked Sendable {
         }
     }
 
+    private func press(_ shortcut: Shortcut) {
+        // Without a key for it, pressing nothing is safer than pressing something else.
+        if let k = keyboard.stroke(for: shortcut) { press(k.keyCode, CGEventFlags(rawValue: k.modifiers)) }
+    }
+
     private func system(_ a: SystemAction) {
+        if let shortcut = a.shortcut { press(shortcut); return }
         switch a {
-        case .back: press(33, .maskCommand)
-        case .forward: press(30, .maskCommand)
-        case .missionControl: press(126, .maskControl)
-        case .appExpose: press(125, .maskControl)
-        case .spaceLeft: press(123, .maskControl)
-        case .spaceRight: press(124, .maskControl)
-        case .showDesktop: press(103, [])
-        case .spotlight: press(49, .maskCommand)
-        case .copy: press(8, .maskCommand)
-        case .paste: press(9, .maskCommand)
-        case .undo: press(6, .maskCommand)
-        case .newTab: press(17, .maskCommand)
-        case .closeTab: press(13, .maskCommand)
-        case .reopenTab: press(17, [.maskCommand, .maskShift])
-        case .screenshot: press(23, [.maskCommand, .maskShift])
-        case .lockScreen: press(12, [.maskCommand, .maskControl])
+        case .back, .forward:
+            switch Navigation.style(for: NSWorkspace.shared.frontmostApplication?.bundleIdentifier) {
+            case .mouseButtons: clickButton(a == .back ? 3 : 4)
+            case .keys(let back, let forward): press(a == .back ? back : forward)
+            case .none: break
+            }
         case .volumeUp: media(0)
         case .volumeDown: media(1)
         case .mute: media(7)
         case .playPause: media(16)
         case .nextTrack: media(17)
         case .previousTrack: media(18)
+        default: break
         }
     }
 

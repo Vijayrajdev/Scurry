@@ -2,10 +2,10 @@ import ScurryCore
 import SwiftUI
 
 enum Page: String, CaseIterable, Identifiable {
-    case home = "Home", buttons = "Buttons", scrolling = "Scrolling", pointer = "Pointer", apps = "Apps", approval = "Approval", admin = "Admin", privacy = "Privacy", support = "Support", author = "Author"
+    case home = "Home", buttons = "Buttons", scrolling = "Scrolling", pointer = "Pointer", apps = "Apps", privacy = "Privacy", support = "Support", author = "Author"
     var id: Self { self }
     /// In the navbar.
-    static let main: [Page] = [.home, .buttons, .scrolling, .pointer, .apps, .approval, .admin]
+    static let main: [Page] = [.home, .buttons, .scrolling, .pointer, .apps]
     /// In the footer.
     static let more: [Page] = [.privacy, .support, .author]
     var symbol: String {
@@ -15,8 +15,6 @@ enum Page: String, CaseIterable, Identifiable {
         case .scrolling: "scroll.fill"
         case .pointer: "cursorarrow.motionlines"
         case .apps: "square.grid.2x2.fill"
-        case .approval: "checkmark.seal.fill"
-        case .admin: "key.fill"
         case .privacy: "hand.raised.fill"
         case .support: "heart.fill"
         case .author: "person.crop.circle.fill"
@@ -86,7 +84,7 @@ struct RootView: View {
     /// The pages people set things up on. In a window it sits below the title bar, where macOS would take clicks as window drags.
     private func navbar(_ k: CGFloat) -> some View {
         HStack(spacing: 2) {
-            ForEach(Page.main.filter { $0 != .admin || model.isOwner }) { p in
+            ForEach(Page.main) { p in
                 Button { go(p) } label: {
                     HStack(spacing: 7 * k) {
                         Image(systemName: p.symbol).symbolEffect(.bounce, options: .speed(1.4), value: page == p)
@@ -136,8 +134,6 @@ struct RootView: View {
         case .scrolling: ScrollingPage(profileID: $profileID)
         case .pointer: PointerPage()
         case .apps: AppsPage(page: $page, profileID: $profileID)
-        case .approval: ApprovalPage()
-        case .admin: if model.isOwner { AdminPage() }
         case .privacy: PrivacyPage()
         case .support: SupportPage()
         case .author: AuthorPage()

@@ -147,7 +147,6 @@ struct InputField: View {
     var prompt: String
     @Binding var text: String
     var symbol: String
-    var isCode = false
     @FocusState private var focused: Bool
     @Environment(\.uiScale) private var scale
     @Environment(\.colorSchemeContrast) private var contrast
@@ -156,7 +155,7 @@ struct InputField: View {
         HStack(spacing: 10 * scale.text) {
             Image(systemName: symbol).face(.system(size: 14, weight: .bold)).foregroundStyle(focused ? .white : Color.secondaryText).accessibilityHidden(true)
             TextField(prompt, text: $text, prompt: Text(prompt).foregroundStyle(Color.secondaryText))
-                .textFieldStyle(.plain).face(isCode && !text.isEmpty ? .body.mono() : .system(size: 14)).lineLimit(1).focused($focused)
+                .textFieldStyle(.plain).face(.system(size: 14)).lineLimit(1).focused($focused)
             if !text.isEmpty {
                 Button("Clear", systemImage: "xmark.circle.fill") { text = "" }
                     .labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(Color.secondaryText).transition(.opacity)

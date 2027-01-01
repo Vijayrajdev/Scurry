@@ -1,7 +1,7 @@
 .build/
 dist/
 .DS_Store
-# Never commit signing material or issued licences
+# Never commit signing material
 *.scurrylicense
 *.key
 *.pem

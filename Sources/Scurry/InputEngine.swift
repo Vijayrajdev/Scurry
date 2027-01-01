@@ -8,7 +8,7 @@ final class InputEngine: NSObject, @unchecked Sendable {
     /// Marks events we post ourselves, so we do not process them again.
     static let ownEventMark: Int64 = 0x4D_4143_4D4F
 
-    var onAction: ((Action) -> Void)?
+    var onAction: ((Action, Int, Trigger) -> Void)?
 
     private var runLoop: CFRunLoop!
     private var tap: CFMachPort?
@@ -55,7 +55,11 @@ final class InputEngine: NSObject, @unchecked Sendable {
     // MARK: Control (any thread)
 
     func setProfile(_ p: ResolvedProfile) {
-        perform { [self] in profile = p }
+        perform { [self] in
+            profile = p
+            // A glide from the last app shouldn't carry on into one that gets its wheel untouched.
+            if p == .off, scroller.isActive { stopScrolling() }
+        }
     }
 
     /// Reports the next extra button pressed instead of acting on it.
@@ -106,6 +110,10 @@ final class InputEngine: NSObject, @unchecked Sendable {
         tap = nil; tapSource = nil
         recognizers = [:]; capture = nil
         scheduleDeadline()
+        stopScrolling()
+    }
+
+    private func stopScrolling() {
         scroller.stop(); displayLink?.isPaused = true
         for p in phases.cancel() { post(dx: 0, dy: 0, phase: p) }
     }
@@ -154,13 +162,14 @@ final class InputEngine: NSObject, @unchecked Sendable {
     private func apply(_ outputs: [ButtonRecognizer.Output], _ button: Int) {
         for output in outputs {
             switch output {
-            case .trigger(let t): if let action = profile.buttons[button]?[t] { onAction?(action) }
-            case .replayClick: replayClick(button)
+            case .trigger(let t): if let action = profile.buttons[button]?[t] { onAction?(action, button, t) }
+            case .replayClick: click(button)
             }
         }
     }
 
-    private func replayClick(_ button: Int) {
+    /// Clicks an extra mouse button at the pointer, without Scurry catching it again. Any thread.
+    func click(_ button: Int) {
         guard let position = CGEvent(source: nil)?.location, let b = CGMouseButton(rawValue: UInt32(button)) else { return }
         for type in [CGEventType.otherMouseDown, .otherMouseUp] {
             CGEvent(mouseEventSource: source, mouseType: type, mouseCursorPosition: position, mouseButton: b)?.post(tap: .cgSessionEventTap)

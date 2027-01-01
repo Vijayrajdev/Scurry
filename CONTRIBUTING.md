@@ -20,7 +20,7 @@
 - your Scurry version, macOS version and mouse model
 - a screenshot, if it's something you can see
 
-Issues are public, so leave out approval links, request links and your email address. For a security problem, use **Email feedback** on the app's Support page instead.
+Issues are public, so leave out your email address and other personal details. For a security problem, use **Email feedback** on the app's Support page instead.
 
 ## Change the code
 
@@ -54,14 +54,13 @@ For anything bigger than a small fix, open an issue first so we can agree on the
 **Running your build**
 
 - Quit your installed Scurry first, because only one copy can run at a time.
-- Your build needs an approved Mac too. If yours isn't approved yet, send a request from the Approval page and mention that you're contributing.
 - macOS may ask for Accessibility permission again after each build. If Scurry is already in the list, remove it and add it again.
 
 ## Find your way around
 
 | Folder | What's there |
 |---|---|
-| `Sources/ScurryCore` | Logic with no interface: scrolling, gestures, snapping and approvals |
+| `Sources/ScurryCore` | Logic with no interface: scrolling, gestures, snapping, macros and keyboard layouts |
 | `Sources/Scurry` | The app: windows, menu bar panel, mouse input and actions |
 | `Tests/ScurryCoreTests` | Tests for the logic |
 | `site` | The product page and its pictures |
@@ -70,14 +69,14 @@ For anything bigger than a small fix, open an issue first so we can agree on the
 ## What makes a good change
 
 - **Light.** Scurry should use almost no processor time when the mouse is still. Never do slow work in `InputEngine`, because it can delay the mouse.
-- **Private.** No analytics, and no new use of the internet.
+- **Private.** No analytics. Scurry doesn't use the internet, so please don't add anything that does.
 - **Self-contained.** Apple's frameworks only, with no third-party packages.
 - **In the same style.** Take colours and text styles from `Theme.swift`, support Reduce Motion, and label controls for VoiceOver.
 - **Tested.** Add a test when you change something in `ScurryCore`.
 - **Focused.** One change per pull request.
 
-Changes that remove or weaken the approval check won't be accepted.
+**An easy first change:** if Back and Forward don't work in an app you use, add it to the list in [Navigation.swift](Sources/ScurryCore/Navigation.swift).
 
 ## Licence
 
-Scurry isn't open source. The [licence](LICENSE) lets you fork and change it to prepare a contribution, but not to share your own version. You keep the copyright in what you send, and you let Vijay Raj use it as part of Scurry.
+Scurry is open source under the [MIT licence](LICENSE), and your contribution will be too. The Scurry name and icon and the author's photo [aren't included](NOTICE), so give your own version a different name and icon.

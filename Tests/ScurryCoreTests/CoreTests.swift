@@ -1,4 +1,4 @@
-import CryptoKit
+import Carbon.HIToolbox
 import Foundation
 import Testing
 @testable import ScurryCore
@@ -142,35 +142,6 @@ import Testing
     }
 }
 
-@Suite struct LicenseTests {
-    let key = Curve25519.Signing.PrivateKey()
-    let device = DeviceCode.make(from: "TEST"), now = Date(timeIntervalSince1970: 1_800_000_000)
-    var pub: String { key.publicKey.rawRepresentation.base64EncodedString() }
-    func issue(days: Double? = 30) throws -> Data {
-        try LicenseCodec.sign(License(name: "A", device: device, issued: now, expires: days.map { now.addingTimeInterval($0 * 86400) }), with: key)
-    }
-    @Test func validLicencePasses() throws {
-        #expect(try LicenseCodec.verify(issue(), publicKey: pub, device: device, now: now).get().name == "A")
-        #expect(try LicenseCodec.verify(issue(days: nil), publicKey: pub, device: device, now: .distantFuture).get().expires == nil)
-    }
-    @Test func rejections() throws {
-        let data = try issue()
-        let other = Curve25519.Signing.PrivateKey().publicKey.rawRepresentation.base64EncodedString()
-        #expect(LicenseCodec.verify(data, publicKey: other, device: device, now: now) == .failure(.badSignature))
-        #expect(LicenseCodec.verify(data, publicKey: "", device: device, now: now) == .failure(.badSignature))
-        #expect(LicenseCodec.verify(data, publicKey: pub, device: DeviceCode.make(from: "B"), now: now) == .failure(.wrongDevice))
-        #expect(LicenseCodec.verify(data, publicKey: pub, device: device, now: now.addingTimeInterval(31 * 86400)) == .failure(.expired))
-        #expect(LicenseCodec.verify(data, publicKey: pub, device: device, now: now.addingTimeInterval(-3 * 86400)) == .failure(.expired))
-        #expect(LicenseCodec.verify(Data("x".utf8), publicKey: pub, device: device, now: now) == .failure(.unreadable))
-    }
-    @Test func editedPayloadFails() throws {
-        var env = try JSONDecoder().decode(LicenseCodec.Envelope.self, from: issue())
-        env.payload = Data(String(decoding: env.payload, as: UTF8.self).replacingOccurrences(of: "\"A\"", with: "\"B\"").utf8)
-        #expect(LicenseCodec.verify(try JSONEncoder().encode(env), publicKey: pub, device: device, now: now) == .failure(.badSignature))
-    }
-    @Test func deviceCodeFormat() { #expect(DeviceCode.isWellFormed(device)); #expect(!DeviceCode.isWellFormed("nope")) }
-}
-
 @Suite struct ConfigTests {
     @Test func appProfileOverridesAndInherits() {
         var c = AppConfig()
@@ -183,6 +154,40 @@ import Testing
     @Test func leftAndRightCannotBeRemapped() {
         var c = AppConfig(); c.defaultProfile.mappings = [Mapping(button: 0, trigger: .click, action: .disabled)]
         #expect(c.resolved(for: nil).buttons.isEmpty)
+    }
+    @Test func appGetsAButtonBack() {
+        var c = AppConfig()
+        c.defaultProfile.mappings.append(Mapping(button: 2, trigger: .dragLeft, action: .system(.spaceRight)))
+        var p = Profile(name: "Blender", bundleID: "b", mappings: [Mapping(button: 2, trigger: .hold, action: .disabled)])
+        p.set([.click: .passThrough], button: 2)
+        c.appProfiles = [p]
+        #expect(p.mappings.count == 1)
+        #expect(c.resolved(for: "b").buttons[2] == nil)
+        #expect(c.resolved(for: "b").buttons[3] != nil)
+        #expect(c.resolved(for: nil).buttons[2]?[.dragLeft] == .system(.spaceRight))
+        // Choosing another action takes the button over again, and clearing it goes back to All apps.
+        c.appProfiles[0].set([.hold: .system(.copy)], button: 2)
+        #expect(c.resolved(for: "b").buttons[2] == [.dragLeft: .system(.spaceRight), .hold: .system(.copy)])
+        c.appProfiles[0].set([.hold: nil], button: 2)
+        #expect(c.appProfiles[0].mappings.isEmpty)
+    }
+    @Test func turnedOffInOneApp() {
+        var c = AppConfig(); c.defaultProfile.scroll?.reverse = true
+        c.appProfiles = [Profile(name: "X", bundleID: "x", scroll: ScrollPreset.fast.settings, mappings: [Mapping(button: 2, trigger: .click, action: .disabled)])]
+        c.appProfiles[0].isOff = true
+        let r = c.resolved(for: "x")
+        #expect(r.buttons.isEmpty && !r.scroll.smooth && !r.scroll.reverse && r.scroll.speed == 1)
+        #expect(c.resolved(for: nil).scroll.reverse)
+        c.appProfiles[0].isOff = false
+        #expect(c.resolved(for: "x").scroll.speed == 2)
+    }
+    @Test func filesFromBeforeTheseSettingsLoad() throws {
+        var c = AppConfig(); c.appProfiles = [Profile(name: "X", bundleID: "x", mappings: [Mapping(button: 3, trigger: .click, action: .system(.screenshot))])]
+        let data = try JSONEncoder.pretty.encode(c)
+        #expect(!String(decoding: data, as: UTF8.self).contains("turnedOff"))
+        #expect(try JSONDecoder().decode(AppConfig.self, from: data) == c)
+        c.appProfiles[0].isOff = true; c.appProfiles[0].set([.click: .passThrough], button: 3)
+        #expect(try JSONDecoder().decode(AppConfig.self, from: JSONEncoder.pretty.encode(c)) == c)
     }
     @Test func roundTripAndDamagedFile() throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -205,38 +210,6 @@ import Testing
         #expect(SnapGeometry.frame(.nextDisplay, window: onB, screens: [a, b]) == CGRect(x: 300, y: 275, width: 400, height: 300))
         #expect(SnapGeometry.frame(.maximize, window: onB, screens: []) == nil)
         #expect(SnapGeometry.flip(CGRect(x: 0, y: 0, width: 10, height: 90), primaryHeight: 100).minY == 10)
-    }
-}
-
-@Suite struct OwnerTests {
-    let device = DeviceCode.make(from: "TEST")
-    @Test func requestToApprovalRoundTrip() throws {
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        defer { try? FileManager.default.removeItem(at: dir) }
-        let vault = OwnerVault(folder: dir)
-        #expect(throws: OwnerVault.Problem.self) { try vault.publicKey() }
-        try vault.createKey()
-        #expect(throws: OwnerVault.Problem.self) { try vault.createKey() }
-
-        let sent = "Hi! Please approve me: \(TextCode.encode(ApprovalRequest(name: "Asha", device: device)!))\nThanks"
-        let request = try #require(TextCode.decodeRequest(sent))
-        #expect(request.name == "Asha")
-        let reply = "Here you go \(try vault.approve(request, days: 30).code) enjoy"
-        let file = try #require(TextCode.decodeLicense(reply))
-        #expect(try LicenseCodec.verify(file, publicKey: vault.publicKey(), device: device, now: Date()).get().name == "Asha")
-        try vault.approve(request, days: nil)
-        #expect(try vault.history().count == 2)
-
-        try Data("{".utf8).write(to: vault.historyURL)
-        #expect(throws: OwnerVault.Problem.self) { try vault.approve(request, days: 1) }
-    }
-    @Test func badRequestsAreRejected() throws {
-        #expect(ApprovalRequest(name: "  ", device: device) == nil)
-        #expect(ApprovalRequest(name: "A", device: "1234") == nil)
-        #expect(ApprovalRequest(name: "A\nB", device: device)?.name == "A B")
-        let forged = Data(#"{"name":"A","device":"../../x"}"#.utf8).base64EncodedString()
-        #expect(TextCode.decodeRequest("SCURRY-REQUEST:" + forged) == nil)
-        #expect(TextCode.decodeRequest("hello") == nil)
     }
 }
 
@@ -266,64 +239,86 @@ import Testing
     }
 }
 
-@Suite struct RemovalTests {
-    let device = DeviceCode.make(from: "A"), now = Date(timeIntervalSince1970: 1_800_000_000)
-    func vault() throws -> OwnerVault {
-        let v = OwnerVault(folder: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)); try v.createKey(); return v
+@Suite(.serialized) struct KeyLayoutTests {
+    /// The layouts that come with macOS, read without switching to them.
+    @MainActor static func layout(_ name: String) throws -> KeyLayout {
+        let filter = [kTISPropertyInputSourceID as String: "com.apple.keylayout." + name] as CFDictionary
+        let list = try #require(TISCreateInputSourceList(filter, true)?.takeRetainedValue() as? [TISInputSource])
+        let data = try #require(TISGetInputSourceProperty(list[0], kTISPropertyUnicodeKeyLayoutData))
+        return KeyLayout(data: Unmanaged<CFData>.fromOpaque(data).takeUnretainedValue() as Data, keyboardType: 40)
     }
-    @Test func linksCarryRequestsAndApprovals() throws {
-        let v = try vault(); defer { try? FileManager.default.removeItem(at: v.folder) }
-        for name in ["Asha", "Zoë 🐭??>>", "அருண்"] {
-            let r = try #require(ApprovalRequest(name: name, device: device, email: " a.b+c@example.com "))
-            #expect(r.email == "a.b+c@example.com")
-            #expect(TextCode.decodeRequest("Hi,\n\(TextCode.link(r))\nThanks!") == r)
-            let link = try #require(try v.approve(r, days: 30, now: now).link)
-            #expect(link.count < 700); #expect(URL(string: link) != nil)
-            for text in [link, "Click <\(link)>.", link.replacingOccurrences(of: "https://vijayrajdev.github.io/Scurry/#approval=", with: "scurry://approval/")] {
-                let file = try #require(TextCode.decodeLicense(text))
-                #expect(try LicenseCodec.verify(file, publicKey: v.publicKey(), device: device, now: now).get().name == name)
-            }
-            #expect(TextCode.decodeRequest(link) == nil)
+    @Test @MainActor func lettersAreFoundOnEveryLayout() throws {
+        // Key positions for z, w, q, c, v, t.
+        let expected: [String: [UInt16]] = [
+            "US": [6, 13, 12, 8, 9, 17], "British": [6, 13, 12, 8, 9, 17], "German": [16, 13, 12, 8, 9, 17], "French": [13, 6, 0, 8, 9, 17],
+            "Spanish-ISO": [6, 13, 12, 8, 9, 17], "Dvorak": [44, 43, 7, 34, 47, 40], "DVORAK-QWERTYCMD": [6, 13, 12, 8, 9, 17], "Russian": [6, 13, 12, 8, 9, 17]]
+        for (name, keys) in expected {
+            let l = try Self.layout(name)
+            #expect("zwqcvt".map { l.stroke(for: $0) } == keys.map { KeyStroke(keyCode: $0) }, "\(name)")
         }
     }
-    @Test(arguments: ["a@b", "a b@c.com", "a@b.com?bcc=x@y.com", "a@b.com,c@d.com", "a@b.com\nBcc: x@y.com", ""])
-    func badReplyAddressesAreDropped(address: String) { #expect(ApprovalRequest(name: "A", device: device, email: address)?.email == nil) }
+    @Test @MainActor func everyBuiltInShortcutHasAKey() throws {
+        for name in ["US", "British", "German", "French", "Spanish", "Spanish-ISO", "Dvorak"] {
+            let l = try Self.layout(name)
+            var shortcuts = SystemAction.allCases.compactMap(\.shortcut)
+            for style in [Navigation.brackets] + Navigation.styles.values { if case .keys(let b, let f) = style { shortcuts += [b, f] } }
+            for s in shortcuts { if case .character(let c) = s.key { #expect(l.stroke(for: c) != nil, "\(c) on \(name)") } }
+        }
+    }
+    @Test @MainActor func bracketsAndMinus() throws {
+        #expect(try Self.layout("US").stroke(for: "[") == KeyStroke(keyCode: 33))
+        #expect(try Self.layout("Dvorak").stroke(for: "[") == KeyStroke(keyCode: 27))
+        #expect(try Self.layout("German").stroke(for: "[") == KeyStroke(keyCode: 23, modifiers: KeyModifier.option))
+        #expect(try Self.layout("German").stroke(for: "-") == KeyStroke(keyCode: 44))
+    }
+    @Test func screenshots() {
+        #expect(SystemAction.screenshot.shortcut == Shortcut(.position(21), KeyModifier.command, KeyModifier.shift))
+        #expect(SystemAction.screenshotToolbar.shortcut == Shortcut(.position(23), KeyModifier.command, KeyModifier.shift))
+    }
+    @Test func backAndForwardByApp() {
+        #expect(Navigation.style(for: "com.google.Chrome") == .mouseButtons)
+        #expect(Navigation.style(for: "com.microsoft.VSCode") == Navigation.editor)
+        #expect(Navigation.style(for: "com.apple.Notes") == Navigation.none)
+        for app in ["com.apple.Safari", "com.apple.finder", "unknown", nil] { #expect(Navigation.style(for: app) == Navigation.brackets) }
+    }
+}
 
-    @Test func removingAndAllowingAgain() throws {
-        let v = try vault(); defer { try? FileManager.default.removeItem(at: v.folder) }
-        let r = try #require(ApprovalRequest(name: "A", device: device)), pub = try v.publicKey()
-        let first = try v.approve(r, days: 30, now: now).license, second = try v.approve(r, days: 30, now: now + 60).license
-        var people = ApprovedPerson.list(try v.history(), removed: try v.removedIDs())
-        #expect(people.count == 1); #expect(people[0].record.license == second); #expect(!people[0].isRemoved)
-        try v.setRemoved(true, licenses: people[0].licenseIDs)
-        #expect(try !v.removalsArePublished())
-        let sent = try v.signedRemovals(now: now)
-        let list = try #require(RemovalList.verified(sent.data, publicKey: pub))
-        for l in [first, second] { #expect(RemovalPolicy.problem(for: l, list: list, lastCheck: now, now: now) == .removed) }
-        try v.markPublished(issued: sent.issued); #expect(try v.removalsArePublished())
-        // A new approval works at once, and allowing someone again clears the old ones.
-        let third = try v.approve(r, days: 30, now: now + 120).license
-        #expect(RemovalPolicy.problem(for: third, list: list, lastCheck: now, now: now) == nil)
-        try v.setRemoved(false, licenses: [first.id, second.id])
-        // A change made while an older list was being sent still counts as unpublished.
-        try v.markPublished(issued: sent.issued); #expect(try !v.removalsArePublished())
-        let next = try v.signedRemovals(now: now - 9999)
-        #expect(next.issued > sent.issued)
-        #expect(RemovalList.verified(next.data, publicKey: pub)?.ids == [])
-        people = ApprovedPerson.list(try v.history(), removed: try v.removedIDs()); #expect(!people[0].isRemoved)
+@Suite struct MacroTests {
+    final class Log: @unchecked Sendable {
+        private let lock = NSLock(); private var list: [Action] = []
+        func add(_ a: Action) { lock.withLock { list.append(a) } }
+        var actions: [Action] { lock.withLock { list } }
     }
-    @Test func forgedListsAreIgnored() throws {
-        let key = Curve25519.Signing.PrivateKey(), pub = key.publicKey.rawRepresentation.base64EncodedString()
-        let list = RemovalList(issued: 1, ids: ["x"])
-        #expect(RemovalList.verified(try list.signed(with: key), publicKey: pub) == list)
-        #expect(RemovalList.verified(try list.signed(with: Curve25519.Signing.PrivateKey()), publicKey: pub) == nil)
-        // A licence can't pose as a list.
-        #expect(RemovalList.verified(try LicenseCodec.sign(License(name: "A", device: device, issued: now, expires: nil), with: key), publicKey: pub) == nil)
-        #expect(RemovalList.verified(Data("404: Not Found".utf8), publicKey: pub) == nil)
+    let copy = Action.system(.copy), paste = Action.system(.paste)
+    private func wait(_ done: () -> Bool) async throws { for _ in 0..<200 where !done() { try await Task.sleep(for: .milliseconds(10)) } }
+
+    @Test func playsInOrderThenFinishes() async throws {
+        let log = Log(), player = MacroPlayer { log.add($0) }
+        #expect(player.handle(.macro([MacroStep(action: copy, delayMs: 5), MacroStep(action: paste, delayMs: 0)]), button: 3, trigger: .click))
+        try await wait { !player.isPlaying }
+        #expect(log.actions == [copy, paste] && !player.isPlaying)
     }
-    @Test func worksOfflineForTwoWeeks() {
-        let l = License(name: "A", device: device, issued: now, expires: nil)
-        #expect(RemovalPolicy.problem(for: l, list: nil, lastCheck: now, now: now + 13 * 86_400) == nil)
-        #expect(RemovalPolicy.problem(for: l, list: nil, lastCheck: now, now: now + 15 * 86_400) == .needsCheck)
+    @Test func otherButtonsCarryOnAndTheSameOneStopsIt() async throws {
+        let log = Log(), player = MacroPlayer { log.add($0) }
+        let long = Action.macro([MacroStep(action: copy, delayMs: 300), MacroStep(action: paste)])
+        #expect(player.handle(long, button: 3, trigger: .click))
+        try await wait { !log.actions.isEmpty }
+        #expect(!player.handle(.system(.back), button: 4, trigger: .click) && player.isPlaying)
+        #expect(player.handle(long, button: 3, trigger: .click) && !player.isPlaying)
+        try await Task.sleep(for: .milliseconds(450))
+        #expect(log.actions == [copy])
+    }
+    @Test func aDifferentGestureOnTheButtonStopsItAndRuns() {
+        let player = MacroPlayer { _ in }
+        #expect(player.handle(.macro([MacroStep(action: copy, delayMs: 10_000)]), button: 3, trigger: .click))
+        #expect(!player.handle(.system(.back), button: 3, trigger: .hold) && !player.isPlaying)
+    }
+    @Test func pauseStopsItMidWait() async throws {
+        let log = Log(), player = MacroPlayer { log.add($0) }
+        #expect(player.handle(.macro([MacroStep(action: copy, delayMs: 300), MacroStep(action: paste)]), button: 3, trigger: .click))
+        try await wait { !log.actions.isEmpty }
+        player.stopAll()
+        try await Task.sleep(for: .milliseconds(450))
+        #expect(log.actions == [copy] && !player.isPlaying)
     }
 }
