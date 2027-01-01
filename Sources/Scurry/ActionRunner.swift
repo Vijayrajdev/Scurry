@@ -70,7 +70,27 @@ final class ActionRunner: @unchecked Sendable {
         if let k = keyboard.stroke(for: shortcut) { press(k.keyCode, CGEventFlags(rawValue: k.modifiers)) }
     }
 
+    /// Read each time, so a change in System Settings counts at once.
+    private static func savedShortcuts() -> [String: Any] {
+        let domain = "com.apple.symbolichotkeys" as CFString
+        CFPreferencesAppSynchronize(domain)
+        return CFPreferencesCopyAppValue("AppleSymbolicHotKeys" as CFString, domain) as? [String: Any] ?? [:]
+    }
+
+    private func unavailable(_ a: SystemAction) {
+        // Mission Control is also an app, so it doesn't need its shortcut.
+        if a == .missionControl, let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.exposelauncher") {
+            NSWorkspace.shared.openApplication(at: app, configuration: .init()); return
+        }
+        DispatchQueue.main.async { ShortcutAlert.show(a) }
+    }
+
     private func system(_ a: SystemAction) {
+        switch SystemShortcuts.state(of: a, saved: Self.savedShortcuts()) {
+        case .on(let shortcut): press(shortcut); return
+        case .unavailable: unavailable(a); return
+        case nil: break
+        }
         if let shortcut = a.shortcut { press(shortcut); return }
         switch a {
         case .back, .forward:

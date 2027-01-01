@@ -322,3 +322,33 @@ import Testing
         #expect(log.actions == [copy] && !player.isPlaying)
     }
 }
+
+@Suite struct SystemShortcutTests {
+    private func entry(_ on: Bool, _ p: [Int]? = nil, type: String = "standard") -> [String: Any] {
+        var e: [String: Any] = ["enabled": on]
+        if let p { e["value"] = ["type": type, "parameters": p] as [String: Any] }
+        return e
+    }
+    @Test func unchangedShortcutsUseTheUsualKeys() {
+        let all: [SystemAction] = [.missionControl, .appExpose, .showDesktop, .spotlight, .spaceLeft, .spaceRight, .screenshot, .screenshotToolbar]
+        for a in all {
+            #expect(SystemShortcuts.state(of: a, saved: [:]) == .on(a.shortcut!))
+            // Saved as on, without saying which keys.
+            #expect(SystemShortcuts.state(of: a, saved: ["\(SystemShortcuts.id(for: a)!)": entry(true)]) == .on(a.shortcut!))
+        }
+        for a in SystemAction.allCases where !all.contains(a) { #expect(SystemShortcuts.state(of: a, saved: [:]) == nil) }
+    }
+    @Test func changedShortcutsAreFollowed() {
+        // Spotlight moved to Option-Space, and Mission Control to Control-Command-M.
+        let saved: [String: Any] = ["64": entry(true, [32, 49, 524_288]), "32": entry(true, [109, 46, 1_310_720]), "36": entry(true, [109, 65535, 1_048_576])]
+        #expect(SystemShortcuts.state(of: .spotlight, saved: saved) == .on(Shortcut(.position(49), KeyModifier.option)))
+        #expect(SystemShortcuts.state(of: .missionControl, saved: saved) == .on(Shortcut(.position(46), KeyModifier.control, KeyModifier.command)))
+        #expect(SystemShortcuts.state(of: .showDesktop, saved: saved) == .on(Shortcut(.character("m"), KeyModifier.command)))
+    }
+    @Test func turnedOffOrUnusable() {
+        #expect(SystemShortcuts.state(of: .spotlight, saved: ["64": entry(false, [32, 49, 1_048_576])]) == .unavailable)
+        #expect(SystemShortcuts.state(of: .spotlight, saved: ["64": entry(false)]) == .unavailable)
+        for bad in [[65535, 65535, 0], [1, 2], [32, 49, -1]] { #expect(SystemShortcuts.state(of: .spotlight, saved: ["64": entry(true, bad)]) == .unavailable) }
+        #expect(SystemShortcuts.state(of: .spotlight, saved: ["64": entry(true, [524_288, 524_288, 0], type: "modifier")]) == .unavailable)
+    }
+}
