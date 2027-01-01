@@ -1,0 +1,78 @@
+name: Share how testing went
+description: For people who've tried Scurry for a few days or more
+title: "Tester feedback: "
+labels: [tester feedback]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for testing Scurry. This takes about three minutes, and only the first four questions need an answer.
+
+        Your answers are public, so please leave out your email address and anything else private.
+  - type: input
+    id: mouse
+    attributes:
+      label: Which mouse do you use?
+      description: The make and model, and how it connects. If you tried more than one, list them all.
+      placeholder: Logitech M720, Bluetooth
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Which versions of Scurry and macOS?
+      description: Scurry's version is at the bottom of its window. For macOS, open the Apple menu and choose About This Mac.
+      placeholder: Scurry 2.5.0, macOS 26.1
+    validations:
+      required: true
+  - type: dropdown
+    id: using
+    attributes:
+      label: Are you still using Scurry?
+      options:
+        - Yes, every day
+        - Yes, sometimes
+        - No, I stopped
+    validations:
+      required: true
+  - type: textarea
+    id: wrong
+    attributes:
+      label: What went wrong, or annoyed you?
+      description: Small things count. If you stopped using Scurry, say why. If nothing went wrong, write "Nothing".
+    validations:
+      required: true
+  - type: dropdown
+    id: setup
+    attributes:
+      label: How was setting it up?
+      options:
+        - Easy
+        - I got there, but something confused me
+        - I needed help, or nearly gave up
+  - type: dropdown
+    id: scrolling
+    attributes:
+      label: How does scrolling feel?
+      options:
+        - Better than before
+        - About the same
+        - Worse than before
+        - I turned it off
+  - type: checkboxes
+    id: tried
+    attributes:
+      label: What did you try?
+      description: Tick only what worked. If something didn't, describe it above.
+      options:
+        - label: Holding a button and dragging
+        - label: Holding a button and turning the wheel
+        - label: Snapping windows
+        - label: A second display
+        - label: Tilting the wheel sideways
+        - label: Separate settings for an app or a mouse
+        - label: A game, remote desktop or virtual machine
+  - type: textarea
+    id: wish
+    attributes:
+      label: What one thing would make Scurry better for you?

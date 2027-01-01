@@ -16,7 +16,7 @@ body:
     id: scurry
     attributes:
       label: Scurry version
-      description: It's on the Author page.
+      description: It's at the bottom of Scurry's window.
       placeholder: 2.0.1
     validations:
       required: true
