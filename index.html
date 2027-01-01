@@ -4,13 +4,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'">
 <title>Scurry: make an ordinary mouse feel at home on a Mac</title>
-<meta name="description" content="Smooth scrolling, gestures and window snapping for any mouse, from a small Mac menu bar app.">
+<meta name="description" content="Smooth scrolling, gestures and window snapping for any mouse, from a small, free Mac menu bar app.">
 <meta name="theme-color" content="#35006F">
+<link rel="canonical" href="https://vijayrajdev.github.io/Scurry/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://vijayrajdev.github.io/Scurry/">
 <meta property="og:title" content="Scurry">
 <meta property="og:description" content="Makes an ordinary mouse feel at home on a Mac.">
-<meta property="og:image" content="https://vijayrajdev.github.io/Scurry/buttons.jpg">
+<meta property="og:image" content="https://vijayrajdev.github.io/Scurry/share.jpg">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="720">
+<meta property="og:image:alt" content="Scurry: makes an ordinary mouse feel at home on a Mac">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="icon.png">
 <style>
 :root{color-scheme:dark;--base:#35006F;--deep:#1E0045;--accent:#F000D8;--button:#D100BC;--soft:#ffffffd6;--line:#ffffff2e;--gap:clamp(88px,13vw,168px)}
@@ -36,8 +43,11 @@ nav a:first-child{margin-right:auto;display:flex;align-items:center;gap:10px}
 .art{width:min(1280px,100%);margin-inline:auto}
 .lead{display:grid;grid-template-columns:1.25fr 1fr;gap:32px 64px;align-items:end;padding:24px 0 clamp(64px,9vw,112px)}
 h1{font-size:clamp(34px,4.6vw,58px);line-height:1.02}
-.lead .b{margin-bottom:18px}
 .lead p{font-size:16px}
+.facts{display:flex;flex-wrap:wrap;gap:4px 22px;list-style:none;padding:0;margin:20px 0 10px;font-size:16px;font-weight:600}
+.facts li,.facts li:last-child{display:block;padding:0;border:0}.facts li::before{content:none}
+.film{width:100%;height:auto;aspect-ratio:16/9;display:block;border-radius:24px;background:var(--deep);box-shadow:0 30px 70px #13002c99}
+figure{margin:0}figcaption{margin-top:16px;font-size:15px;color:var(--soft)}
 
 .row{display:grid;grid-template-columns:minmax(300px,5fr) 8fr;gap:clamp(32px,5vw,72px);align-items:center;margin-top:var(--gap)}
 .row.flip{grid-template-columns:8fr minmax(300px,5fr)}.row.flip>div{order:2}
@@ -60,18 +70,37 @@ li p.why{margin-top:18px;font-size:16px;padding:16px 20px;border-radius:16px;bac
 .setup .b{margin-top:28px}
 .private{margin-top:var(--gap);padding:clamp(32px,6vw,72px);border-radius:32px;background:radial-gradient(80% 120% at 100% 0,#f000d866,transparent 70%),#ffffff14;border:1px solid var(--line);display:grid;grid-template-columns:5fr 7fr;gap:24px clamp(32px,5vw,72px)}
 .private p+p{margin-top:14px}
+.more{display:grid;grid-template-columns:repeat(3,1fr);gap:36px clamp(24px,4vw,56px);margin-top:48px}
+.more h3{font-size:21px;line-height:1.3}.more p{margin-top:6px;font-size:17px}
+.part{margin-top:var(--gap)}.part>p{margin-top:20px;max-width:62ch}
+.table{overflow-x:auto;margin-top:40px;border-radius:24px;border:1px solid var(--line);background:#ffffff0d}
+table{border-collapse:collapse;width:100%;min-width:940px;font-size:16px;line-height:1.4}
+th,td{text-align:left;padding:16px 18px;border-top:1px solid var(--line);vertical-align:top}
+thead th{border-top:0;font-size:15px;color:var(--soft);font-weight:600}tbody th{font-weight:700;white-space:nowrap}
+tr.us{background:#f000d82e}
+.ask{display:grid;grid-template-columns:5fr 8fr;gap:32px clamp(32px,5vw,72px)}
+.swipe{display:none}
+details{border-top:1px solid var(--line)}details:last-child{border-bottom:1px solid var(--line)}
+summary{cursor:pointer;padding:22px 44px 22px 0;font-size:21px;font-weight:700;line-height:1.3;list-style:none;position:relative}
+summary::-webkit-details-marker{display:none}summary::after{content:"+";position:absolute;right:6px;top:14px;font-size:30px;font-weight:500;color:#FF8CF2}
+details[open] summary::after{content:"\2212"}details p{padding-bottom:22px;max-width:60ch}details p+p{margin-top:-8px}
+code{font:600 .86em ui-monospace,SFMono-Regular,Menlo,monospace;background:#00000047;border-radius:8px;padding:.2em .5em;overflow-wrap:anywhere}
+.brew{display:block;padding:14px 16px;margin-top:12px;user-select:all;-webkit-user-select:all;color:#fff}
 footer{margin-top:var(--gap);padding-block:32px 48px;border-top:1px solid var(--line);font-size:16px;color:var(--soft)}
 footer .wrap{display:flex;flex-wrap:wrap;gap:12px 28px}
 footer span{margin-right:auto}
 
 @media (max-width:820px){
   body{font-size:17px}
-  .lead,.row,.row.flip,.setup,.private{grid-template-columns:1fr}
+  .lead,.row,.row.flip,.setup,.private,.ask{grid-template-columns:1fr}
   .row.flip>div{order:0}
   nav{gap:20px}nav a.wide{display:none}
   .panels{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;margin-inline:-24px;padding-inline:8px;gap:0}
   .panels img{flex:0 0 min(74vw,320px);width:auto;min-width:0;scroll-snap-align:start;transform:none!important}
   .menu .wrap{padding-bottom:64px}
+  .more{grid-template-columns:1fr;gap:28px}
+  .film{border-radius:16px}
+  .part>p.swipe{display:block;font-size:15px;margin-top:28px}.swipe+.table{margin-top:12px}
 }
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.b{transition:none}}
 </style>
@@ -82,6 +111,8 @@ footer span{margin-right:auto}
   <nav class="wrap" aria-label="Main">
     <a href="#top"><img src="icon.png" alt="" width="32" height="32">Scurry</a>
     <a class="wide" href="#features">Features</a>
+    <a class="wide" href="#compare">Compare</a>
+    <a class="wide" href="#questions">Questions</a>
     <a href="#setup">Set up</a>
     <a href="https://github.com/Vijayrajdev/Scurry">GitHub</a>
   </nav>
@@ -90,37 +121,58 @@ footer span{margin-right:auto}
     <h1>Makes an ordinary mouse feel at home on a Mac.</h1>
     <div>
       <a class="b main" href="https://github.com/Vijayrajdev/Scurry/releases/latest">Download Scurry</a>
-      <p>Free, for Macs with Apple silicon and macOS 14 or later. Open source, with nothing to sign up for.</p>
+      <ul class="facts" aria-label="Download details"><li>Version 2.5.0</li><li>1.9 MB</li><li>Updated 1 January 2027</li></ul>
+      <p>Free and open source, under the MIT licence. Needs a Mac with Apple silicon (M1 or later) and macOS 14 or later.</p>
     </div>
   </div>
 </header>
 
 <main>
+  <figure class="wrap" style="margin-top:clamp(56px,8vw,96px)">
+    <video class="film" controls muted loop playsinline preload="none" poster="poster.webp" width="1280" height="720" aria-label="A 14-second film. Two pages scroll from the same wheel: one jumps, and the one with Scurry glides. Then a held mouse button snaps two windows, and a scrolling style is picked in the menu bar panel.">
+      <source src="scurry.mp4" type="video/mp4">
+      <a href="scurry.mp4">Watch the film</a>
+    </video>
+    <figcaption>An illustration. The page on the right is moved by Scurry's own scrolling code, and both travel the same distance.</figcaption>
+  </figure>
+
   <div class="wrap" id="features">
-    <section class="row" style="margin-top:clamp(64px,9vw,112px)">
+    <section class="row">
       <div>
         <h2>Scrolling that glides</h2>
         <p>Every notch of the wheel becomes smooth motion, timed to your display. Turn slowly to read a line at a time, or flick to cross a long page. Pages stretch at the edges, as they do with a Magic Mouse.</p>
       </div>
-      <img class="shot" src="scrolling.jpg" width="1400" height="1006" alt="Scurry's Scrolling page, with Trackpad, Reading, Precise and Fast presets">
+      <img class="shot" src="scrolling.webp" width="1400" height="1006" loading="lazy" alt="Scurry's Scrolling page, with Trackpad, Reading, Precise and Fast presets">
     </section>
     <section class="row flip">
       <div>
         <h2>Hold, drag, done</h2>
-        <p>Hold a mouse button and drag to go back a page, switch desktops, snap a window or change the volume. A middle button is all you need.</p>
+        <p>Hold a mouse button and drag to go back a page, switch desktops, snap a window or change the volume. The pointer stays still while you do. A middle button is all you need.</p>
       </div>
-      <img class="shot" src="buttons.jpg" width="1400" height="1006" loading="lazy" alt="Scurry's Buttons page, where you choose what holding and dragging a button does">
+      <img class="shot" src="buttons.webp" width="1400" height="1006" loading="lazy" alt="Scurry's Buttons page, where you choose what holding and dragging a button does">
     </section>
   </div>
+
+  <section class="wrap part">
+    <h2>Made to fit your hand</h2>
+    <div class="more">
+      <div><h3>Hold and scroll</h3><p>Hold a button and turn the wheel to change the volume, zoom or switch tabs.</p></div>
+      <div><h3>Keys with your mouse</h3><p>Hold ⇧, ⌃, ⌥ or ⌘ to give each button a second job, or to zoom with the wheel.</p></div>
+      <div><h3>Each mouse, its own way</h3><p>One mouse for work and one for home? Each can have its own speed, buttons and scrolling.</p></div>
+      <div><h3>Each app, too</h3><p>Use different settings in one app, or turn Scurry off there. Scrolling follows the window under the pointer.</p></div>
+      <div><h3>Windows in place</h3><p>Snap to halves, thirds, quarters and sixths, see where a window will land, and put it back.</p></div>
+      <div><h3>Macros</h3><p>One button can press shortcuts, type text, run an Apple Shortcut and open apps, files or websites.</p></div>
+    </div>
+  </section>
 
   <section class="menu">
     <div class="wrap">
       <h2>One click from the menu bar</h2>
       <p>Change how scrolling feels, speed up the pointer or give a button a new job without opening a window.</p>
       <div class="panels" tabindex="0" role="group" aria-label="Menu bar panel pictures">
-        <img src="panel-scroll.png" width="622" height="760" loading="lazy" alt="The menu bar panel's scrolling presets">
-        <img src="panel-pointer.png" width="622" height="760" loading="lazy" alt="The menu bar panel's pointer speeds, up to five times the fastest macOS setting">
-        <img src="panel-buttons.png" width="622" height="760" loading="lazy" alt="The menu bar panel's button gestures">
+        <img src="panel-scroll.webp" width="622" height="760" loading="lazy" alt="The menu bar panel's scrolling presets">
+        <img src="panel-pointer.webp" width="622" height="760" loading="lazy" alt="The menu bar panel's pointer speeds, up to five times the fastest macOS setting">
+        <img src="panel-buttons.webp" width="622" height="760" loading="lazy" alt="The menu bar panel's button gestures">
       </div>
     </div>
   </section>
@@ -131,7 +183,8 @@ footer span{margin-right:auto}
       <a class="b" href="https://github.com/Vijayrajdev/Scurry#set-up-scurry">Read the full guide</a>
     </div>
     <ol>
-      <li><div><b>Install it</b><p>Download Scurry, unzip it and drag it into Applications.</p></div></li>
+      <li><div><b>Install it</b><p>Download Scurry, unzip it and drag it into Applications.</p>
+        <p>Or, if you use <a href="https://brew.sh">Homebrew</a>, paste this into Terminal:</p><code class="brew">brew install --cask vijayrajdev/scurry/scurry</code></div></li>
       <li><div><b>Allow it to open</b>
         <p>Open Scurry. macOS says <strong>Apple could not verify</strong> it. Click <strong>Done</strong>, not Move to Trash.</p>
         <p>Go to <strong>System Settings &gt; Privacy &amp; Security</strong>, scroll down to Security and click <strong>Open Anyway</strong>. Confirm with your password or Touch ID.</p>
@@ -140,11 +193,45 @@ footer span{margin-right:auto}
     </ol>
   </section>
 
+  <section class="wrap part" id="compare">
+    <h2>How it compares</h2>
+    <p>Scurry is new, and made by one person. These apps have been around longer, and one of them may suit you better.</p>
+    <p class="swipe">Swipe the table to see more.</p>
+    <div class="table" tabindex="0" role="region" aria-label="Comparison of mouse apps">
+      <table>
+        <thead><tr><th scope="col">App</th><th scope="col">Price</th><th scope="col">Source code</th><th scope="col">Window snapping</th><th scope="col">Checked by Apple</th><th scope="col">New versions</th><th scope="col">Needs at least</th></tr></thead>
+        <tbody>
+        <tr class="us"><th scope="row">Scurry</th><td>Free</td><td>Open source (MIT)</td><td>Yes</td><td>No. macOS warns you</td><td>Tells you</td><td>macOS 14, Apple silicon</td></tr>
+        <tr><th scope="row"><a href="https://linearmouse.app">LinearMouse</a></th><td>Free</td><td>Open source (MIT)</td><td>Not listed</td><td>Yes</td><td>Updates itself</td><td>macOS 10.15</td></tr>
+        <tr><th scope="row"><a href="https://mos.caldis.me">Mos</a></th><td>Free</td><td>Public, non-commercial</td><td>Not listed</td><td>Yes</td><td>Updates itself</td><td>macOS 10.13</td></tr>
+        <tr><th scope="row"><a href="https://macmousefix.com">Mac Mouse Fix</a></th><td>$2.99 after 30 free days</td><td>Public, own licence</td><td>Not listed</td><td>Yes</td><td>Updates itself</td><td>macOS 11</td></tr>
+        <tr><th scope="row"><a href="https://better-mouse.com">BetterMouse</a></th><td>$7.99 after 7 free days</td><td>Not public</td><td>Not listed</td><td>Yes</td><td>Updates itself</td><td>macOS 12, Apple silicon</td></tr>
+        <tr><th scope="row"><a href="https://plentycom.jp/en/steermouse/">SteerMouse</a></th><td>$19.99 after 30 free days</td><td>Not public</td><td>Not listed</td><td>Yes</td><td>Tells you</td><td>macOS 12</td></tr>
+        <tr><th scope="row"><a href="https://folivora.ai">BetterTouchTool</a></th><td>From $15 after 45 free days</td><td>Not public</td><td>Yes</td><td>Yes</td><td>Updates itself</td><td>macOS 12</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p><strong>Choose another app if</strong> you have an Intel Mac, need a language other than English, or want updates to install themselves. For the special buttons on a Logitech mouse, look at Mos, BetterMouse or BetterTouchTool.</p>
+    <p style="font-size:15px">Checked on 1 January 2027, from each app's own website and its latest download. "Not listed" means I didn't find it there. Prices are in US dollars, before tax. Something wrong? <a href="https://github.com/Vijayrajdev/Scurry/issues">Tell me</a> and I'll fix it.</p>
+  </section>
+
+  <section class="wrap part ask" id="questions">
+    <h2>Questions</h2>
+    <div>
+      <details open><summary>Will it work with my mouse?</summary><p>If it has a wheel, yes: USB, Bluetooth or a wireless receiver, from any maker. Gestures need one extra button, and pressing the wheel counts.</p><p>Buttons that only work with the maker's own app, such as some on Logitech mice, may not be seen by Scurry. Your trackpad isn't changed.</p></details>
+      <details><summary>Why does it need Accessibility permission?</summary><p>macOS asks for it from any app that changes what a mouse does or moves windows. Scurry uses it for the wheel, the extra buttons, your shortcuts and window snapping. It ignores your typing and your main clicks.</p></details>
+      <details><summary>Does it work offline?</summary><p>Yes. Once a day it asks GitHub for the newest version number, so it can tell you about updates. That sends nothing about you, and you can turn it off on the Support page.</p></details>
+      <details><summary>How do I get a new version?</summary><p>Scurry puts a small dot on its menu bar icon when there's one. Download it and replace the old app, or run <code>brew upgrade --cask scurry</code> if you used Homebrew. Your settings stay.</p></details>
+      <details><summary>How do I remove it?</summary><p>In Scurry, open Support and click Remove Scurry's data. It clears your settings, quits and shows the app in Finder, so you can drag it to the Trash.</p></details>
+      <details><summary>Is it really free?</summary><p>Yes, all of it. Scurry is open source under the MIT licence, so you can use, change and share the code. If it helps you, you can buy its maker a coffee from the Support page.</p></details>
+    </div>
+  </section>
+
   <section class="wrap private">
     <h2>What you do stays on your Mac</h2>
     <div>
-      <p>Your clicks, typing and settings never leave it. There's no tracking.</p>
-      <p>Scurry doesn't use the internet, and it doesn't record what you type or what's on your screen.</p>
+      <p>Your clicks, typing and settings never leave it. There's no tracking, and Scurry doesn't record what you type or what's on your screen.</p>
+      <p>It goes online for one thing: to ask GitHub, once a day, if there's a new version. You can turn that off.</p>
     </div>
   </section>
 </main>
@@ -153,7 +240,7 @@ footer span{margin-right:auto}
   <span>© 2026 <a href="https://vijayraj.vercel.app">Vijay Raj</a></span>
   <a href="https://github.com/Vijayrajdev/Scurry/blob/main/CONTRIBUTING.md">Contribute</a>
   <a href="https://github.com/Vijayrajdev/Scurry/issues">Report a problem</a>
-  <a href="https://github.com/Vijayrajdev/Scurry/blob/main/LICENSE">Licence</a>
+  <a href="https://github.com/Vijayrajdev/Scurry/blob/main/LICENSE">MIT licence</a>
 </div></footer>
 
 </body>
