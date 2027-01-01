@@ -8,6 +8,7 @@ import SwiftUI
     private var window: NSWindow?
     private var iconSetting: AnyCancellable?
     private var iconState: AnyCancellable?
+    private var updateState: AnyCancellable?
     private var panel: PanelWindow?
     private var panelClosed = Date.distantPast
 
@@ -27,6 +28,7 @@ import SwiftUI
         updateIcon()
         // Published values change just after this fires, so look on the next turn.
         iconState = model.objectWillChange.receive(on: DispatchQueue.main).sink { [weak self] _ in self?.updateIcon() }
+        updateState = model.updates.$newer.receive(on: DispatchQueue.main).sink { [weak self] _ in self?.updateIcon() }
         iconSetting = model.$showsMenuBarIcon.sink { [weak self] in self?.statusItem.isVisible = $0 }
         // Without an icon, opening Scurry yourself has to show something. Opening at login stays quiet.
         let atLogin = NSAppleEventManager.shared().currentAppleEvent?.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem
@@ -39,10 +41,30 @@ import SwiftUI
     /// Solid when on, outlined when paused, and a hand when something needs doing.
     private func updateIcon() {
         let name = switch model.status { case .active: "computermouse.fill"; case .paused: "computermouse"; default: "hand.raised.fill" }
-        guard let b = statusItem.button, b.image?.name() != name else { return }
-        let image = NSImage(systemSymbolName: name, accessibilityDescription: "Scurry, \(model.status.title)")
+        let newer = model.updates.newer
+        let title = model.status.title + (newer.map { ". Version \($0) is available" } ?? "")
+        guard let b = statusItem.button, b.image?.name() != name || b.toolTip != title else { return }
+        let symbol = NSImage(systemSymbolName: name, accessibilityDescription: nil)
+        let image = newer == nil ? symbol : symbol.map(Self.dotted)
+        image?.accessibilityDescription = "Scurry, \(title)"
         image?.setName(name)
-        b.image = image; b.toolTip = model.status.title
+        b.image = image; b.toolTip = title
+    }
+
+    /// The icon with a small dot, for a new version. It still follows the menu bar's colour.
+    private static func dotted(_ symbol: NSImage) -> NSImage {
+        let size = NSSize(width: symbol.size.width + 5, height: symbol.size.height)
+        let image = NSImage(size: size, flipped: false) { _ in
+            symbol.draw(at: NSPoint(x: 2.5, y: 0), from: .zero, operation: .sourceOver, fraction: 1)
+            let dot = NSRect(x: size.width - 5, y: size.height - 6, width: 5, height: 5)
+            NSGraphicsContext.current?.compositingOperation = .clear
+            NSBezierPath(ovalIn: dot.insetBy(dx: -1.5, dy: -1.5)).fill()
+            NSGraphicsContext.current?.compositingOperation = .sourceOver
+            NSColor.black.setFill(); NSBezierPath(ovalIn: dot).fill()
+            return true
+        }
+        image.isTemplate = true
+        return image
     }
 
     /// A click opens the panel. A right click or Control-click opens a plain menu.
@@ -73,7 +95,9 @@ import SwiftUI
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
         let info = NSMenuItem(title: model.status.title, action: nil, keyEquivalent: ""); info.isEnabled = false
-        menu.addItem(info); menu.addItem(.separator())
+        menu.addItem(info)
+        if let v = model.updates.newer { add(menu, "Get Scurry \(v)…", #selector(getUpdate), "") }
+        menu.addItem(.separator())
         if model.status == .active || model.status == .paused {
             add(menu, model.isPaused ? "Resume" : "Pause", #selector(togglePause), "")
         }
@@ -88,6 +112,8 @@ import SwiftUI
     }
 
     @objc private func togglePause() { model.isPaused.toggle() }
+
+    @objc private func getUpdate() { NSWorkspace.shared.open(Links.download) }
 
     @objc private func showGuide() { model.showsGuide = true; showWindow() }
 

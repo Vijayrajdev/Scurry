@@ -250,3 +250,24 @@ private func folder() -> URL { FileManager.default.temporaryDirectory.appendingP
         #expect(Typing.pieces(String(repeating: "a", count: 9000)).count == Typing.limit / 20)
     }
 }
+
+@Suite struct UpdateTests {
+    @Test func versionsCompareAsNumbers() throws {
+        func v(_ s: String) throws -> AppVersion { try #require(AppVersion(s)) }
+        #expect(try v("2.10.0") > v("2.9.9") && v("v2.4") == v("2.4.0") && v("3") > v("2.99.99") && v("2.4.0.1") > v("2.4.0"))
+        #expect(try v("v2.4").description == "2.4.0")
+        for bad in ["", "v", "2.", ".2", "2.4-beta", "2.4.0.1.5", "٢.٤", "-1.0", "2 .4", "99999999999999999999999"] { #expect(AppVersion(bad) == nil, "\(bad)") }
+    }
+    @Test func onlyFinishedReleasesCount() {
+        func read(_ s: String) -> String? { Updates.version(in: Data(s.utf8))?.description }
+        #expect(read(#"{"tag_name":"v2.5.0","draft":false,"prerelease":false,"html_url":"https://example.com"}"#) == "2.5.0")
+        #expect(read(#"{"tag_name":"v2.5.0","prerelease":true}"#) == nil && read(#"{"tag_name":"v2.5.0","draft":true}"#) == nil)
+        #expect(read(#"{"message":"rate limited"}"#) == nil && read("<html>") == nil && read(#"{"tag_name":"latest"}"#) == nil)
+        #expect(Updates.version(in: Data(count: 1_000_001)) == nil)
+    }
+    @Test func askedOnceADay() {
+        let now = Date()
+        #expect(Updates.isDue(last: nil, now: now) && !Updates.isDue(last: now.addingTimeInterval(-3600), now: now))
+        #expect(Updates.isDue(last: now.addingTimeInterval(-86_400), now: now) && Updates.isDue(last: now.addingTimeInterval(500), now: now))
+    }
+}

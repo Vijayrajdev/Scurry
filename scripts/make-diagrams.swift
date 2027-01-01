@@ -59,7 +59,7 @@ let architecture = text("HOW IT WORKS", 60, 118, 88, poster: true)
     + card(1020, 250, 200, 140, "Your apps", ["Safari, Finder", "and the rest"])
     + "<path d=\"M346 445H934\" stroke=\"#fff\" stroke-opacity=\".16\" stroke-width=\"1.5\"/>\n"
     + card(346, 468, 284, 82, "Your settings", ["Saved on this Mac"])
-    + card(646, 468, 284, 82, "No internet", ["Nothing is sent anywhere"])
+    + card(646, 468, 284, 82, "Update check", ["Only asks for a version"])
     + text("Your trackpad", 60, 500, 19, .bold) + text("isn't changed", 60, 526, 17, opacity: 0.82)
     + text("Private", 1020, 500, 19, .bold) + text("Your clicks and typing", 1020, 526, 17, opacity: 0.82) + text("never leave your Mac", 1020, 550, 17, opacity: 0.82)
 

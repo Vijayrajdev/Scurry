@@ -36,6 +36,7 @@ import os
     /// Set to open the window on a particular page.
     @Published var requestedPage: Page?
     let engine = InputEngine()
+    let updates = UpdateChecker()
     private let runner: ActionRunner
     private let pointer = PointerSpeed()
     private let outline = SnapOutline()
@@ -100,6 +101,8 @@ import os
         timer.tolerance = 0.5
         RunLoop.main.add(timer, forMode: .common)
         refresh()
+        updates.isReady = { [weak self] in self?.showsGuide == false }
+        updates.start()
     }
 
     var status: Status {

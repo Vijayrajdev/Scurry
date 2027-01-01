@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.5.0 (1 January 2027)
+
+**New**
+- **Scurry tells you about new versions.** The menu bar icon gets a small dot, and a button takes you to the download. You can turn this off on the Support page.
+- **The version you have** is shown at the bottom of the window, in the menu bar panel and on the Support page.
+- **Install with Homebrew:** `brew install --cask vijayrajdev/scurry/scurry`.
+
+**Changed**
+- Scurry now goes online for one thing: once a day it asks GitHub for the newest version number. It sends nothing about you.
+
 ## 2.4.0 (1 January 2027)
 
 **New**

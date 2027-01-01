@@ -20,6 +20,7 @@ struct HomePage: View {
                 Spacer(minLength: 0)
                 mainButton
             }.animation(.smooth, value: model.status)
+            UpdateCard(updates: model.updates)
             if !model.otherMouseApps.isEmpty {
                 let names = model.otherMouseApps.formatted(.list(type: .and))
                 HStack(spacing: 14) {
@@ -319,7 +320,7 @@ struct AuthorPage: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("About Scurry").face(.headline)
                     Text("Makes an ordinary mouse feel at home on a Mac. It ignores your typing and main clicks. See Privacy for everything it uses.").fixedSize(horizontal: false, vertical: true)
-                    Text("Version \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "development")")
+                    Text("Version \(UpdateChecker.current)")
                         .foregroundStyle(Color.secondaryText)
                 }.card().reveal(1)
                 VStack(alignment: .leading, spacing: 8) {

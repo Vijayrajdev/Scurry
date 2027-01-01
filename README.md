@@ -45,6 +45,14 @@ Your trackpad keeps working as it always has.
 
 ### 1. Install it
 
+If you use [Homebrew](https://brew.sh), run this in Terminal, then go to step 3:
+
+```sh
+brew install --cask vijayrajdev/scurry/scurry
+```
+
+Otherwise:
+
 1. Download `Scurry.zip` from the [latest release](https://github.com/Vijayrajdev/Scurry/releases/latest).
 2. Double-click the file to unzip it, then drag **Scurry** into your **Applications** folder.
 3. Open Scurry. macOS says **Apple could not verify** that it's free of malware. Click **Done**, not **Move to Trash**.
@@ -83,17 +91,23 @@ After that, click the mouse icon in the menu bar to change the main settings.
 ## How it works
 
 <p align="center">
-  <img src="docs/architecture.svg" alt="Your mouse's wheel and extra buttons go to Scurry, which runs only on your Mac. It turns them into smooth scrolling, shortcuts, window snapping and macros for your apps. Your settings are saved on your Mac, and nothing is sent over the internet." width="100%">
+  <img src="docs/architecture.svg" alt="Your mouse's wheel and extra buttons go to Scurry, which runs only on your Mac. It turns them into smooth scrolling, shortcuts, window snapping and macros for your apps. Your settings are saved on your Mac, and none of that leaves it." width="100%">
 </p>
 
 ## Your privacy
 
 - **Your settings, clicks and typing stay on your Mac.** There's no tracking.
-- **Scurry doesn't use the internet.**
+- **Scurry goes online for one thing.** Once a day it asks GitHub for the newest version number, so it can tell you about updates. It sends nothing about you, and you can turn it off on the **Support** page.
 - **It doesn't record what you type or what's on your screen.** It reads keys only while you're recording a shortcut.
 - **Feedback is up to you.** The Support page opens an email in your mail app, and nothing is sent until you send it.
 
 The **Privacy** page in the app lists everything Scurry can access.
+
+## Updates
+
+The menu bar icon gets a small dot when there's a new version, and a **Get** button appears in Scurry. It opens the [latest release](https://github.com/Vijayrajdev/Scurry/releases/latest). Quit Scurry, then drag the new version into **Applications** to replace the old one. If you installed it with Homebrew, run `brew upgrade --cask scurry` instead. Your settings stay.
+
+To look for a new version yourself, open **Support** and click **Check now**.
 
 ## If something isn't right
 

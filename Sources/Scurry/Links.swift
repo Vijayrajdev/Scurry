@@ -6,6 +6,9 @@ enum Links {
     static let website = URL(string: "https://vijayraj.vercel.app")!
     static let github = URL(string: "https://github.com/Vijayrajdev")!
     static let linkedIn = URL(string: "https://www.linkedin.com/in/vijay-raj-02/")!
+    /// Where people get Scurry. Fixed here, so nothing that comes from the internet can choose where a button leads.
+    static let download = URL(string: "https://github.com/Vijayrajdev/Scurry/releases/latest")!
+    static let latestVersion = URL(string: "https://api.github.com/repos/Vijayrajdev/Scurry/releases/latest")!
     /// For feedback. Added at build time, so it is never in the source.
     /// Without it, emails open with the recipient left blank.
     static var contact: String? { (Bundle.main.object(forInfoDictionaryKey: "ScurryAdminContact") as? String).flatMap { $0.contains("@") ? $0 : nil } }

@@ -112,6 +112,7 @@ struct RootView: View {
     private func footer(_ k: CGFloat) -> some View {
         HStack(spacing: 22 * k) {
             Label(model.status.shortTitle, systemImage: model.status.symbol).help(model.status.title).foregroundStyle(Color.secondaryText)
+            VersionLabel(updates: model.updates)
             Spacer()
             ForEach(Page.more) { p in
                 Button { go(p) } label: {

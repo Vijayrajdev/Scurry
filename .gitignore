@@ -9,3 +9,5 @@ dist/
 *.keychain-db
 .vscode/
 .env*
+# Working files for the product page's film
+brag-output/

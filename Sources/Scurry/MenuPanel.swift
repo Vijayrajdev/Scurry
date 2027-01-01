@@ -96,7 +96,8 @@ struct MenuPanel: View {
                         .shadow(color: Theme.base.opacity(0.6), radius: 6)
                     Text(model.status.title).face(.headline).fixedSize(horizontal: false, vertical: true)
                     if let mouse { Text(mouse.isBluetooth ? "\(mouse.name), Bluetooth" : mouse.name).face(.callout).foregroundStyle(Color.secondaryText).lineLimit(1) }
-                }.frame(maxWidth: 176, alignment: .leading).padding(.top, 22).allowsHitTesting(false)
+                    VersionLabel(updates: model.updates).face(.callout)
+                }.frame(maxWidth: 176, alignment: .leading).padding(.top, 14)
             }.frame(height: 168)
             mainButton
             HStack(spacing: 10) {

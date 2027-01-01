@@ -13,11 +13,12 @@ struct PrivacyPage: View {
                     fact("square.stack.3d.up.fill", "Which apps are open", "To spot another mouse app, and apps that scroll by themselves.")
                     fact("rectangle.lefthalf.filled", "A window's position", "Only at the moment you snap it.")
                     fact("battery.75percent", "Bluetooth, if you allow it", "Only to read your connected mouse's battery.")
+                    fact("arrow.down.circle.fill", "The internet, once a day", "To ask GitHub for the newest version number. GitHub sees your internet address, as any website does. You can turn this off on the Support page.")
                     fact("keyboard", "Keys in the shortcut recorder", "Only while the recorder is open.")
                 }.card().reveal(1)
                 VStack(alignment: .leading, spacing: 16) {
                     Text("What Scurry never does").face(.title3.bold())
-                    fact("network.slash", "Go online", "Nothing about you or your Mac is sent anywhere.")
+                    fact("network.slash", "Share anything about you", "Your settings and what you do are never sent anywhere.")
                     fact("eye.slash.fill", "Watch you", "It doesn't record your typing, clicks or screen.")
                     fact("folder.fill", "Read your files", "It keeps its settings on this Mac, and opens only files you choose.")
                     Divider()

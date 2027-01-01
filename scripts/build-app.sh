@@ -26,5 +26,8 @@ codesign --verify --strict "$APP"
 echo "Built $APP"
 if [ "${1:-}" = "--zip" ]; then
   ditto -c -k --keepParent "$APP" dist/Scurry.zip
-  echo "Packed dist/Scurry.zip, SHA-256 $(shasum -a 256 dist/Scurry.zip | cut -d' ' -f1)"
+  SHA=$(shasum -a 256 dist/Scurry.zip | cut -d' ' -f1)
+  # Homebrew installs exactly this file, so its recipe has to name it.
+  sed -i '' -E "s/^  version \".*\"/  version \"$(plutil -extract CFBundleShortVersionString raw Resources/Info.plist)\"/; s/^  sha256 \".*\"/  sha256 \"$SHA\"/" Casks/scurry.rb
+  echo "Packed dist/Scurry.zip, SHA-256 $SHA"
 fi

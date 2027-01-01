@@ -72,6 +72,7 @@ struct SupportPage: View {
                         .accessibilityLabel("UPI payment QR code for \(Links.upi)")
                 }
             }.card().reveal(2)
+            VersionCard(updates: model.updates).reveal(3)
             BackupCard().reveal(3)
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 4) {
@@ -91,9 +92,8 @@ struct SupportPage: View {
         }
     }
     private var details: String {
-        let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "development"
         let os = ProcessInfo.processInfo.operatingSystemVersion
-        return "Scurry \(v), macOS \(os.majorVersion).\(os.minorVersion)"
+        return "Scurry \(UpdateChecker.current), macOS \(os.majorVersion).\(os.minorVersion)"
     }
 }
 

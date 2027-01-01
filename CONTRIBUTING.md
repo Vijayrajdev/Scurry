@@ -69,7 +69,7 @@ For anything bigger than a small fix, open an issue first so we can agree on the
 ## What makes a good change
 
 - **Light.** Scurry should use almost no processor time when the mouse is still. Never do slow work in `InputEngine`, because it can delay the mouse.
-- **Private.** No analytics. Scurry doesn't use the internet, so please don't add anything that does.
+- **Private.** No analytics. Scurry goes online only to check for a new version, so please don't add anything else that does.
 - **Self-contained.** Apple's frameworks only, with no third-party packages.
 - **In the same style.** Take colours and text styles from `Theme.swift`, support Reduce Motion, and label controls for VoiceOver.
 - **Tested.** Add a test when you change something in `ScurryCore`.
