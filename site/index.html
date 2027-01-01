@@ -41,9 +41,10 @@ nav a{text-decoration:none;font-weight:600;padding-block:8px}
 nav a:hover{text-decoration:underline}
 nav a:first-child{margin-right:auto;display:flex;align-items:center;gap:10px}
 .art{width:min(1280px,100%);margin-inline:auto}
-.lead{display:grid;grid-template-columns:1.25fr 1fr;gap:32px 64px;align-items:end;padding:24px 0 clamp(64px,9vw,112px)}
+.lead{display:grid;grid-template-columns:1.25fr 1fr;gap:32px 64px;align-items:end;padding:24px 0 clamp(32px,4vw,56px)}
 h1{font-size:clamp(34px,4.6vw,58px);line-height:1.02}
 .lead p{font-size:16px}
+.lead .b{margin:0 8px 8px 0}
 .facts{display:flex;flex-wrap:wrap;gap:4px 22px;list-style:none;padding:0;margin:20px 0 10px;font-size:16px;font-weight:600}
 .facts li,.facts li:last-child{display:block;padding:0;border:0}.facts li::before{content:none}
 .film{width:100%;height:auto;aspect-ratio:16/9;display:block;border-radius:24px;background:var(--deep);box-shadow:0 30px 70px #13002c99}
@@ -74,12 +75,11 @@ li p.why{margin-top:18px;font-size:16px;padding:16px 20px;border-radius:16px;bac
 .more h3{font-size:21px;line-height:1.3}.more p{margin-top:6px;font-size:17px}
 .part{margin-top:var(--gap)}.part>p{margin-top:20px;max-width:62ch}
 .table{overflow-x:auto;margin-top:40px;border-radius:24px;border:1px solid var(--line);background:#ffffff0d}
-table{border-collapse:collapse;width:100%;min-width:940px;font-size:16px;line-height:1.4}
+table{border-collapse:collapse;width:100%;font-size:16px;line-height:1.4}
 th,td{text-align:left;padding:16px 18px;border-top:1px solid var(--line);vertical-align:top}
-thead th{border-top:0;font-size:15px;color:var(--soft);font-weight:600}tbody th{font-weight:700;white-space:nowrap}
-tr.us{background:#f000d82e}
+thead th{border-top:0;font-size:15px;color:var(--soft);font-weight:600}tbody th{font-weight:700;width:22%}td{width:39%}
+.us{background:#f000d82e}thead .us{color:#fff}.hide{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
 .ask{display:grid;grid-template-columns:5fr 8fr;gap:32px clamp(32px,5vw,72px)}
-.swipe{display:none}
 details{border-top:1px solid var(--line)}details:last-child{border-bottom:1px solid var(--line)}
 summary{cursor:pointer;padding:22px 44px 22px 0;font-size:21px;font-weight:700;line-height:1.3;list-style:none;position:relative}
 summary::-webkit-details-marker{display:none}summary::after{content:"+";position:absolute;right:6px;top:14px;font-size:30px;font-weight:500;color:#FF8CF2}
@@ -100,7 +100,7 @@ footer span{margin-right:auto}
   .menu .wrap{padding-bottom:64px}
   .more{grid-template-columns:1fr;gap:28px}
   .film{border-radius:16px}
-  .part>p.swipe{display:block;font-size:15px;margin-top:28px}.swipe+.table{margin-top:12px}
+  th,td{padding:14px 12px;font-size:15px}
 }
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.b{transition:none}}
 </style>
@@ -121,6 +121,7 @@ footer span{margin-right:auto}
     <h1>Makes an ordinary mouse feel at home on a Mac.</h1>
     <div>
       <a class="b main" href="https://github.com/Vijayrajdev/Scurry/releases/latest">Download Scurry</a>
+      <a class="b" href="#film">Watch the film</a>
       <ul class="facts" aria-label="Download details"><li>Version 2.5.0</li><li>1.9 MB</li><li>Updated 1 January 2027</li></ul>
       <p>Free and open source, under the MIT licence. Needs a Mac with Apple silicon (M1 or later) and macOS 14 or later.</p>
     </div>
@@ -128,8 +129,8 @@ footer span{margin-right:auto}
 </header>
 
 <main>
-  <figure class="wrap" style="margin-top:clamp(56px,8vw,96px)">
-    <video class="film" controls muted loop playsinline preload="none" poster="poster.webp" width="1280" height="720" aria-label="A 14-second film. Two pages scroll from the same wheel: one jumps, and the one with Scurry glides. Then a held mouse button snaps two windows, and a scrolling style is picked in the menu bar panel.">
+  <figure class="wrap" id="film" style="margin-top:clamp(24px,3vw,40px)">
+    <video class="film" autoplay controls muted loop playsinline preload="auto" poster="poster.webp" width="1280" height="720" aria-label="A 14-second film. Two pages scroll from the same wheel: one jumps, and the one with Scurry glides. Then a held mouse button snaps two windows, and a scrolling style is picked in the menu bar panel.">
       <source src="scurry.mp4" type="video/mp4">
       <a href="scurry.mp4">Watch the film</a>
     </video>
@@ -194,25 +195,22 @@ footer span{margin-right:auto}
   </section>
 
   <section class="wrap part" id="compare">
-    <h2>How it compares</h2>
-    <p>Scurry is new, and made by one person. These apps have been around longer, and one of them may suit you better.</p>
-    <p class="swipe">Swipe the table to see more.</p>
-    <div class="table" tabindex="0" role="region" aria-label="Comparison of mouse apps">
+    <h2>What changes with Scurry</h2>
+    <p>The same mouse on the same Mac, before and after.</p>
+    <div class="table" tabindex="0" role="region" aria-label="A mouse with and without Scurry">
       <table>
-        <thead><tr><th scope="col">App</th><th scope="col">Price</th><th scope="col">Source code</th><th scope="col">Window snapping</th><th scope="col">Checked by Apple</th><th scope="col">New versions</th><th scope="col">Needs at least</th></tr></thead>
+        <thead><tr><th scope="col"><span class="hide">What</span></th><th scope="col">macOS alone</th><th scope="col" class="us">With Scurry</th></tr></thead>
         <tbody>
-        <tr class="us"><th scope="row">Scurry</th><td>Free</td><td>Open source (MIT)</td><td>Yes</td><td>No. macOS warns you</td><td>Tells you</td><td>macOS 14, Apple silicon</td></tr>
-        <tr><th scope="row"><a href="https://linearmouse.app">LinearMouse</a></th><td>Free</td><td>Open source (MIT)</td><td>Not listed</td><td>Yes</td><td>Updates itself</td><td>macOS 10.15</td></tr>
-        <tr><th scope="row"><a href="https://mos.caldis.me">Mos</a></th><td>Free</td><td>Public, non-commercial</td><td>Not listed</td><td>Yes</td><td>Updates itself</td><td>macOS 10.13</td></tr>
-        <tr><th scope="row"><a href="https://macmousefix.com">Mac Mouse Fix</a></th><td>$2.99 after 30 free days</td><td>Public, own licence</td><td>Not listed</td><td>Yes</td><td>Updates itself</td><td>macOS 11</td></tr>
-        <tr><th scope="row"><a href="https://better-mouse.com">BetterMouse</a></th><td>$7.99 after 7 free days</td><td>Not public</td><td>Not listed</td><td>Yes</td><td>Updates itself</td><td>macOS 12, Apple silicon</td></tr>
-        <tr><th scope="row"><a href="https://plentycom.jp/en/steermouse/">SteerMouse</a></th><td>$19.99 after 30 free days</td><td>Not public</td><td>Not listed</td><td>Yes</td><td>Tells you</td><td>macOS 12</td></tr>
-        <tr><th scope="row"><a href="https://folivora.ai">BetterTouchTool</a></th><td>From $15 after 45 free days</td><td>Not public</td><td>Yes</td><td>Yes</td><td>Updates itself</td><td>macOS 12</td></tr>
+        <tr><th scope="row">Turning the wheel</th><td>Moves in steps in most apps</td><td class="us">Glides, with four feels to pick from</td></tr>
+        <tr><th scope="row">Wheel direction</th><td>Shared with the trackpad</td><td class="us">Its own, so each can go the way you like</td></tr>
+        <tr><th scope="row">Extra buttons</th><td>Can open a few things, such as Mission Control</td><td class="us">Click, double-click, hold, drag and scroll, each with its own action</td></tr>
+        <tr><th scope="row">Pointer speed</th><td>Up to the fastest macOS setting</td><td class="us">Up to five times faster, with or without acceleration</td></tr>
+        <tr><th scope="row">Snapping windows</th><td>Drag to an edge or use the keyboard, on macOS 15 or later</td><td class="us">From a mouse button, on macOS 14 or later</td></tr>
+        <tr><th scope="row">Each app or mouse</th><td>One set of settings for all</td><td class="us">Its own settings, if you want them</td></tr>
         </tbody>
       </table>
     </div>
-    <p><strong>Choose another app if</strong> you have an Intel Mac, need a language other than English, or want updates to install themselves. For the special buttons on a Logitech mouse, look at Mos, BetterMouse or BetterTouchTool.</p>
-    <p style="font-size:15px">Checked on 1 January 2027, from each app's own website and its latest download. "Not listed" means I didn't find it there. Prices are in US dollars, before tax. Something wrong? <a href="https://github.com/Vijayrajdev/Scurry/issues">Tell me</a> and I'll fix it.</p>
+    <p><strong>Scurry may not be for you if</strong> you have an Intel Mac, need a language other than English, or want updates to install themselves. Apple hasn't checked it, so macOS shows a warning when you first open each version.</p>
   </section>
 
   <section class="wrap part ask" id="questions">
