@@ -27,6 +27,8 @@ struct SupportPage: View {
     @Local var kind = Kind.idea
     @Local var message = ""
     @Local var rupees = 99
+    @Local var confirmsRemoval = false
+    @EnvironmentObject var model: AppModel
 
     var body: some View {
         PageStack {
@@ -70,6 +72,21 @@ struct SupportPage: View {
                         .accessibilityLabel("UPI payment QR code for \(Links.upi)")
                 }
             }.card().reveal(2)
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Start again, or say goodbye").face(.title3.bold())
+                    Text("See the setup guide again, or clear what Scurry has saved before you delete the app.").foregroundStyle(Color.secondaryText).fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 12)
+                Button("Setup guide", systemImage: "sparkles") { withAnimation(.smooth) { model.showsGuide = true } }.buttonStyle(PillButtonStyle())
+                Button("Remove Scurry's data…", systemImage: "trash") { confirmsRemoval = true }.buttonStyle(PillButtonStyle())
+            }.card().reveal(3)
+        }
+        .alert("Remove Scurry's data?", isPresented: $confirmsRemoval) {
+            Button("Remove and Quit", role: .destructive) { model.removeData() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("This deletes your settings, gestures and macros, and stops Scurry opening at login. You can't undo it.\n\nScurry then quits and shows itself in Finder, so you can drag it to the Trash. If it's still listed in Accessibility settings, remove it there with the − button.")
         }
     }
     private var details: String {

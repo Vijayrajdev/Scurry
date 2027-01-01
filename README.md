@@ -53,19 +53,20 @@ Your trackpad keeps working as it always has.
 >
 > You'll need to do steps 3 to 5 again each time you download a new version.
 
-### 2. Turn it on
+### 2. Follow the guide
 
-1. On the **Home** page, click **Open Accessibility settings**.
-2. Switch on **Scurry** in the list. macOS requires this for any app that changes how a mouse works.
+Scurry opens with a short guide. In four steps, you:
 
-Scurry is ready when the Home page says it's on.
+1. **Allow it.** Click **Open Accessibility settings** and switch on **Scurry** in the list. macOS requires this for any app that changes how a mouse works.
+2. **Press** each extra button on your mouse.
+3. **Pick** the scrolling that feels best.
+4. **Try** holding a button and dragging.
 
 ### 3. Make it yours
 
-1. On **Scrolling**, pick the preset that feels best.
-2. On **Buttons**, choose a mouse button and what holding and dragging it does.
-3. On **Pointer**, choose a speed.
-4. On **Home**, turn on **Open Scurry at login** if you want it every day.
+1. On **Buttons**, choose a mouse button and what holding and dragging it does.
+2. On **Pointer**, choose a speed.
+3. On **Apps**, give an app its own settings, or turn Scurry off there.
 
 After that, click the mouse icon in the menu bar to change the main settings.
 
@@ -100,11 +101,11 @@ The **Privacy** page in the app lists everything Scurry can access.
 | One app should use the mouse without Scurry | On the **Apps** page, add the app and turn on **Turn Scurry off in this app**. |
 | The mouse feels wrong | Click the menu bar icon and choose **Pause** to go back to normal. |
 
-**To remove Scurry**, quit it and drag it from Applications to the Trash.
+**To remove Scurry**, open **Support** and click **Remove Scurry's data**. That clears your settings and the login item, quits Scurry and shows it in Finder, so you can drag it to the Trash. If Scurry is still listed in Accessibility settings, remove it there with the **−** button.
 
 ## Contributing
 
-Ideas, bug reports and code are welcome. Start with the [contributing guide](CONTRIBUTING.md).
+Ideas, bug reports and code are welcome. Start with the [contributing guide](CONTRIBUTING.md). See what's new in the [changelog](CHANGELOG.md).
 
 ## Licence
 

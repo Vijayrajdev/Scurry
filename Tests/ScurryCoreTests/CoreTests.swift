@@ -300,12 +300,12 @@ import Testing
     }
     @Test func otherButtonsCarryOnAndTheSameOneStopsIt() async throws {
         let log = Log(), player = MacroPlayer { log.add($0) }
-        let long = Action.macro([MacroStep(action: copy, delayMs: 300), MacroStep(action: paste)])
+        let long = Action.macro([MacroStep(action: copy, delayMs: 1000), MacroStep(action: paste)])
         #expect(player.handle(long, button: 3, trigger: .click))
         try await wait { !log.actions.isEmpty }
         #expect(!player.handle(.system(.back), button: 4, trigger: .click) && player.isPlaying)
         #expect(player.handle(long, button: 3, trigger: .click) && !player.isPlaying)
-        try await Task.sleep(for: .milliseconds(450))
+        try await Task.sleep(for: .milliseconds(1300))
         #expect(log.actions == [copy])
     }
     @Test func aDifferentGestureOnTheButtonStopsItAndRuns() {
@@ -315,10 +315,10 @@ import Testing
     }
     @Test func pauseStopsItMidWait() async throws {
         let log = Log(), player = MacroPlayer { log.add($0) }
-        #expect(player.handle(.macro([MacroStep(action: copy, delayMs: 300), MacroStep(action: paste)]), button: 3, trigger: .click))
+        #expect(player.handle(.macro([MacroStep(action: copy, delayMs: 1000), MacroStep(action: paste)]), button: 3, trigger: .click))
         try await wait { !log.actions.isEmpty }
         player.stopAll()
-        try await Task.sleep(for: .milliseconds(450))
+        try await Task.sleep(for: .milliseconds(1300))
         #expect(log.actions == [copy] && !player.isPlaying)
     }
 }
@@ -350,5 +350,32 @@ import Testing
         #expect(SystemShortcuts.state(of: .spotlight, saved: ["64": entry(false)]) == .unavailable)
         for bad in [[65535, 65535, 0], [1, 2], [32, 49, -1]] { #expect(SystemShortcuts.state(of: .spotlight, saved: ["64": entry(true, bad)]) == .unavailable) }
         #expect(SystemShortcuts.state(of: .spotlight, saved: ["64": entry(true, [524_288, 524_288, 0], type: "modifier")]) == .unavailable)
+    }
+}
+
+@Suite struct SavedDataTests {
+    @Test func nothingIsLeftBehind() throws {
+        let fm = FileManager.default, root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? fm.removeItem(at: root) }
+        let domain = "scurry.test." + UUID().uuidString, folder = root.appendingPathComponent("Scurry"), other = root.appendingPathComponent("Other")
+        try fm.createDirectory(at: other, withIntermediateDirectories: true)
+        let store = ConfigStore(url: folder.appendingPathComponent("config.json"))
+        try store.save(AppConfig())
+        try Data("{".utf8).write(to: store.url); _ = store.load()
+        let defaults = try #require(UserDefaults(suiteName: domain))
+        defaults.set(true, forKey: "finishedGuide"); defaults.synchronize()
+
+        let saved = SavedData(folder: folder, domain: domain)
+        try saved.removeFolder(); saved.removePreferences()
+        #expect(!fm.fileExists(atPath: folder.path) && fm.fileExists(atPath: other.path))
+        // Asked from another process, because this one keeps its own copy until it ends.
+        let read = Process()
+        read.executableURL = URL(fileURLWithPath: "/usr/bin/defaults"); read.arguments = ["read", domain]
+        read.standardError = FileHandle.nullDevice; read.standardOutput = FileHandle.nullDevice
+        try read.run(); read.waitUntilExit()
+        #expect(read.terminationStatus != 0)
+        #expect(!fm.fileExists(atPath: fm.homeDirectoryForCurrentUser.appendingPathComponent("Library/Preferences/\(domain).plist").path))
+        // Removing twice is fine.
+        try saved.removeFolder()
     }
 }

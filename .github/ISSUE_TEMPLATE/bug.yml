@@ -1,0 +1,48 @@
+name: Report a problem
+description: Something in Scurry doesn't work as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Issues are public, so please leave out your email address and anything else private.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Say what you did, what you expected and what happened instead. Drag in a screenshot if it helps.
+    validations:
+      required: true
+  - type: input
+    id: scurry
+    attributes:
+      label: Scurry version
+      description: It's on the Author page.
+      placeholder: 2.0.1
+    validations:
+      required: true
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version
+      description: Open the Apple menu and choose About This Mac.
+      placeholder: "26.1"
+    validations:
+      required: true
+  - type: input
+    id: mouse
+    attributes:
+      label: Mouse
+      description: The make and model, and how it connects.
+      placeholder: Logitech M720, Bluetooth
+  - type: input
+    id: app
+    attributes:
+      label: App
+      description: If it happens only in one app, which one?
+      placeholder: Safari
+  - type: input
+    id: others
+    attributes:
+      label: Other mouse apps
+      description: Two apps changing the same mouse can get in each other's way. Name any others you use.
+      placeholder: None

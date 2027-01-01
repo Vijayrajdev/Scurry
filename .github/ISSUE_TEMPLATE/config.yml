@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Help with setting up
+    url: https://github.com/Vijayrajdev/Scurry#if-something-isnt-right
+    about: Answers to the usual questions, including the "Apple could not verify" message
+  - name: Report a security problem
+    url: https://github.com/Vijayrajdev/Scurry/security/policy
+    about: Please don't open a public issue for this

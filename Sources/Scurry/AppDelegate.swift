@@ -30,11 +30,11 @@ import SwiftUI
         iconSetting = model.$showsMenuBarIcon.sink { [weak self] in self?.statusItem.isVisible = $0 }
         // Without an icon, opening Scurry yourself has to show something. Opening at login stays quiet.
         let atLogin = NSAppleEventManager.shared().currentAppleEvent?.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem
-        if model.status == .needsPermission || (!model.showsMenuBarIcon && !atLogin) { showWindow() }
+        if model.status == .needsPermission || model.showsGuide || (!model.showsMenuBarIcon && !atLogin) { showWindow() }
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool { showWindow(); return true }
-    func applicationWillTerminate(_ notification: Notification) { model?.saveNow(); model?.restorePointer() }
+    func applicationWillTerminate(_ notification: Notification) { model?.saveNow(); model?.restorePointer(); model?.finishRemoving() }
 
     /// Solid when on, outlined when paused, and a hand when something needs doing.
     private func updateIcon() {
@@ -89,6 +89,8 @@ import SwiftUI
 
     @objc private func togglePause() { model.isPaused.toggle() }
 
+    @objc private func showGuide() { model.showsGuide = true; showWindow() }
+
     @objc private func showSupport() { model.requestedPage = .support; showWindow() }
 
     @objc private func showWindow() {
@@ -124,6 +126,7 @@ import SwiftUI
     /// Dropping the window frees its views, so the app costs almost nothing in the background.
     func windowWillClose(_ notification: Notification) {
         model.engine.captureNextButton(nil)
+        model.practise(nil)
         window = nil
         model.isFullScreen = false
         model.playedEntrance = false
@@ -137,7 +140,7 @@ import SwiftUI
             for (t, a, k) in items { menu.addItem(withTitle: t, action: a, keyEquivalent: k) }
             item.submenu = menu; main.addItem(item)
         }
-        submenu("Scurry", [("Settings…", #selector(showWindow), ","), ("Hide Scurry", #selector(NSApplication.hide(_:)), "h"), ("Quit Scurry", #selector(NSApplication.terminate(_:)), "q")])
+        submenu("Scurry", [("Settings…", #selector(showWindow), ","), ("Setup Guide…", #selector(showGuide), ""), ("Hide Scurry", #selector(NSApplication.hide(_:)), "h"), ("Quit Scurry", #selector(NSApplication.terminate(_:)), "q")])
         submenu("Edit", [("Undo", Selector(("undo:")), "z"), ("Cut", #selector(NSText.cut(_:)), "x"), ("Copy", #selector(NSText.copy(_:)), "c"),
                          ("Paste", #selector(NSText.paste(_:)), "v"), ("Select All", #selector(NSText.selectAll(_:)), "a")])
         submenu("View", [("Enter or Exit Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f")])

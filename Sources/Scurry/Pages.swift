@@ -162,6 +162,7 @@ extension ScrollPreset {
 
 /// Something to scroll, so a change can be felt straight away.
 struct TryScrolling: View {
+    var height: CGFloat = 226
     @Environment(\.uiScale) private var scale
     var body: some View {
         ScrollView {
@@ -174,7 +175,7 @@ struct TryScrolling: View {
                 }
             }.padding(12)
         }
-        .sized(height: 226).background(.black.opacity(0.22)).clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .sized(height: height).background(.black.opacity(0.22)).clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
     }
 }
 

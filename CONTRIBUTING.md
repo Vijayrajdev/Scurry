@@ -20,7 +20,7 @@
 - your Scurry version, macOS version and mouse model
 - a screenshot, if it's something you can see
 
-Issues are public, so leave out your email address and other personal details. For a security problem, use **Email feedback** on the app's Support page instead.
+Issues are public, so leave out your email address and other personal details. For a security problem, follow the [security policy](SECURITY.md) instead.
 
 ## Change the code
 
@@ -49,7 +49,7 @@ For anything bigger than a small fix, open an issue first so we can agree on the
    open dist/Scurry.app
    ```
 
-4. Push your branch and open a pull request. Say what changed and why, and add before and after screenshots if it affects how Scurry looks.
+4. Push your branch and open a pull request. Say what changed and why, and add before and after screenshots if it affects how Scurry looks. GitHub runs the tests and builds the app for you.
 
 **Running your build**
 

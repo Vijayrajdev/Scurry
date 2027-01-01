@@ -37,6 +37,7 @@ struct RootView: View {
     private func layout(_ scale: UIScale) -> some View {
         let k = scale.layout
         return VStack(spacing: 0) {
+            if model.showsGuide { GuideView() } else {
             navbar(scale.text)
             ScrollView {
                 content.padding(.init(top: 26 * k, leading: 40 * k, bottom: 30 * k, trailing: 40 * k))
@@ -46,6 +47,7 @@ struct RootView: View {
             .id(page)
             .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: 14)))
             footer(scale.text)
+            }
         }
         .foregroundStyle(.white)
         .tint(Theme.accent)

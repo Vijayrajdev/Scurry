@@ -3,6 +3,7 @@ import Combine
 import ScurryCore
 import ServiceManagement
 import SwiftUI
+import os
 
 @MainActor final class AppModel: ObservableObject {
     enum Status { case active, paused, needsPermission, failed }
@@ -18,6 +19,9 @@ import SwiftUI
         didSet { UserDefaults.standard.set(!showsMenuBarIcon, forKey: "hidesMenuBarIcon") }
     }
 
+    /// True until someone finishes or skips the first-run guide.
+    @Published var showsGuide: Bool { didSet { UserDefaults.standard.set(!showsGuide, forKey: "finishedGuide") } }
+
     /// The 3D entrance plays once per window, not on every page change.
     var playedEntrance = false
     /// Set to open the window on a particular page.
@@ -26,16 +30,28 @@ import SwiftUI
     private let runner: ActionRunner
     private let pointer = PointerSpeed()
     private let store: ConfigStore
+    private let data: SavedData
+    /// Set once Scurry's data has been removed, so quitting doesn't write it again.
+    private(set) var isRemoved = false
+    /// While set, actions are reported here instead of being carried out.
+    private let practice = OSAllocatedUnfairLock<(@Sendable (Action, Int, Trigger) -> Void)?>(initialState: nil)
     private var saveTask: Task<Void, Never>?
     private var frontmost: String?
     private var observers: [NSObjectProtocol] = []
 
     init() {
         let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Scurry")
+        data = SavedData(folder: dir, domain: Bundle.main.bundleIdentifier ?? "com.vijayrajdev.scurry")
         store = ConfigStore(url: dir.appendingPathComponent("config.json"))
+        // Anyone who already has settings doesn't need the guide.
+        let finished = UserDefaults.standard.object(forKey: "finishedGuide") as? Bool ?? FileManager.default.fileExists(atPath: store.url.path)
+        UserDefaults.standard.set(finished, forKey: "finishedGuide")
+        showsGuide = !finished
         runner = ActionRunner { [engine] in engine.click($0) }
         config = store.load()
-        engine.onAction = { [runner] in runner.run($0, button: $1, trigger: $2) }
+        engine.onAction = { [runner, practice] action, button, trigger in
+            if let report = practice.withLock({ $0 }) { report(action, button, trigger) } else { runner.run(action, button: button, trigger: trigger) }
+        }
         engine.attachDisplayLink()
         frontmost = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
         pushProfile()
@@ -89,7 +105,14 @@ import SwiftUI
         }
     }
 
+    /// For the guide's practice step. nil goes back to normal.
+    func practise(_ report: (@MainActor (Action, Int, Trigger) -> Void)?) {
+        let send: (@Sendable (Action, Int, Trigger) -> Void)? = report.map { r in { @Sendable a, b, t in Task { @MainActor in r(a, b, t) } } }
+        practice.withLock { $0 = send }
+    }
+
     func saveNow() {
+        guard !isRemoved else { return }
         do { try store.save(config) } catch { message = "Your settings could not be saved: \(error.localizedDescription)" }
     }
 
@@ -105,6 +128,21 @@ import SwiftUI
         catch { message = "Launch at login could not be changed: \(error.localizedDescription)" }
         launchesAtLogin = SMAppService.mainApp.status == .enabled
     }
+
+    /// Clears the login item and everything Scurry has saved, shows the app so it can go to the Trash, and quits.
+    func removeData() {
+        saveTask?.cancel()
+        runner.cancelAll()
+        do {
+            if SMAppService.mainApp.status == .enabled { try SMAppService.mainApp.unregister() }
+            try data.removeFolder()
+        } catch { message = "Scurry's data could not be removed: \(error.localizedDescription)"; return }
+        isRemoved = true
+        NSWorkspace.shared.activateFileViewerSelecting([Bundle.main.bundleURL])
+        NSApp.terminate(nil)
+    }
+    /// The last thing before quitting.
+    func finishRemoving() { if isRemoved { data.removePreferences() } }
 
     // MARK: Profiles
 

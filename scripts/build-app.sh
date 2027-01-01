@@ -26,5 +26,5 @@ codesign --verify --strict "$APP"
 echo "Built $APP"
 if [ "${1:-}" = "--zip" ]; then
   ditto -c -k --keepParent "$APP" dist/Scurry.zip
-  echo "Packed dist/Scurry.zip"
+  echo "Packed dist/Scurry.zip, SHA-256 $(shasum -a 256 dist/Scurry.zip | cut -d' ' -f1)"
 fi
