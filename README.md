@@ -20,8 +20,15 @@
 </p>
 
 <p align="center">
-  <img src="site/buttons.jpg" alt="The Buttons page, where you choose what each mouse button does" width="49%">
+  <a href="https://vijayrajdev.github.io/Scurry/#film"><img src="site/preview.webp" alt="Moving preview of the Scurry film: smooth scrolling, window snapping, the gesture guide and the app's pages" width="100%"></a><br>
+  <a href="https://vijayrajdev.github.io/Scurry/#film"><b>Watch the full film</b></a> (48 seconds, with sound)
+</p>
+
+<p align="center">
   <img src="site/scrolling.jpg" alt="The Scrolling page, with four presets" width="49%">
+  <img src="site/feel.jpg" alt="Find your feel, which compares two scrolling samples at a time" width="49%">
+  <img src="site/buttons.jpg" alt="The Buttons page, where you choose what each mouse button does" width="49%">
+  <img src="site/guide.jpg" alt="The gesture guide, which shows what each direction does" width="49%">
 </p>
 
 ## What you get
