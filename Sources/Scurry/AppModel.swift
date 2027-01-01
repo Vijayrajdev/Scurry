@@ -47,11 +47,12 @@ import os
         let finished = UserDefaults.standard.object(forKey: "finishedGuide") as? Bool ?? FileManager.default.fileExists(atPath: store.url.path)
         UserDefaults.standard.set(finished, forKey: "finishedGuide")
         showsGuide = !finished
-        runner = ActionRunner { [engine] in engine.click($0) }
+        runner = ActionRunner { [engine] in engine.click($0, flags: $1) }
         config = store.load()
         engine.onAction = { [runner, practice] action, button, trigger in
             if let report = practice.withLock({ $0 }) { report(action, button, trigger) } else { runner.run(action, button: button, trigger: trigger) }
         }
+        engine.onZoom = { [runner] in runner.run($0 ? .zoomIn : .zoomOut) }
         engine.attachDisplayLink()
         frontmost = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
         pushProfile()
@@ -61,6 +62,12 @@ import os
             let id = (note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)?.bundleIdentifier
             MainActor.assumeIsolated { self?.frontmost = id; self?.pushProfile() }
         })
+        observers.append(NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main) { [engine] _ in engine.refreshWindows() })
+        // The button could come up while nobody is looking, so never leave the pointer held.
+        for name in [NSWorkspace.willSleepNotification, NSWorkspace.screensDidSleepNotification, NSWorkspace.sessionDidResignActiveNotification] {
+            observers.append(NSWorkspace.shared.notificationCenter.addObserver(forName: name, object: nil, queue: .main) { [engine] _ in engine.releasePointer() })
+        }
         observers.append(NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.engine.attachDisplayLink() }
@@ -84,18 +91,20 @@ import os
         if trusted != hasPermission { hasPermission = trusted }
         pointer.apply(!isPaused ? config.pointerSpeed : nil)
         let shouldRun = trusted && !isPaused
-        guard shouldRun != isRunning else { return }
+        guard shouldRun != isRunning else { engine.refreshWindows(); return }
         engine.setRunning(shouldRun) { [weak self] running in
             Task { @MainActor in if self?.isRunning != running { self?.isRunning = running } }
         }
     }
 
     private func pushProfile() {
-        engine.setProfile(config.resolved(for: frontmost), flipped: UserDefaults.standard.object(forKey: "com.apple.swipescrolldirection") as? Bool ?? true)
+        // macOS's own natural scrolling turns the wheel's numbers around.
+        engine.setSettings(config.inputSettings(front: frontmost, flipped: UserDefaults.standard.object(forKey: "com.apple.swipescrolldirection") as? Bool ?? true))
+        runner.setSnapsUnderPointer(config.snapsUnderPointer)
     }
 
     /// Leaves the Mac as it was found.
-    func restorePointer() { pointer.apply(nil) }
+    func handBack() { engine.shutDown(); pointer.apply(nil) }
 
     private func configChanged() {
         pushProfile()

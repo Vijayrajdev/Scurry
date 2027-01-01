@@ -166,7 +166,7 @@ struct MenuPanel: View {
     }
 
     private var buttons: some View {
-        let actions = Dictionary(model.config.defaultProfile.mappings.filter { $0.button == button }.map { ($0.trigger, $0.action) }, uniquingKeysWith: { $1 })
+        let actions = model.config.defaultProfile.actions(for: button)
         let current = DragSet.matching(actions)
         return VStack(alignment: .leading, spacing: 14) {
             title("Buttons", more: .buttons)

@@ -70,8 +70,11 @@ public struct Mapping: Codable, Hashable, Identifiable, Sendable {
     public var button: Int
     public var trigger: Trigger
     public var action: Action
-    public init(button: Int, trigger: Trigger, action: Action) {
-        self.button = button; self.trigger = trigger; self.action = action
+    /// Keys to hold down as well. Optional, so older files still load.
+    private var modifiers: ModifierSet?
+    public var held: ModifierSet { modifiers ?? [] }
+    public init(button: Int, trigger: Trigger, action: Action, held: ModifierSet = []) {
+        self.button = button; self.trigger = trigger; self.action = action; modifiers = held.isEmpty ? nil : held
     }
 }
 
@@ -195,15 +198,19 @@ public struct Profile: Codable, Hashable, Identifiable, Sendable {
     }
     public func usesNormally(_ button: Int) -> Bool { mappings.contains { $0.button == button && $0.action == .passThrough } }
     /// Changes what a button does. nil goes back to All apps. Using the button normally covers every trigger, so it replaces the others.
-    public mutating func set(_ changes: [Trigger: Action?], button: Int) {
+    public mutating func set(_ changes: [Trigger: Action?], button: Int, held: ModifierSet = []) {
         let normal = changes.values.contains(.passThrough)
-        mappings.removeAll { $0.button == button && (normal || $0.action == .passThrough || changes.keys.contains($0.trigger)) }
+        mappings.removeAll { $0.button == button && (normal || $0.action == .passThrough || ($0.held == held && changes.keys.contains($0.trigger))) }
         if normal { mappings.append(Mapping(button: button, trigger: .click, action: .passThrough)); return }
-        for t in Trigger.allCases { if let change = changes[t], let action = change { mappings.append(Mapping(button: button, trigger: t, action: action)) } }
+        for t in Trigger.allCases { if let change = changes[t], let action = change { mappings.append(Mapping(button: button, trigger: t, action: action, held: held)) } }
+    }
+    /// What this profile itself sets for a button with exactly these keys held.
+    public func actions(for button: Int, held: ModifierSet = []) -> [Trigger: Action] {
+        Dictionary(mappings.filter { $0.button == button && $0.held == held }.map { ($0.trigger, $0.action) }, uniquingKeysWith: { $1 })
     }
     /// Replaces what holding and dragging this button does. Its clicks stay as they are.
     public mutating func setDrags(_ set: DragSet, button: Int) {
-        mappings.removeAll { $0.button == button && Trigger.drags.contains($0.trigger) }
+        mappings.removeAll { $0.button == button && $0.held.isEmpty && Trigger.drags.contains($0.trigger) }
         for t in Trigger.allCases { if let a = set.actions[t] { mappings.append(Mapping(button: button, trigger: t, action: a)) } }
     }
 }
@@ -215,11 +222,26 @@ public struct ResolvedProfile: Equatable, Sendable {
     /// Kept apart from the buttons, so tilting doesn't change how pressing the wheel works.
     public var tilts: [Trigger: Action] = [:]
     public var timing = GestureTiming()
+    /// Changes to the buttons and tilts while keys are held.
+    var layers: [ModifierSet: [Int: [Trigger: Action]]] = [:]
+    /// Buttons this app wants for itself.
+    public var leavesAlone: Set<Int> = []
+    public private(set) var isOff = false
     public init() {}
+
+    /// Anything not set for the held keys does what it does without them. nil if the button has nothing to do.
+    public func actions(for button: Int, held: ModifierSet) -> [Trigger: Action]? {
+        let usual = buttons[button], extra = (layers[held]?[button] ?? [:]).filter { !Trigger.tilts.contains($0.key) }
+        return extra.isEmpty ? usual : (usual ?? [:]).merging(extra) { $1 }
+    }
+    public func tiltActions(held: ModifierSet) -> [Trigger: Action] {
+        tilts.merging((layers[held]?[2] ?? [:]).filter { Trigger.tilts.contains($0.key) }) { $1 }
+    }
     /// Leaves every button and wheel event as it came.
     public static let off: ResolvedProfile = {
         var p = ResolvedProfile()
         p.scroll.smooth = false; p.scroll.reverse = false; p.scroll.speed = 1
+        p.isOff = true
         return p
     }()
 }
@@ -241,6 +263,15 @@ public struct AppConfig: Codable, Equatable, Sendable {
     public var pointerSpeed: Double?
     /// nil means the usual feel. Optional, so older files still load.
     public var gestures: GestureSettings?
+    /// What holding a key does to the wheel. nil means the usual: Shift scrolls sideways.
+    public var wheelKeys: WheelKeys?
+    /// nil means yes.
+    private var pointerMoves: Bool?
+    /// Keep the pointer still while a gesture is dragged.
+    public var holdsPointer: Bool { get { pointerMoves != true } set { pointerMoves = newValue ? nil : true } }
+    private var snapsPointed: Bool?
+    /// Snap the window under the pointer instead of the one in front.
+    public var snapsUnderPointer: Bool { get { snapsPointed == true } set { snapsPointed = newValue ? true : nil } }
     /// True for a mouse whose only extra button is the wheel. Optional, so older files still load.
     public private(set) var middleOnly: Bool?
     public var hasSideButtons: Bool { middleOnly != true }
@@ -248,7 +279,7 @@ public struct AppConfig: Codable, Equatable, Sendable {
     /// A middle-only mouse has nowhere else for Back and Forward, so an unused middle button gets them.
     public mutating func setSideButtons(_ present: Bool) {
         middleOnly = !present
-        guard !present, !defaultProfile.mappings.contains(where: { $0.button == 2 }) else { return }
+        guard !present, !defaultProfile.mappings.contains(where: { $0.button == 2 && $0.held.isEmpty }) else { return }
         for t in [Trigger.dragLeft, .dragRight] { if let a = DragSet.pages.actions[t] { defaultProfile.mappings.append(Mapping(button: 2, trigger: t, action: a)) } }
     }
 
@@ -277,11 +308,17 @@ public struct AppConfig: Codable, Equatable, Sendable {
         if app?.isOff == true { return .off }
         if let scroll = app?.scroll { result.scroll = scroll }
         for m in defaultProfile.mappings + (app?.mappings ?? []) where m.button >= 2 {
-            result.buttons[m.button, default: [:]][m.trigger] = m.action
+            if m.held.isEmpty { result.buttons[m.button, default: [:]][m.trigger] = m.action }
+            else { result.layers[m.held, default: [:]][m.button, default: [:]][m.trigger] = m.action }
         }
         let feel = gestures ?? GestureSettings()
         result.timing.drag = feel.dragDistance; result.timing.hold = feel.holdTime; result.timing.doubleClick = feel.doubleClickTime
-        for button in Array(result.buttons.keys) where (app ?? defaultProfile).usesNormally(button) { result.buttons[button] = nil }
+        let mine = app ?? defaultProfile
+        result.leavesAlone = Set(mine.mappings.map(\.button).filter(mine.usesNormally))
+        for button in result.leavesAlone {
+            result.buttons[button] = nil
+            for held in Array(result.layers.keys) { result.layers[held]?[button] = nil }
+        }
         if let wheel = result.buttons[2] {
             result.tilts = wheel.filter { Trigger.tilts.contains($0.key) }
             let rest = wheel.filter { !Trigger.tilts.contains($0.key) }

@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.3.0 (1 January 2027)
+
+**New**
+- **The pointer stays still while you drag a gesture**, and ends where it started. You can turn this off under **More options** on the Buttons page.
+- **Scrolling follows the pointer.** A window in the background scrolls with its own app's settings, and an app that Scurry is off in keeps its wheel and buttons when you point at it.
+- **Snap the window under the pointer** instead of the one in front, if you turn it on under **More options**.
+- **Keys with your buttons.** Hold ⇧, ⌃, ⌥ or ⌘ to give each button another set of actions.
+- **Keys with the wheel.** Choose a key to zoom, scroll fast, scroll precisely or scroll sideways on the Scrolling page.
+
 ## 2.2.0 (1 January 2027)
 
 **New**

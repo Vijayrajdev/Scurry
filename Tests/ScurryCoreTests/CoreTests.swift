@@ -475,3 +475,148 @@ import Testing
         try saved.removeFolder()
     }
 }
+
+@Suite struct ModifierTests {
+    @Test func flagsConvertBothWays() {
+        // Caps Lock and Fn are ignored.
+        #expect(ModifierSet(flags: 0x810000 | KeyModifier.option | KeyModifier.command) == [.option, .command])
+        #expect(ModifierSet([.shift, .control]).flags == KeyModifier.shift | KeyModifier.control)
+        for k in ModifierKey.allCases { #expect(ModifierSet(flags: k.set.flags) == k.set) }
+    }
+    @Test func wheelKeys() throws {
+        var k = WheelKeys(), s = ScrollSettings()
+        s.speed = 1
+        #expect(k.plan(held: [], settings: s) == WheelPlan(settings: s))
+        #expect(k.plan(held: .shift, settings: s)?.sideways == true)
+        // Control is left to macOS until it's given a job.
+        #expect(k.plan(held: .control, settings: s) == nil && k.plan(held: [.control, .shift], settings: s) == nil)
+        // A key nobody uses stays with the app.
+        #expect(k.plan(held: .command, settings: s) == WheelPlan(settings: s))
+        k[.zoom] = .command; k[.fast] = .option; k[.precise] = .control
+        #expect(k.plan(held: .command, settings: s)?.zooms == true && k.plan(held: .command, settings: s)?.used == .command)
+        #expect(k.plan(held: .option, settings: s)?.settings.speed == 3)
+        let precise = try #require(k.plan(held: .control, settings: s))
+        #expect(precise.settings.speed < 0.5 && !precise.settings.adaptive)
+        let both = try #require(k.plan(held: [.option, .shift], settings: s))
+        #expect(both.sideways && both.settings.speed == 3 && both.used == [.option, .shift])
+        // One key, one job.
+        k[.precise] = .command
+        #expect(k[.zoom] == nil && k[.precise] == .command)
+        k[.sideways] = nil
+        let saved = try JSONDecoder().decode(WheelKeys.self, from: JSONEncoder().encode(k))
+        #expect(saved == k && saved[.sideways] == nil)
+    }
+    @Test func buttonsWithKeysHeld() throws {
+        var c = AppConfig()
+        c.defaultProfile.set([.click: .system(.copy), .tiltLeft: .system(.undo)], button: 3, held: .option)
+        c.defaultProfile.set([.click: .system(.paste)], button: 2, held: .option)
+        c.defaultProfile.set([.tiltLeft: .system(.undo)], button: 2, held: .option)
+        c = try JSONDecoder().decode(AppConfig.self, from: JSONEncoder.pretty.encode(c))
+        let r = c.resolved(for: nil)
+        #expect(r.actions(for: 3, held: [])?[.click] == .system(.back))
+        #expect(r.actions(for: 3, held: .option)?[.click] == .system(.copy))
+        // Anything not changed carries over, and other keys make no difference.
+        #expect(r.actions(for: 3, held: .option)?[.dragUp] == .system(.missionControl))
+        #expect(r.actions(for: 3, held: [.option, .command])?[.click] == .system(.back))
+        // A button that's only used with a key is left alone without it.
+        #expect(r.actions(for: 2, held: []) == nil && r.actions(for: 2, held: .option) == [.click: .system(.paste)])
+        #expect(r.tiltActions(held: []).isEmpty && r.tiltActions(held: .option) == [.tiltLeft: .system(.undo)])
+        // Changing one layer leaves the other.
+        c.defaultProfile.set([.click: nil], button: 3, held: .option)
+        #expect(c.defaultProfile.actions(for: 3)[.click] == .system(.back) && c.defaultProfile.actions(for: 3, held: .option)[.click] == nil)
+        var p = Profile(name: "X", bundleID: "x"); p.set([.click: .passThrough], button: 2); c.appProfiles = [p]
+        #expect(c.resolved(for: "x").actions(for: 2, held: .option) == nil)
+    }
+    @Test func olderFilesLoadWithTheUsualSettings() throws {
+        let text = String(decoding: try JSONEncoder.pretty.encode(AppConfig()), as: UTF8.self)
+        for new in ["modifiers", "wheelKeys", "pointerMoves", "snapsPointed"] { #expect(!text.contains(new)) }
+        let c = try JSONDecoder().decode(AppConfig.self, from: Data(text.utf8))
+        #expect(c.holdsPointer && !c.snapsUnderPointer && c.wheelKeys == nil)
+        var d = c; d.holdsPointer = false; d.snapsUnderPointer = true; d.wheelKeys = WheelKeys()
+        #expect(try JSONDecoder().decode(AppConfig.self, from: JSONEncoder().encode(d)) == d)
+    }
+}
+
+@Suite struct AppUnderPointerTests {
+    let spots = [WindowSpot(frame: CGRect(x: 0, y: 0, width: 100, height: 100), layer: 20, app: "dock"),
+                 WindowSpot(frame: CGRect(x: 0, y: 0, width: 50, height: 50), layer: 0, app: "front"),
+                 WindowSpot(frame: CGRect(x: 0, y: 0, width: 80, height: 80), layer: 0, app: "back"),
+                 WindowSpot(frame: CGRect(x: 0, y: 0, width: 100, height: 100), layer: -2_147_483_603, app: "finder")]
+    @Test func findsTheVisibleWindow() {
+        #expect(WindowSpot.app(at: CGPoint(x: 10, y: 10), in: spots) == "front")
+        #expect(WindowSpot.app(at: CGPoint(x: 60, y: 60), in: spots) == "back")
+        #expect(WindowSpot.app(at: CGPoint(x: 90, y: 90), in: spots) == nil)
+    }
+    @Test func scrollingFollowsThePointerAndShortcutsFollowTheFrontApp() {
+        var c = AppConfig()
+        c.appProfiles = [Profile(name: "Back", bundleID: "back", scroll: ScrollPreset.fast.settings, mappings: [Mapping(button: 3, trigger: .click, action: .system(.cut))])]
+        var s = c.inputSettings(front: "front", flipped: true)
+        #expect(s.scrollingNeedsApp && !s.buttonsNeedApp)
+        #expect(s.scrolling(over: "back").scroll.speed == 2 && s.scrolling(over: "front").scroll.speed == 1 && s.scrolling(over: nil).scroll.speed == 1)
+        // Cut would land in the front app, so the front app's own setting is used.
+        #expect(s.actions(for: 3, held: [], over: "back")?[.click] == .system(.back))
+        s = c.inputSettings(front: "back", flipped: true)
+        #expect(s.scrolling(over: "front").scroll.speed == 1 && s.scrolling(over: nil).scroll.speed == 2)
+        #expect(s.actions(for: 3, held: [], over: "front")?[.click] == .system(.cut))
+    }
+    @Test func anAppUnderThePointerKeepsItsButtons() {
+        var c = AppConfig(), p = Profile(name: "Blender", bundleID: "blender"), off = Profile(name: "Off", bundleID: "off")
+        p.set([.click: .passThrough], button: 3); off.isOff = true
+        c.appProfiles = [p, off]
+        let s = c.inputSettings(front: "front", flipped: true)
+        #expect(s.buttonsNeedApp)
+        #expect(s.actions(for: 3, held: [], over: "blender") == nil && s.actions(for: 4, held: [], over: "blender") != nil)
+        #expect(s.actions(for: 4, held: [], over: "off") == nil && s.actions(for: 3, held: [], over: "front") != nil)
+        #expect(!AppConfig().inputSettings(front: nil, flipped: true).scrollingNeedsApp)
+    }
+}
+
+@Suite struct PointerHoldTests {
+    final class Log { var events: [String] = [] }
+    private func make() -> (PointerHold, Log) { let l = Log(); return (PointerHold(lock: { l.events.append("lock \(Int($0.x))") }, unlock: { l.events.append("free \(Int($0.x))") }), l) }
+    let start = CGPoint(x: 5, y: 5)
+
+    @Test func holdsFromThePressAndLetsGo() {
+        let (h, l) = make()
+        h.pressed(at: start); #expect(!h.isHeld)
+        h.dragged(to: CGPoint(x: 45, y: 5), at: 1); h.dragged(to: start, at: 1.1)
+        #expect(h.isHeld && l.events == ["lock 5"])
+        // If the pointer slips, it's put back.
+        h.dragged(to: CGPoint(x: 9, y: 5), at: 1.2)
+        h.release(); h.release()
+        #expect(!h.isHeld && l.events == ["lock 5", "lock 5", "free 5"])
+    }
+    @Test func letsGoWhenTheMouseGoesQuiet() {
+        let (h, l) = make()
+        h.pressed(at: start); h.dragged(to: start, at: 1)
+        h.check(at: 3.9); #expect(h.isHeld)
+        h.check(at: 4.1); #expect(!h.isHeld)
+        // Carrying on with the same drag holds it again.
+        h.dragged(to: start, at: 5); #expect(h.isHeld)
+        h.release(); #expect(l.events.last == "free 5")
+    }
+    @Test func neverHoldsForLongerThanTheLimit() {
+        let (h, _) = make()
+        h.pressed(at: start)
+        var held = 0.0
+        for i in 0..<400 { let t = 1 + Double(i) * 0.1; h.dragged(to: start, at: t); h.check(at: t); if h.isHeld { held = t - 1 } }
+        #expect(held <= PointerHold.limit && !h.isHeld)
+        // A new press starts afresh.
+        h.pressed(at: start); h.dragged(to: start, at: 100); #expect(h.isHeld)
+    }
+    @Test func aNewPressOrGoingAwayLetsGo() {
+        var (h, l): (PointerHold?, Log) = make()
+        h!.pressed(at: start); h!.dragged(to: start, at: 1); h!.pressed(at: CGPoint(x: 7, y: 7))
+        #expect(l.events.last == "free 5")
+        h!.dragged(to: start, at: 2); h = nil
+        #expect(l.events.last == "free 7")
+    }
+    @Test func onlyDragsHoldThePointer() {
+        var r = ButtonRecognizer(actions: [.click: .system(.back), .dragLeft: .snap(.leftHalf), .dragUp: .system(.volumeUp), .hold: .system(.copy)], timing: GestureTiming())
+        _ = r.down(at: 0); _ = r.moved(dx: -30, dy: 0); #expect(!r.isDragging)
+        _ = r.moved(dx: -30, dy: 0); #expect(r.isDragging)
+        _ = r.up(at: 1); #expect(!r.isDragging)
+        _ = r.down(at: 2); _ = r.moved(dx: 0, dy: -50); #expect(r.isDragging)
+        _ = r.up(at: 3); _ = r.down(at: 4); _ = r.fire(at: 4.4); #expect(r.isDown && !r.isDragging)
+    }
+}

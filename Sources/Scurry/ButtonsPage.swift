@@ -8,6 +8,8 @@ struct ButtonsPage: View {
     @Binding var selected: Int
     @Local var detecting = false
     @Local var showsMore = false
+    @Local var key: ModifierKey? = nil
+    private var held: ModifierSet { key?.set ?? [] }
     @Namespace private var chip
     @Namespace private var chosen
     @Environment(\.uiScale) private var scale
@@ -40,8 +42,9 @@ struct ButtonsPage: View {
                 MouseStage(button: selected, actions: actions, onSelect: select).sized(width: 330, height: 400).reveal(2)
                 VStack(alignment: .leading, spacing: 26 * scale.layout) {
                     VStack(alignment: .leading, spacing: 10) {
-                        Text("Click").face(.title3.bold())
+                        HStack { Text("Click").face(.title3.bold()); Spacer(); HeldKeyPicker(key: $key) }
                         row(.click, actions, profile)
+                        if let key { Text("With \(key.title) held. Anything you don't change works the same as without it.").face(.callout).foregroundStyle(Color.secondaryText) }
                     }
                     VStack(alignment: .leading, spacing: 10) {
                         HStack {
@@ -84,8 +87,14 @@ struct ButtonsPage: View {
                         if model.config.hasSideButtons {
                             GridRow { ForEach([2, 3, 4].filter { $0 != selected }.prefix(2), id: \.self) { n in row(Trigger.with(n)!, actions, profile, titled: true) } }
                         }
-                        if selected == 2 { GridRow { row(.tiltLeft, actions, profile, titled: true); row(.tiltRight, actions, profile, titled: true) } }
+                        // macOS uses Shift with the wheel to scroll sideways, which looks the same as tilting it.
+                        if selected == 2, key != .shift { GridRow { row(.tiltLeft, actions, profile, titled: true); row(.tiltRight, actions, profile, titled: true) } }
                     }.transition(.move(edge: .top).combined(with: .opacity))
+                    if let key, !profile.wrappedValue.actions(for: selected, held: held).isEmpty {
+                        Button("Clear the \(key.title) settings for this button", systemImage: "arrow.uturn.backward") {
+                            withAnimation(.smooth) { profile.wrappedValue.mappings.removeAll { $0.button == selected && $0.held == held } }
+                        }.buttonStyle(PillButtonStyle())
+                    }
                     if isDefault { GestureFeel().transition(.opacity) }
                     if !isDefault, profile.wrappedValue.mappings.contains(where: { $0.button == selected }) {
                         Button("Use the All apps settings for this button", systemImage: "arrow.uturn.backward") {
@@ -109,13 +118,15 @@ struct ButtonsPage: View {
     private func effective(_ p: Profile) -> [Trigger: Action] {
         var result: [Trigger: Action] = [:]
         if p.usesNormally(selected) { return [.click: .passThrough] }
-        for m in (p.bundleID == nil ? [] : model.config.defaultProfile.mappings) + p.mappings where m.button == selected { result[m.trigger] = m.action }
+        for layer in held.isEmpty ? [[]] : [[], held] {
+            for from in p.bundleID == nil ? [p] : [model.config.defaultProfile, p] { result.merge(from.actions(for: selected, held: layer)) { $1 } }
+        }
         return result
     }
 
     private func set(_ changes: [Trigger: Action?], _ profile: Binding<Profile>) {
         var p = profile.wrappedValue
-        p.set(changes, button: selected)
+        p.set(changes, button: selected, held: held)
         withAnimation(.spring(duration: 0.42, bounce: 0.24)) { profile.wrappedValue = p }
     }
 
@@ -125,23 +136,25 @@ struct ButtonsPage: View {
         }
     }
     private func choose(_ choice: DragSet, _ profile: Binding<Profile>) {
-        // In an app's own settings, an empty direction has to override what All apps would do.
-        let empty: Action? = profile.wrappedValue.bundleID == nil ? nil : .disabled
+        let empty = empty(profile)
         set(Dictionary(uniqueKeysWithValues: Trigger.drags.map { ($0, choice.actions[$0] ?? empty) }), profile)
     }
 
+    /// In an app's own settings, or with a key held, an empty direction has to override what would happen otherwise.
+    private func empty(_ profile: Binding<Profile>) -> Action? { profile.wrappedValue.bundleID == nil && held.isEmpty ? nil : .disabled }
+
     private func choose(_ choice: WheelSet, _ profile: Binding<Profile>) {
-        let empty: Action? = profile.wrappedValue.bundleID == nil ? nil : .disabled
+        let empty = empty(profile)
         set(Dictionary(uniqueKeysWithValues: Trigger.wheel.map { ($0, choice.actions[$0] ?? empty) }), profile)
     }
 
     private func row(_ t: Trigger, _ actions: [Trigger: Action], _ profile: Binding<Profile>, titled: Bool = false) -> some View {
-        let own = profile.wrappedValue.mappings.last { $0.button == selected && $0.trigger == t }?.action
-        let shown = actions[t]
-        return ActionMenu(action: Binding(get: { own }, set: { set([t: $0], profile) }), allowsNormal: profile.wrappedValue.bundleID != nil) {
+        let own = profile.wrappedValue.actions(for: selected, held: held)[t]
+        let shown = actions[t], isSame = key != nil && own == nil
+        return ActionMenu(action: Binding(get: { own }, set: { set([t: $0], profile) }), allowsNormal: profile.wrappedValue.bundleID != nil && held.isEmpty) {
             HStack(spacing: 13) {
                 Image(systemName: shown?.symbol ?? "circle.dashed").face(.system(size: 18, weight: .bold)).contentTransition(.symbolEffect(.replace))
-                    .sized(width: 44, height: 44).background(shown == nil ? .white.opacity(0.12) : Theme.accent, in: Circle())
+                    .sized(width: 44, height: 44).background(shown == nil || isSame ? .white.opacity(0.12) : Theme.accent, in: Circle())
                 VStack(alignment: .leading, spacing: 1) {
                     if titled { Text(t.title).face(.callout).foregroundStyle(Color.secondaryText) }
                     Text(shown?.title ?? (t == .click ? "Normal click" : "Nothing")).face(.system(size: 15, weight: .bold)).lineLimit(1).contentTransition(.opacity)
@@ -153,7 +166,7 @@ struct ButtonsPage: View {
             .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
             .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         }
-        .accessibilityLabel("\(buttonName(selected)), \(t.title): \(shown?.title ?? "not set")")
+        .accessibilityLabel("\(buttonName(selected))\(key.map { " with \($0.title)" } ?? ""), \(t.title): \(shown?.title ?? "not set")")
     }
 }
 

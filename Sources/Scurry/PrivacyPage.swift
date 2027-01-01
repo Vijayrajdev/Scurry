@@ -8,9 +8,9 @@ struct PrivacyPage: View {
             HStack(alignment: .top, spacing: 18) {
                 VStack(alignment: .leading, spacing: 16) {
                     Text("What Scurry uses").face(.title3.bold())
-                    fact("computermouse.fill", "Wheel and extra buttons", "To make them do what you choose.")
-                    fact("macwindow", "Which app is in front", "To apply that app's settings.")
-                    fact("rectangle.lefthalf.filled", "The front window's position", "Only at the moment you snap it.")
+                    fact("computermouse.fill", "Wheel and extra buttons", "To make them do what you choose. Scurry also sees if you're holding ⇧, ⌃, ⌥ or ⌘ as you use them.")
+                    fact("macwindow", "Which apps are in front and under the pointer", "To apply their settings. Scurry looks at where windows are, not what's in them.")
+                    fact("rectangle.lefthalf.filled", "A window's position", "Only at the moment you snap it.")
                     fact("battery.75percent", "Bluetooth, if you allow it", "Only to read your connected mouse's battery.")
                     fact("keyboard", "Keys in the shortcut recorder", "Only while the recorder is open.")
                 }.card().reveal(1)

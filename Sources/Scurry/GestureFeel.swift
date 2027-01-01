@@ -6,23 +6,33 @@ struct GestureFeel: View {
     @EnvironmentObject var model: AppModel
     var body: some View {
         let feel = Binding(get: { model.config.gestures ?? GestureSettings() }, set: { model.config.gestures = $0 == GestureSettings() ? nil : $0 })
-        HStack(alignment: .center, spacing: 26) {
-            VStack(alignment: .leading, spacing: 16) {
-                HStack {
-                    Text("Sensitivity").face(.title3.bold())
-                    Spacer()
-                    if model.config.gestures != nil { Button("Use the usual feel") { withAnimation(.smooth) { model.config.gestures = nil } }.buttonStyle(.plain).foregroundStyle(Color.secondaryText) }
+        VStack(alignment: .leading, spacing: 22) {
+            HStack(alignment: .center, spacing: 26) {
+                VStack(alignment: .leading, spacing: 16) {
+                    HStack {
+                        Text("Sensitivity").face(.title3.bold())
+                        Spacer()
+                        if model.config.gestures != nil { Button("Use the usual feel") { withAnimation(.smooth) { model.config.gestures = nil } }.buttonStyle(.plain).foregroundStyle(Color.secondaryText) }
+                    }
+                    SliderRow(title: "Drag distance, \(Int(feel.wrappedValue.dragDistance)) points", low: "Small move", high: "Big move",
+                              value: Binding(get: { feel.wrappedValue.dragDistance }, set: { feel.wrappedValue.dragDistance = ($0 / 5).rounded() * 5 }), range: GestureSettings.dragRange)
+                    SliderRow(title: "Hold time, \(feel.wrappedValue.holdTime.formatted(.number.precision(.fractionLength(2)))) seconds", low: "Quick", high: "Slow",
+                              value: Binding(get: { feel.wrappedValue.holdTime }, set: { feel.wrappedValue.holdTime = ($0 * 20).rounded() / 20 }), range: GestureSettings.holdRange)
+                    SliderRow(title: "Double-click time, \(feel.wrappedValue.doubleClickTime.formatted(.number.precision(.fractionLength(2)))) seconds", low: "Quick", high: "Slow",
+                              value: Binding(get: { feel.wrappedValue.doubleClickTime }, set: { feel.wrappedValue.doubleClickTime = ($0 * 20).rounded() / 20 }), range: GestureSettings.doubleClickRange)
+                    Text("These apply to every button. If a button has a double-click action, its click waits this long to see if you click again.").face(.callout).foregroundStyle(Color.secondaryText).fixedSize(horizontal: false, vertical: true)
                 }
-                SliderRow(title: "Drag distance, \(Int(feel.wrappedValue.dragDistance)) points", low: "Small move", high: "Big move",
-                          value: Binding(get: { feel.wrappedValue.dragDistance }, set: { feel.wrappedValue.dragDistance = ($0 / 5).rounded() * 5 }), range: GestureSettings.dragRange)
-                SliderRow(title: "Hold time, \(feel.wrappedValue.holdTime.formatted(.number.precision(.fractionLength(2)))) seconds", low: "Quick", high: "Slow",
-                          value: Binding(get: { feel.wrappedValue.holdTime }, set: { feel.wrappedValue.holdTime = ($0 * 20).rounded() / 20 }), range: GestureSettings.holdRange)
-                SliderRow(title: "Double-click time, \(feel.wrappedValue.doubleClickTime.formatted(.number.precision(.fractionLength(2)))) seconds", low: "Quick", high: "Slow",
-                          value: Binding(get: { feel.wrappedValue.doubleClickTime }, set: { feel.wrappedValue.doubleClickTime = ($0 * 20).rounded() / 20 }), range: GestureSettings.doubleClickRange)
-                Text("These apply to every button. If a button has a double-click action, its click waits this long to see if you click again.").face(.callout).foregroundStyle(Color.secondaryText).fixedSize(horizontal: false, vertical: true)
+                PracticePad().sized(width: 270, height: 230)
             }
-            PracticePad().sized(width: 270, height: 230)
-        }.card()
+            option("Keep the pointer still while dragging", "It ends where it started, and moves again when you let go.", $model.config.holdsPointer)
+            option("Snap the window under the pointer", "Otherwise, Scurry snaps the window in front.", $model.config.snapsUnderPointer)
+        }.toggleStyle(TrailingSwitchStyle()).card()
+    }
+}
+
+private func option(_ title: String, _ detail: String, _ isOn: Binding<Bool>) -> some View {
+    Toggle(isOn: isOn) {
+        VStack(alignment: .leading, spacing: 2) { Text(title); Text(detail).face(.callout).foregroundStyle(Color.secondaryText) }
     }
 }
 

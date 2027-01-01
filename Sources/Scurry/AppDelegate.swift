@@ -34,7 +34,7 @@ import SwiftUI
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool { showWindow(); return true }
-    func applicationWillTerminate(_ notification: Notification) { model?.saveNow(); model?.restorePointer(); model?.finishRemoving() }
+    func applicationWillTerminate(_ notification: Notification) { model?.saveNow(); model?.handBack(); model?.finishRemoving() }
 
     /// Solid when on, outlined when paused, and a hand when something needs doing.
     private func updateIcon() {

@@ -9,14 +9,15 @@ public struct GestureTiming: Equatable, Sendable {
 }
 
 /// Counts the notches of a wheel that's doing something other than scrolling.
-struct WheelSteps: Equatable, Sendable {
+public struct WheelSteps: Equatable, Sendable {
     /// A pause this long starts a new turn.
     static let pause = 0.35
     private var last = -Double.infinity, direction = 0.0, carry = 0.0
+    public init() {}
 
     /// True when it's time to act. Actions that don't repeat act once for each turn of the wheel.
     /// Finely stepped wheels send parts of a notch, which add up to whole ones.
-    mutating func turn(_ lines: Double, at time: Double, repeats: Bool) -> Bool {
+    public mutating func turn(_ lines: Double, at time: Double, repeats: Bool) -> Bool {
         let way = lines < 0 ? -1.0 : 1.0, isNew = way != direction || time - last > Self.pause
         last = time; direction = way
         if isNew { carry = 0; return true }
@@ -41,6 +42,8 @@ public struct ButtonRecognizer: Sendable {
         case pressed(since: Double, dx: Double, dy: Double)
         /// Still held down, but its gesture already happened.
         case consumed
+        /// The same, after a drag that acts once.
+        case dragged
         /// Dragging something that repeats. `travel` is how far since the last step.
         case stepping(sideways: Bool, travel: Double)
         case scrolling(WheelSteps)
@@ -66,6 +69,8 @@ public struct ButtonRecognizer: Sendable {
     public var isDown: Bool {
         switch state { case .idle, .awaitingSecondClick: false; default: true }
     }
+    /// A drag has passed its threshold and the button is still down.
+    public var isDragging: Bool { switch state { case .dragged, .stepping: true; default: false } }
     public var deadline: Double? {
         switch state {
         case .pressed(let since, _, _): available.contains(.hold) ? since + timing.hold : nil
@@ -105,7 +110,7 @@ public struct ButtonRecognizer: Sendable {
             state = .pressed(since: since, dx: x, dy: y); return []
         }
         let sideways = abs(x) >= abs(y), t = Self.drag(sideways: sideways, sideways ? x : y)
-        state = repeating.contains(t) ? .stepping(sideways: sideways, travel: 0) : .consumed
+        state = repeating.contains(t) ? .stepping(sideways: sideways, travel: 0) : .dragged
         return available.contains(t) ? [.trigger(t)] : []
     }
     private static func drag(sideways: Bool, _ travel: Double) -> Trigger {

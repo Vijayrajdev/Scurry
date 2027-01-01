@@ -10,10 +10,11 @@ final class ActionRunner: @unchecked Sendable {
     private let source = CGEventSource(stateID: .hidSystemState)
     private let keyboard = KeyboardFinder()
     private var macros: MacroPlayer!
-    /// Clicks one of the mouse's own buttons.
-    private let clickButton: @Sendable (Int) -> Void
+    private var snapsPointed = false
+    /// Clicks one of the mouse's own buttons, with other keys than those held if given.
+    private let clickButton: @Sendable (Int, CGEventFlags?) -> Void
 
-    init(clickButton: @escaping @Sendable (Int) -> Void) {
+    init(clickButton: @escaping @Sendable (Int, CGEventFlags?) -> Void) {
         self.clickButton = clickButton
         macros = MacroPlayer { [weak self] in self?.enqueue($0) }
     }
@@ -21,6 +22,12 @@ final class ActionRunner: @unchecked Sendable {
     func run(_ action: Action, button: Int, trigger: Trigger) {
         if !macros.handle(action, button: button, trigger: trigger) { enqueue(action) }
     }
+
+    /// Without a button, so it can't stop a macro.
+    func run(_ action: SystemAction) { enqueue(.system(action)) }
+
+    /// Snap the window under the pointer instead of the one in front.
+    func setSnapsUnderPointer(_ on: Bool) { lock.withLock { snapsPointed = on } }
 
     /// Stops running macros and anything still queued.
     func cancelAll() {
@@ -38,7 +45,7 @@ final class ActionRunner: @unchecked Sendable {
         case .disabled, .passThrough, .macro: break
         case .key(let k): press(k.keyCode, CGEventFlags(rawValue: k.modifiers))
         case .system(let a): system(a)
-        case .snap(let p): WindowSnapper.snap(p)
+        case .snap(let p): WindowSnapper.snap(p, underPointer: lock.withLock { snapsPointed })
         case .openApp(let path):
             NSWorkspace.shared.openApplication(at: URL(fileURLWithPath: path), configuration: .init())
         case .shortcut(let name): runShortcut(name)
@@ -115,7 +122,7 @@ final class ActionRunner: @unchecked Sendable {
         switch a {
         case .back, .forward:
             switch Navigation.style(for: NSWorkspace.shared.frontmostApplication?.bundleIdentifier) {
-            case .mouseButtons: clickButton(a == .back ? 3 : 4)
+            case .mouseButtons: clickButton(a == .back ? 3 : 4, [])
             case .keys(let back, let forward): press(a == .back ? back : forward)
             case .none: break
             }
@@ -127,9 +134,9 @@ final class ActionRunner: @unchecked Sendable {
         case .previousTrack: media(18)
         case .brightnessUp: media(2)
         case .brightnessDown: media(3)
-        case .middleClick: clickButton(2)
-        case .button4Click: clickButton(3)
-        case .button5Click: clickButton(4)
+        case .middleClick: clickButton(2, nil)
+        case .button4Click: clickButton(3, nil)
+        case .button5Click: clickButton(4, nil)
         case .closeWindow: WindowSnapper.close()
         case .minimize: WindowSnapper.minimize()
         case .hideApp: NSWorkspace.shared.frontmostApplication?.hide()
@@ -155,12 +162,28 @@ final class ActionRunner: @unchecked Sendable {
 
 enum WindowSnapper {
     /// Call off the main thread: a frozen app can take up to the timeout to answer.
-    static func snap(_ position: SnapPosition) {
+    static func snap(_ position: SnapPosition, underPointer: Bool) {
         let screens: [CGRect] = DispatchQueue.main.sync {
             guard let primary = NSScreen.screens.first else { return [] }
             return NSScreen.screens.map { SnapGeometry.flip($0.visibleFrame, primaryHeight: primary.frame.height) }
         }
+        if underPointer, withPointedWindow({ move($0, position, screens) }) { return }
         withFrontWindow { move($0, position, screens) }
+    }
+
+    /// False if the pointer isn't over a window.
+    private static func withPointedWindow(_ body: (AXUIElement) -> Void) -> Bool {
+        guard let point = CGEvent(source: nil)?.location, let spot = WindowSpot.at(point, in: WindowLocator.windows()) else { return false }
+        within(spot.pid) { app in
+            var ref: CFTypeRef?
+            guard AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &ref) == .success, let all = ref as? [AXUIElement] else { return }
+            let windows = all.compactMap { w in AXUIElementSetMessagingTimeout(w, 0.5); return frame(w).map { (w, $0) } }
+            // A sheet or toolbar can be a window of its own, and belongs to the one around it.
+            let found = windows.first { $0.1.insetBy(dx: -2, dy: -2).contains(spot.frame) && spot.frame.insetBy(dx: -2, dy: -2).contains($0.1) }
+                ?? windows.first { $0.1.contains(point) }
+            if let found { body(found.0) }
+        }
+        return true
     }
 
     /// The same as its red button. Call off the main thread.
@@ -176,12 +199,18 @@ enum WindowSnapper {
 
     private static func withFrontWindow(_ body: (AXUIElement) -> Void) {
         guard let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier else { return }
-        func run() {
-            let app = AXUIElementCreateApplication(pid)
-            AXUIElementSetMessagingTimeout(app, 0.5)
+        within(pid) { app in
             guard let window = element(app, kAXFocusedWindowAttribute) else { return }
             AXUIElementSetMessagingTimeout(window, 0.5)
             body(window)
+        }
+    }
+
+    private static func within(_ pid: pid_t, _ body: (AXUIElement) -> Void) {
+        func run() {
+            let app = AXUIElementCreateApplication(pid)
+            AXUIElementSetMessagingTimeout(app, 0.5)
+            body(app)
         }
         // For Scurry's own window these calls run right here instead of in another app, and AppKit needs the main thread.
         if pid == getpid() { DispatchQueue.main.sync { run() } } else { run() }
@@ -195,13 +224,17 @@ enum WindowSnapper {
     }
 
     private static func move(_ window: AXUIElement, _ position: SnapPosition, _ screens: [CGRect]) {
-        var origin = CGPoint.zero, size = CGSize.zero
-        guard read(window, kAXPositionAttribute, .cgPoint, &origin), read(window, kAXSizeAttribute, .cgSize, &size),
-              var target = SnapGeometry.frame(position, window: CGRect(origin: origin, size: size), screens: screens) else { return }
+        guard let now = frame(window), var target = SnapGeometry.frame(position, window: now, screens: screens) else { return }
         // Size, move, size: the first resize can be limited by the screen the window is leaving.
         write(window, kAXSizeAttribute, .cgSize, &target.size)
         write(window, kAXPositionAttribute, .cgPoint, &target.origin)
         write(window, kAXSizeAttribute, .cgSize, &target.size)
+    }
+
+    private static func frame(_ window: AXUIElement) -> CGRect? {
+        var origin = CGPoint.zero, size = CGSize.zero
+        guard read(window, kAXPositionAttribute, .cgPoint, &origin), read(window, kAXSizeAttribute, .cgSize, &size) else { return nil }
+        return CGRect(origin: origin, size: size)
     }
 
     private static func read<T: BitwiseCopyable>(_ w: AXUIElement, _ name: String, _ type: AXValueType, _ out: inout T) -> Bool {

@@ -84,7 +84,7 @@ struct ScrollingPage: View {
             set: { profile.wrappedValue.scroll = $0 })
         let current = ScrollPreset.matching(scroll.wrappedValue)
         PageStack {
-            PageHeader(title: "Scrolling", subtitle: "Pick a feel. Your trackpad stays as it is.")
+            PageHeader(title: "Scrolling", subtitle: isDefault ? "Pick a feel. Your trackpad stays as it is." : "Only while the pointer is over \(profile.wrappedValue.name).")
             ProfilePicker(profileID: $profileID)
             if !isDefault {
                 Toggle("Use different scrolling in \(profile.wrappedValue.name)", isOn: Binding(
@@ -129,6 +129,7 @@ struct ScrollingPage: View {
             }
             .disabled(!isDefault && profile.wrappedValue.scroll == nil)
             .animation(.smooth(duration: 0.3), value: scroll.wrappedValue)
+            if isDefault { WheelKeysCard().reveal(4) }
         }
     }
 }

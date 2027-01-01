@@ -154,7 +154,7 @@ struct GuideView: View {
 
     /// The first button with a drag gesture, side buttons before the wheel.
     private var gestureButton: Int? {
-        let drags = Set(model.config.defaultProfile.mappings.filter { Trigger.drags.contains($0.trigger) && $0.action != .disabled }.map(\.button))
+        let drags = Set(model.config.defaultProfile.mappings.filter { $0.held.isEmpty && Trigger.drags.contains($0.trigger) && $0.action != .disabled }.map(\.button))
         return (model.config.hasSideButtons ? [3, 4, 2] : [2]).first(where: drags.contains)
     }
 
@@ -165,7 +165,7 @@ struct GuideView: View {
         case .feel: TryScrolling(height: 400)
         case .drag:
             let b = gestureButton ?? 2
-            MouseStage(button: b, actions: Dictionary(model.config.defaultProfile.mappings.filter { $0.button == b }.map { ($0.trigger, $0.action) }, uniquingKeysWith: { $1 }), onSelect: { _ in }).sized(height: 400)
+            MouseStage(button: b, actions: model.config.defaultProfile.actions(for: b), onSelect: { _ in }).sized(height: 400)
         }
     }
 

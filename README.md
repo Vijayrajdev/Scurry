@@ -28,8 +28,9 @@
 
 - **Smooth scrolling**, with Trackpad, Reading, Precise and Fast presets.
 - **Buttons and gestures.** Hold a mouse button and drag to go back and forward, switch desktops, snap windows or control media. Hold it and turn the wheel to change the volume, zoom or switch tabs. It works even if your mouse only has a middle button.
+- **Keys with your mouse.** Hold ⇧, ⌃, ⌥ or ⌘ to give a button a second set of actions, or to zoom, scroll faster or scroll precisely with the wheel.
 - **Pointer speed** up to five times the fastest macOS setting.
-- **Macros**, and different settings for each app.
+- **Macros**, and different settings for each app. Scrolling follows the window under the pointer, even in the background.
 
 Your trackpad keeps working as it always has.
 
@@ -66,7 +67,8 @@ Scurry opens with a short guide. In four steps, you:
 
 1. On **Buttons**, choose a mouse button and what holding and dragging it does.
 2. On **Pointer**, choose a speed.
-3. On **Apps**, give an app its own settings, or turn Scurry off there.
+3. On **Scrolling**, choose a key for zooming with the wheel.
+4. On **Apps**, give an app its own settings, or turn Scurry off there.
 
 After that, click the mouse icon in the menu bar to change the main settings.
 
