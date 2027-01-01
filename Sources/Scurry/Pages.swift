@@ -11,7 +11,7 @@ struct HomePage: View {
     var body: some View {
         PageStack(spacing: 28) {
             DepthsHero { n in selectedButton = n; go(.buttons) }
-            HStack(alignment: .center, spacing: 24) {
+            Beside(alignment: .center, spacing: scale.isCompact ? 14 : 24) {
                 VStack(alignment: .leading, spacing: 4) {
                     Label(model.status.title, systemImage: model.status.symbol).face(.system(size: 24, weight: .bold))
                         .contentTransition(.symbolEffect(.replace))
@@ -38,10 +38,16 @@ struct HomePage: View {
                 rule
                 figure("\(model.config.appProfiles.count)", "apps with own settings", .apps)
             }
-            HStack(spacing: 44 * scale.layout) {
+            Beside(alignment: .center, spacing: scale.isCompact ? 14 : 36 * scale.layout) {
                 Toggle("Open Scurry at login", isOn: Binding(get: { model.launchesAtLogin }, set: model.setLaunchAtLogin))
                 Toggle("Show icon in the menu bar", isOn: $model.showsMenuBarIcon)
                     .help("If you hide it, open Scurry again from Applications or Spotlight to get back here.")
+                HStack {
+                    Text("Text size").accessibilityHidden(true)
+                    Spacer(minLength: 12)
+                    Picker("Text size", selection: $model.textSize) { ForEach(TextSize.allCases, id: \.self) { Text($0.title).tag($0) } }
+                        .labelsHidden().fixedSize().help("Makes the words and controls in Scurry's own windows larger.")
+                }
             }.toggleStyle(TrailingSwitchStyle())
         }
     }
@@ -52,8 +58,8 @@ struct HomePage: View {
     private func figure(_ value: String, _ label: String, _ target: Page) -> some View {
         Button { go(target) } label: {
             VStack(alignment: .leading, spacing: 0) {
-                Text(value).textCase(.uppercase).face(.poster(66)).lineLimit(1).sized(height: 58)
-                HStack(spacing: 5) { Text(label); Image(systemName: "arrow.right").face(.caption.weight(.bold)).foregroundStyle(Theme.accent) }
+                Text(value).textCase(.uppercase).face(.poster(66)).lineLimit(1).minimumScaleFactor(0.5).sized(height: 58)
+                HStack(spacing: 5) { Text(label); Image(systemName: "arrow.right").face(.caption.weight(.bold)).accessibilityHidden(true) }
                     .foregroundStyle(Color.secondaryText)
             }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
         }.buttonStyle(TileButtonStyle())
@@ -86,6 +92,8 @@ struct ScrollingPage: View {
     @EnvironmentObject var model: AppModel
     @Binding var profileID: UUID?
     @Namespace private var chosen
+    @Local var findsFeel = false
+    @Environment(\.uiScale) private var scale
 
     var body: some View {
         let profile = model.profile(profileID)
@@ -106,16 +114,22 @@ struct ScrollingPage: View {
                 if selfScrolls, p.scroll == nil { Text("\(p.name) scrolls smoothly by itself, so Scurry leaves that to it. Turn this on to use Scurry's instead.").foregroundStyle(Color.secondaryText) }
             }
             Group {
-                HStack(spacing: 14) {
-                    ForEach(ScrollPreset.allCases, id: \.self) { p in
-                        ChoiceTile(title: p.title, detail: p.detail, symbol: p.symbol, isOn: current == p, namespace: chosen) {
-                            scroll.wrappedValue = p.applied(to: scroll.wrappedValue)
-                        }
+                ChoiceGrid(items: ScrollPreset.allCases) { p in
+                    ChoiceTile(title: p.title, detail: p.detail, symbol: p.symbol, isOn: current == p, namespace: chosen) {
+                        scroll.wrappedValue = p.applied(to: scroll.wrappedValue)
                     }
                 }.reveal(1)
-                HStack(alignment: .top, spacing: 18) {
+                HStack(spacing: 14) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Not sure which?").face(.headline)
+                        Text("Compare two samples at a time, and Scurry works out the settings.").foregroundStyle(Color.secondaryText).fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: 0)
+                    Button("Find your feel", systemImage: "hand.point.up.left.and.text.fill") { findsFeel = true }.buttonStyle(PillButtonStyle(prominent: true))
+                }.reveal(2)
+                Beside {
                     MotionCurve(settings: scroll.wrappedValue).card()
-                    TryScrolling().sized(width: 250)
+                    TryScrolling().sized(width: scale.isCompact ? nil : 250)
                 }.reveal(2)
                 VStack(alignment: .leading, spacing: 18) {
                     HStack {
@@ -129,13 +143,13 @@ struct ScrollingPage: View {
                             Text("Slow turns stay precise and quick flicks travel further.").face(.callout).foregroundStyle(Color.secondaryText)
                         }
                     }.disabled(!scroll.wrappedValue.smooth)
-                    SliderRow(title: "Speed", low: "Slower", high: "Faster", value: scroll.speed, range: 0.25...4)
+                    SliderRow(title: "Speed", low: "Slower", high: "Faster", value: scroll.speed, range: 0.25...4, spoken: timesSpoken)
                     SliderRow(title: "Glide", low: "Short", high: "Long", value: scroll.smoothness, range: 0...1).disabled(!scroll.wrappedValue.smooth)
                     Toggle("Reverse the wheel direction", isOn: scroll.reverse)
                     option("Separate settings for sideways scrolling", "For a wheel that tilts, or scrolling with \((model.config.wheelKeys ?? WheelKeys())[.sideways]?.symbol ?? "a key") held.", scroll.hasOwnSideways)
                     if let side = Binding(scroll.sideways) {
                         VStack(alignment: .leading, spacing: 18) {
-                            SliderRow(title: "Sideways speed", low: "Slower", high: "Faster", value: side.speed, range: 0.25...4)
+                            SliderRow(title: "Sideways speed", low: "Slower", high: "Faster", value: side.speed, range: 0.25...4, spoken: timesSpoken)
                             SliderRow(title: "Sideways glide", low: "Short", high: "Long", value: side.smoothness, range: 0...1).disabled(!scroll.wrappedValue.smooth)
                             Toggle("Reverse sideways scrolling", isOn: side.reverse)
                         }.padding(.leading, 22).transition(.opacity)
@@ -153,8 +167,11 @@ struct ScrollingPage: View {
             .animation(.smooth(duration: 0.3), value: scroll.wrappedValue)
             if isDefault { WheelKeysCard().reveal(4) }
         }
+        .sheet(isPresented: $findsFeel) { FeelSheet(start: scroll.wrappedValue) { scroll.wrappedValue = $0 } }
     }
 }
+
+func timesSpoken(_ v: Double) -> String { "\(v.formatted(.number.precision(.fractionLength(0...2)))) times" }
 
 extension ScrollPreset {
     var title: String {
@@ -185,12 +202,12 @@ extension ScrollPreset {
 
 /// Something to scroll, so a change can be felt straight away.
 struct TryScrolling: View {
-    var height: CGFloat = 226
+    var title = "Scroll here to try it", height: CGFloat = 226
     @Environment(\.uiScale) private var scale
     var body: some View {
         ScrollView {
             VStack(spacing: 8) {
-                Text("Scroll here to try it").face(.headline).sized(height: 44)
+                Text(title).face(.headline).sized(height: 44)
                 ForEach(1..<61) { i in
                     HStack { Text("\(i)").face(.poster(26)); Spacer(); Capsule().fill(.white.opacity(0.35)).frame(width: CGFloat(40 + i * 37 % 90) * scale.layout, height: 6) }
                         .padding(.horizontal, 14).sized(height: 42)
@@ -213,14 +230,17 @@ struct AppsPage: View {
             Group {
                 VStack(spacing: 10) {
                     ForEach(model.config.appProfiles) { p in
-                        HStack(spacing: 12) {
+                        Beside(alignment: .center, spacing: 12) {
+                            HStack(spacing: 12) {
                             icon(p).resizable().sized(width: 34, height: 34).accessibilityHidden(true)
                             VStack(alignment: .leading) {
                                 Text(p.name).face(.headline)
                                 Text(p.isOff ? "Scurry is off here" : "\(p.mappings.count) button change\(p.mappings.count == 1 ? "" : "s")" + (p.scroll == nil ? "" : ", own scrolling"))
-                                    .face(.caption).foregroundStyle(Color.secondaryText)
+                                    .face(.callout).foregroundStyle(Color.secondaryText)
                             }
-                            Spacer()
+                            Spacer(minLength: 0)
+                            }
+                            HStack(spacing: 12) {
                             Toggle("Turn Scurry off in this app", isOn: Binding(get: { p.isOff }, set: { model.profile(p.id).wrappedValue.isOff = $0 }))
                                 .toggleStyle(.switch).controlSize(.small).accessibilityLabel("Turn Scurry off in \(p.name)")
                             Group {
@@ -231,6 +251,7 @@ struct AppsPage: View {
                                 if profileID == p.id { profileID = nil }
                                 withAnimation(.smooth) { if let id = p.bundleID { model.config.removeApp(id) } }
                             }.labelStyle(.iconOnly)
+                            }
                         }.card().reveal(1)
                     }
                 }
@@ -296,27 +317,29 @@ struct AuthorPage: View {
     var body: some View {
         PageStack {
             HStack(alignment: .center, spacing: 36) {
-                VStack(alignment: .leading, spacing: -34 * scale.layout) {
+                VStack(alignment: .leading, spacing: (scale.isCompact ? -24 : -34) * scale.layout) {
                     Text("VIJAY"); Text("RAJ")
                 }
-                .face(.poster(210)).lineLimit(1).minimumScaleFactor(0.5)
+                .face(.poster(scale.isCompact ? 150 : 210)).lineLimit(1).minimumScaleFactor(0.5)
                 .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
                 CoinSpin {
-                    portrait.sized(width: 270, height: 270).background(Theme.base).clipShape(Circle())
+                    portrait.sized(width: scale.isCompact ? 210 : 270, height: scale.isCompact ? 210 : 270).background(Theme.base).clipShape(Circle())
                         .overlay(Circle().strokeBorder(Theme.accent, lineWidth: 5))
                 }.accessibilityHidden(true)
             }
-            .sized(height: 400)
-            HStack {
+            .sized(height: scale.isCompact ? 300 : 400)
+            Beside(alignment: .center, spacing: 12) {
                 Text("Sr. Data Engineer and full-stack developer from Chennai").face(.title3)
-                Spacer()
+                Spacer(minLength: 0)
+                HStack(spacing: 10) {
                 Link(destination: Links.website) { Label("Website", systemImage: "globe") }.buttonStyle(PillButtonStyle(prominent: true))
                 Link(destination: Links.linkedIn) { Label("LinkedIn", systemImage: "arrow.up.right") }.buttonStyle(PillButtonStyle())
                 Link(destination: Links.github) { Label("GitHub", systemImage: "arrow.up.right") }.buttonStyle(PillButtonStyle())
+                }
             }
 
-            HStack(alignment: .top, spacing: 14) {
+            Beside(spacing: 14) {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("About Scurry").face(.headline)
                     Text("Makes an ordinary mouse feel at home on a Mac. It ignores your typing and main clicks. See Privacy for everything it uses.").fixedSize(horizontal: false, vertical: true)

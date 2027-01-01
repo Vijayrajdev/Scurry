@@ -163,10 +163,9 @@ struct PointerPage: View {
                     .fixedSize(horizontal: false, vertical: true).card()
             }
             MousePicker()
-            HStack(spacing: 14) {
-                ForEach(Self.presets, id: \.0) { p in
-                    ChoiceTile(title: p.0, detail: p.1, symbol: p.2, isOn: own.wrappedValue.speed == p.3, namespace: chosen) { own.wrappedValue.speed = p.3 }
-                }
+            ChoiceGrid(items: Self.presets.map(\.3)) { v in
+                let p = Self.presets.first { $0.3 == v }!
+                ChoiceTile(title: p.0, detail: p.1, symbol: p.2, isOn: own.wrappedValue.speed == v, namespace: chosen) { own.wrappedValue.speed = v }
             }.reveal(2)
             VStack(alignment: .leading, spacing: 18 * scale.layout) {
                 Toggle(isOn: Binding(get: { isOn }, set: { on in withAnimation(.smooth) { own.wrappedValue.speed = on ? used.speed ?? PointerSpeed.system : nil } })) {
@@ -176,7 +175,7 @@ struct PointerPage: View {
                             .foregroundStyle(Color.secondaryText).monospacedDigit()
                     }
                 }.toggleStyle(TrailingSwitchStyle())
-                SliderRow(title: "Pointer speed", low: "Slower", high: "Faster", value: speed, range: PointerGain.range).disabled(!isOn)
+                SliderRow(title: "Pointer speed", low: "Slower", high: "Faster", value: speed, range: PointerGain.range, spoken: timesSpoken).disabled(!isOn)
                 option("Pointer acceleration", accelerates ? "Faster movements travel further. Turn this off for design work and games." : "Off. The same hand movement always moves the pointer the same distance.",
                        Binding(get: { accelerates }, set: { on in withAnimation(.smooth) { own.wrappedValue.acceleration = on == (usual.acceleration ?? PointerSpeed.systemAcceleration) ? nil : on } }))
                     .toggleStyle(TrailingSwitchStyle())
@@ -215,7 +214,7 @@ struct MouseCard: View {
             VStack(alignment: .leading, spacing: 16 * scale.layout) {
                 HStack(alignment: .center, spacing: 12) {
                     Text(mouse.name).face(.poster(54)).lineLimit(1).minimumScaleFactor(0.5).sized(height: 46)
-                    if isInUse { Text("In use").face(.callout.bold()).padding(.horizontal, 10).padding(.vertical, 4).background(Theme.accent, in: Capsule()).transition(.opacity) }
+                    if isInUse { Text("In use").face(.callout.bold()).padding(.horizontal, 10).padding(.vertical, 4).background(Theme.fill, in: Capsule()).transition(.opacity) }
                 }
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), alignment: .leading), count: 3), alignment: .leading, spacing: 12 * scale.layout) {
                     fact("Maker", mouse.maker)

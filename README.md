@@ -26,8 +26,9 @@
 
 ## What you get
 
-- **Smooth scrolling**, with Trackpad, Reading, Precise and Fast presets.
+- **Smooth scrolling**, with Trackpad, Reading, Precise and Fast presets. Or compare samples with **Find your feel**, and Scurry works out the settings.
 - **Buttons and gestures.** Hold a mouse button and drag to go back and forward, switch desktops, snap windows or control media. Hold it and turn the wheel to change the volume, zoom or switch tabs. It works even if your mouse only has a middle button.
+- **A guide when you need it.** Hold a button still for a moment to see what each direction does.
 - **Keys with your mouse.** Hold ⇧, ⌃, ⌥ or ⌘ to give a button a second set of actions, or to zoom, scroll faster or scroll precisely with the wheel.
 - **Pointer speed** up to five times the fastest macOS setting, with or without acceleration.
 - **Window snapping** to halves, thirds, quarters and sixths, and back to where the window was.
@@ -118,6 +119,7 @@ To look for a new version yourself, open **Support** and click **Check now**.
 | The menu bar icon is missing | Open Scurry again from Applications, then turn on **Show icon in the menu bar** on the Home page. |
 | One app should use the mouse without Scurry | On the **Apps** page, add the app and turn on **Turn Scurry off in this app**. |
 | Scrolling is jumpy, or a button acts twice | Another mouse app may be running. Scurry names it on the **Home** page. Quit one of them. |
+| Scurry's text is too small | On the **Home** page, choose a larger **Text size**. |
 | You want your old settings back | On the **Support** page, choose **Earlier versions**. |
 | The mouse feels wrong | Click the menu bar icon and choose **Pause** to go back to normal. |
 

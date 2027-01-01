@@ -1,5 +1,25 @@
 # Changelog
 
+## 2.6.0 (1 January 2027)
+
+**New**
+- **Gesture guide.** Hold a mouse button still for a moment to see what each direction and the wheel do. Let go to cancel. You can turn it off under **More options** on the Buttons page.
+- **Find your feel.** Compare two scrolling samples at a time, and Scurry works out the settings you like. It's on the Scrolling page.
+- **Larger text.** Choose a text size on the Home page, for the window and the menu bar panel.
+- **Smaller window.** The window can now be much smaller, and its pages rearrange to fit.
+- **Keyboard:** ⌘1 to ⌘8 open the pages.
+
+**Improved**
+- Text on magenta is easier to read, and Scurry follows macOS's Increase Contrast setting.
+- VoiceOver reads slider values in plain words, and names the gestures on the mouse picture.
+- macOS now tells Scurry when a mouse is connected or unplugged, so Scurry no longer checks every 2 seconds.
+
+**Changed**
+- If you hold a button that has gestures until the guide appears, letting go no longer counts as a click.
+
+**Fixed**
+- The setup guide said Scurry never goes online. It now says that Scurry never sends anything about you.
+
 ## 2.5.1 (1 January 2027)
 
 **Fixed**

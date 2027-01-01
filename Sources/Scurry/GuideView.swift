@@ -31,17 +31,17 @@ struct GuideView: View {
         let k = scale.layout
         VStack(spacing: 0) {
             progress.padding(.top, model.isFullScreen ? 24 : 40)
-            HStack(alignment: .center, spacing: 40 * k) {
-                VStack(alignment: .leading, spacing: 18 * k) {
-                    Text(step.word).textCase(.uppercase).face(.poster(190)).lineLimit(1).minimumScaleFactor(0.6).sized(height: 158)
+            HStack(alignment: .center, spacing: (scale.isCompact ? 20 : 40) * k) {
+                VStack(alignment: .leading, spacing: (scale.isCompact ? 12 : 18) * k) {
+                    Text(step.word).textCase(.uppercase).face(.poster(scale.isCompact ? 104 : 190)).lineLimit(1).minimumScaleFactor(0.6).sized(height: scale.isCompact ? 86 : 158)
                         .accessibilityAddTraits(.isHeader)
                     words
                 }.frame(maxWidth: .infinity, alignment: .leading)
-                picture.sized(width: 380)
+                picture.sized(width: scale.isCompact ? 250 : 380)
             }
             .id(step)
             .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(x: 40)))
-            .frame(maxWidth: 1000 * k, maxHeight: .infinity).padding(.horizontal, 48 * k)
+            .frame(maxWidth: 1000 * k, maxHeight: .infinity).padding(.horizontal, (scale.isCompact ? 26 : 48) * k)
             bottom
         }
         .onChange(of: model.hasPermission) { _, on in
@@ -100,14 +100,14 @@ struct GuideView: View {
                  : "macOS asks for this with any app that works with your mouse. Open the settings and turn on Scurry in the list. This page moves on by itself.")
             if model.hasPermission { Label("Allowed", systemImage: "checkmark.circle.fill").face(.title3.bold()) }
             else { Button("Open Accessibility settings", systemImage: "hand.raised.fill") { model.requestPermission() }.buttonStyle(PillButtonStyle(prominent: true)) }
-            Text("Scurry ignores your typing and your left and right clicks, and never goes online.").foregroundStyle(Color.secondaryText).fixedSize(horizontal: false, vertical: true)
+            Text("Scurry ignores your typing and your left and right clicks, and never sends anything about you.").foregroundStyle(Color.secondaryText).fixedSize(horizontal: false, vertical: true)
         case .press:
             text("Press each extra button", "Point at this window and press the wheel, then any buttons on the side.")
             HStack(spacing: 8) {
                 ForEach(Set([2] + (model.config.hasSideButtons ? [3, 4] : []) + found).sorted(), id: \.self) { n in
                     Label(buttonName(n), systemImage: found.contains(n) ? "checkmark" : "circle.dashed").contentTransition(.symbolEffect(.replace))
                         .face(.system(size: 14, weight: .bold)).fixedSize().padding(.horizontal, 14).padding(.vertical, 9)
-                        .background(found.contains(n) ? Theme.accent : .white.opacity(0.1), in: Capsule())
+                        .background(found.contains(n) ? Theme.fill : .white.opacity(0.1), in: Capsule())
                         .accessibilityLabel("\(buttonName(n)), \(found.contains(n) ? "found" : "not pressed yet")")
                 }
             }
@@ -158,14 +158,15 @@ struct GuideView: View {
         return (model.config.hasSideButtons ? [3, 4, 2] : [2]).first(where: drags.contains)
     }
 
+    private var height: CGFloat { scale.isCompact ? 300 : 400 }
     @ViewBuilder private var picture: some View {
         switch step {
-        case .allow: MouseArt(selected: model.hasPermission ? nil : 0, spins: spins) { _ in }.scaleEffect(1.3 * scale.layout).sized(height: 400)
-        case .press: MouseArt(selected: lastPressed ?? 0, spins: spins) { _ in }.scaleEffect(1.3 * scale.layout).sized(height: 400)
-        case .feel: TryScrolling(height: 400)
+        case .allow: MouseArt(selected: model.hasPermission ? nil : 0, spins: spins) { _ in }.scaleEffect((scale.isCompact ? 0.95 : 1.3) * scale.layout).sized(height: height)
+        case .press: MouseArt(selected: lastPressed ?? 0, spins: spins) { _ in }.scaleEffect((scale.isCompact ? 0.95 : 1.3) * scale.layout).sized(height: height)
+        case .feel: TryScrolling(height: height)
         case .drag:
             let b = gestureButton ?? 2
-            MouseStage(button: b, actions: model.config.defaultProfile.actions(for: b), onSelect: { _ in }).sized(height: 400)
+            MouseStage(button: b, actions: model.config.defaultProfile.actions(for: b), onSelect: { _ in }).sized(height: height)
         }
     }
 

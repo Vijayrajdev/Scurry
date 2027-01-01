@@ -4,6 +4,10 @@ import SwiftUI
 enum Theme {
     static let base = Color(red: 0x35 / 255, green: 0, blue: 0x6F / 255)
     static let accent = Color(red: 0xF0 / 255, green: 0, blue: 0xD8 / 255)
+    /// The accent behind words: a little deeper, so white text on it is easy to read.
+    static var fill: Color { strong ? Color(red: 0xA0 / 255, green: 0, blue: 0x90 / 255) : Color(red: 0xCF / 255, green: 0, blue: 0xBA / 255) }
+    /// Increase contrast is on in System Settings. The window is drawn again when that changes.
+    static var strong: Bool { NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast }
     /// Text is white, so the white surface is only ever a light frost.
     static let surface = Color.white.opacity(0.35)
 }
@@ -12,14 +16,30 @@ enum Theme {
 struct UIScale: Equatable {
     var layout: CGFloat = 1
     /// Reading text grows more gently than pictures and headlines.
-    var text: CGFloat { 1 + (layout - 1) * 0.7 }
-    init() {}
-    init(window: CGSize) {
+    var text: CGFloat = 1
+    /// The chosen text size on its own, for sheets and small windows.
+    var zoom: CGFloat = 1
+    /// Too narrow for things to sit side by side.
+    var isCompact = false
+    init(zoom: CGFloat = 1) { self.zoom = zoom; layout = zoom; text = zoom }
+    init(window: CGSize, zoom: CGFloat) {
         // Small steps, so resizing a window doesn't lay everything out again for every pixel.
-        let fit = min(window.width / 1120, window.height / 805)
-        layout = min(max((fit * 40).rounded(.down) / 40, 1), 1.75)
+        let fit = min(window.width / 1120, window.height / 805) / zoom
+        let grown = min(max((fit * 40).rounded(.down) / 40, 1), 1.75)
+        self.zoom = zoom
+        layout = grown * zoom
+        text = (1 + (grown - 1) * 0.7) * zoom
+        isCompact = window.width / layout < 960
     }
 }
+
+enum TextSize: Double, CaseIterable {
+    case standard = 1, large = 1.2, larger = 1.4
+    var title: String { switch self { case .standard: "Standard"; case .large: "Large"; case .larger: "Larger" } }
+    /// The smallest window everything still fits in.
+    var smallestWindow: CGSize { CGSize(width: 720 * rawValue, height: 540 * rawValue) }
+}
+
 private struct UIScaleKey: EnvironmentKey { static let defaultValue = UIScale() }
 extension EnvironmentValues { var uiScale: UIScale { get { self[UIScaleKey.self] } set { self[UIScaleKey.self] = newValue } } }
 
@@ -61,7 +81,33 @@ struct PageStack<Content: View>: View {
     var body: some View { VStack(alignment: .leading, spacing: spacing * scale.layout) { content } }
 }
 
-extension Color { static let secondaryText = Color.white.opacity(0.78) }
+/// Side by side, or one above the other when there isn't room.
+struct Beside<Content: View>: View {
+    var alignment: VerticalAlignment = .top, spacing: CGFloat = 18
+    @ViewBuilder var content: Content
+    @Environment(\.uiScale) private var scale
+    var body: some View {
+        let layout = scale.isCompact ? AnyLayout(VStackLayout(alignment: .leading, spacing: spacing)) : AnyLayout(HStackLayout(alignment: alignment, spacing: spacing))
+        layout { content }
+    }
+}
+
+/// Four choices in a row, or in two rows when there isn't room.
+struct ChoiceGrid<Item: Hashable, Tile: View>: View {
+    var items: [Item]
+    @ViewBuilder var tile: (Item) -> Tile
+    @Environment(\.uiScale) private var scale
+    var body: some View {
+        let across = scale.isCompact ? 2 : max(items.count, 1)
+        Grid(horizontalSpacing: 14, verticalSpacing: 14) {
+            ForEach(Array(stride(from: 0, to: items.count, by: across)), id: \.self) { i in
+                GridRow { ForEach(items[i..<min(i + across, items.count)], id: \.self) { tile($0) } }
+            }
+        }
+    }
+}
+
+extension Color { static var secondaryText: Color { .white.opacity(Theme.strong ? 1 : 0.82) } }
 
 /// `@State` is a macro in the current SDK and its plugin ships only with full Xcode.
 /// This wraps the same storage so the project builds with the Command Line Tools alone.
@@ -111,8 +157,8 @@ struct PillButtonStyle: ButtonStyle {
         configuration.label.face(.system(size: 14, weight: .bold)).foregroundStyle(.white)
             .padding(.horizontal, 16 * scale.text).padding(.vertical, 9 * scale.text)
             .contentShape(Capsule())
-            .background { if prominent { Capsule().fill(Theme.accent) } }
-            .glass(Capsule(), tint: prominent ? Theme.accent : Theme.surface.opacity(0.35), interactive: isEnabled)
+            .background { if prominent { Capsule().fill(Theme.fill) } }
+            .glass(Capsule(), tint: prominent ? Theme.fill : Theme.surface.opacity(0.35), interactive: isEnabled)
             .opacity(isEnabled ? 1 : 0.45)
             .scaleEffect(configuration.isPressed ? 0.96 : 1)
             .animation(.spring(duration: 0.25, bounce: 0.35), value: configuration.isPressed)
@@ -189,12 +235,14 @@ struct SliderRow: View {
     var title: String, low: String, high: String
     @Binding var value: Double
     var range: ClosedRange<Double>
+    /// How VoiceOver reads the value.
+    var spoken: (Double) -> String = { $0.formatted(.percent.precision(.fractionLength(0))) }
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title)
             HStack {
                 Text(low).face(.caption).foregroundStyle(Color.secondaryText)
-                Slider(value: $value, in: range).accessibilityLabel(title)
+                Slider(value: $value, in: range).accessibilityLabel(title).accessibilityValue(spoken(value))
                 Text(high).face(.caption).foregroundStyle(Color.secondaryText)
             }
         }
@@ -237,14 +285,15 @@ struct ChoiceTile: View {
                 Image(systemName: symbol).face(.system(size: 22, weight: .bold)).sized(height: 26).symbolEffect(.bounce, value: isOn)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).face(.system(size: 15, weight: .bold)).lineLimit(1)
-                    Text(detail).face(.callout).foregroundStyle(.white.opacity(isOn ? 0.95 : 0.74)).lineLimit(1).minimumScaleFactor(0.85)
+                    Text(detail).face(.callout).foregroundStyle(isOn ? .white : Color.secondaryText).lineLimit(1).minimumScaleFactor(0.85)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading).padding(16 * scale.layout)
             .background {
                 shape.fill(.white.opacity(0.08))
-                if isOn { shape.fill(Theme.accent).matchedGeometryEffect(id: "choice", in: namespace) }
+                if isOn { shape.fill(Theme.fill).matchedGeometryEffect(id: "choice", in: namespace) }
             }
+            .overlay { if Theme.strong { shape.strokeBorder(.white.opacity(isOn ? 1 : 0.6), lineWidth: isOn ? 2 : 1) } }
             .contentShape(shape)
         }
         .buttonStyle(TileButtonStyle()).accessibilityAddTraits(isOn ? .isSelected : [])

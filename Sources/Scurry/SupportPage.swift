@@ -45,11 +45,11 @@ struct SupportPage: View {
                         Button("Email feedback", systemImage: "envelope.fill") { openURL(mail) }.buttonStyle(PillButtonStyle(prominent: true))
                     }
                     CopyButton(title: "Copy feedback", text: "\(kind.rawValue): \(message)\n\n\(details)")
-                    Spacer()
+                    Spacer(minLength: 0)
                     Text("Adds \(details)").face(.caption).foregroundStyle(Color.secondaryText)
                 }.disabled(message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }.card().reveal(1)
-            HStack(alignment: .center, spacing: 28) {
+            Beside(alignment: .center, spacing: 24) {
                 VStack(alignment: .leading, spacing: 14) {
                     HStack(spacing: 12) {
                         CoinSpin { Image(systemName: "cup.and.saucer.fill").face(.system(size: 20, weight: .bold)).sized(width: 48, height: 48).background(Theme.accent, in: Circle()) }.accessibilityHidden(true)
@@ -59,7 +59,7 @@ struct SupportPage: View {
                         .foregroundStyle(Color.secondaryText).fixedSize(horizontal: false, vertical: true)
                     Picker("Amount", selection: $rupees) {
                         Text("₹49").tag(49); Text("₹99").tag(99); Text("₹199").tag(199); Text("Any").tag(0)
-                    }.pickerStyle(.segmented).fixedSize()
+                    }.pickerStyle(.segmented).fixedSize().accessibilityLabel("Amount")
                     HStack(spacing: 12) {
                         Text(Links.upi).face(.body.mono()).textSelection(.enabled)
                         CopyButton(title: "Copy UPI ID", text: Links.upi)
@@ -74,14 +74,16 @@ struct SupportPage: View {
             }.card().reveal(2)
             VersionCard(updates: model.updates).reveal(3)
             BackupCard().reveal(3)
-            HStack(spacing: 12) {
+            Beside(alignment: .center, spacing: 14) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Start again, or say goodbye").face(.title3.bold())
                     Text("See the setup guide again, or clear what Scurry has saved before you delete the app.").foregroundStyle(Color.secondaryText).fixedSize(horizontal: false, vertical: true)
                 }
-                Spacer(minLength: 12)
+                Spacer(minLength: 0)
+                HStack(spacing: 12) {
                 Button("Setup guide", systemImage: "sparkles") { withAnimation(.smooth) { model.showsGuide = true } }.buttonStyle(PillButtonStyle())
                 Button("Remove Scurry's data…", systemImage: "trash") { confirmsRemoval = true }.buttonStyle(PillButtonStyle())
+                }
             }.card().reveal(3)
         }
         .alert("Remove Scurry's data?", isPresented: $confirmsRemoval) {

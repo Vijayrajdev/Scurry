@@ -77,7 +77,7 @@ extension AppConfig {
             case .pointer: pointerSpeed != old.pointerSpeed || acceleration != old.acceleration
             case .apps: !same(appProfiles, old.appProfiles)
             case .mice: mice != old.mice || !same(mouseProfiles, old.mouseProfiles)
-            case .gestures: gestures != old.gestures || holdsPointer != old.holdsPointer
+            case .gestures: gestures != old.gestures || holdsPointer != old.holdsPointer || showsGestures != old.showsGestures
             case .snapping: snapsUnderPointer != old.snapsUnderPointer || snapGap != old.snapGap || snapCycles != old.snapCycles || snapPreview != old.snapPreview
             }
         }

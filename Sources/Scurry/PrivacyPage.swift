@@ -5,7 +5,7 @@ struct PrivacyPage: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 28) {
             PageHeader(title: "Privacy", subtitle: "What Scurry can use, and what it never does.")
-            HStack(alignment: .top, spacing: 18) {
+            Beside {
                 VStack(alignment: .leading, spacing: 16) {
                     Text("What Scurry uses").face(.title3.bold())
                     fact("computermouse.fill", "Wheel and extra buttons", "To make them do what you choose. Scurry also sees if you're holding ⇧, ⌃, ⌥ or ⌘ as you use them.")

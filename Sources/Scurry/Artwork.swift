@@ -104,7 +104,7 @@ struct MouseArt: View {
                 .scaleEffect(lit ? 1.12 : 1)
                 .padding(5).contentShape(Rectangle())
         }
-        .buttonStyle(.plain).help(buttonName(n)).accessibilityLabel(buttonName(n))
+        .buttonStyle(.plain).help(buttonName(n)).accessibilityLabel(buttonName(n)).accessibilityAddTraits(selected == n ? .isSelected : [])
         .onHover { inside in withAnimation(.spring(duration: 0.3, bounce: 0.4)) { hovered = inside ? n : nil } }
     }
 }
@@ -130,12 +130,7 @@ struct MotionCurve: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text("How one notch moves").face(.headline)
-                Spacer()
-                Text(settings.smooth ? "\(Int(WheelTuner.pixelsPerLine * settings.speed)) px over \(duration) ms" : "Jumps straight away")
-                    .foregroundStyle(Color.secondaryText).monospacedDigit().contentTransition(.numericText()).animation(.snappy, value: settings)
-            }
+            ViewThatFits(in: .horizontal) { HStack { heading; Spacer(); numbers }; VStack(alignment: .leading, spacing: 2) { heading; numbers } }
             GeometryReader { g in
                 let line = path(in: g.size)
                 ZStack {
@@ -143,8 +138,14 @@ struct MotionCurve: View {
                     line.stroke(Theme.accent, style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
                 }
             }.sized(height: 130).accessibilityHidden(true)
-            HStack { Text("Wheel turns"); Spacer(); Text("1 second") }.face(.caption).foregroundStyle(Color.secondaryText)
+            HStack { Text("Wheel turns"); Spacer(); Text("1 second") }.face(.caption).foregroundStyle(Color.secondaryText).accessibilityHidden(true)
         }
+    }
+
+    private var heading: some View { Text("How one notch moves").face(.headline).fixedSize() }
+    private var numbers: some View {
+        Text(settings.smooth ? "\(Int(WheelTuner.pixelsPerLine * settings.speed)) px over \(duration) ms" : "Jumps straight away").fixedSize()
+            .foregroundStyle(Color.secondaryText).monospacedDigit().contentTransition(.numericText()).animation(.snappy, value: settings)
     }
 
     private var duration: Int {

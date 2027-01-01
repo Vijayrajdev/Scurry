@@ -27,6 +27,7 @@ struct MenuPanel: View {
     @Local var mouse: ConnectedMouse? = nil
     @Local var spins = 0
     @Namespace private var pill
+    @Environment(\.uiScale) private var scale
     @Namespace private var chosen
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -67,8 +68,8 @@ struct MenuPanel: View {
                         Image(systemName: t.symbol).symbolEffect(.bounce, options: .speed(1.4), value: tab == t)
                         if tab == t { Text(t.rawValue).fixedSize() }
                     }
-                    .face(.system(size: 12, weight: .bold)).padding(.horizontal, 12).frame(maxWidth: .infinity).frame(height: 30)
-                    .background { if tab == t { Capsule().fill(Theme.accent).matchedGeometryEffect(id: "tab", in: pill) } }
+                    .face(.system(size: 12, weight: .bold)).padding(.horizontal, 12).frame(maxWidth: .infinity).sized(height: 30)
+                    .background { if tab == t { Capsule().fill(Theme.fill).matchedGeometryEffect(id: "tab", in: pill) } }
                     .contentShape(Capsule())
                 }.buttonStyle(.plain).help(t.rawValue).accessibilityLabel(t.rawValue).accessibilityAddTraits(tab == t ? .isSelected : [])
             }
@@ -89,16 +90,16 @@ struct MenuPanel: View {
         VStack(alignment: .leading, spacing: 14) {
             ZStack(alignment: .topLeading) {
                 MouseArt(selected: model.status == .active ? nil : 0, spins: spins) { n in button = n; withAnimation(.smooth) { tab = .buttons } }
-                    .scaleEffect(0.66).rotationEffect(.degrees(20)).frame(width: 140, height: 168)
+                    .scaleEffect(0.66 * scale.layout).rotationEffect(.degrees(20)).sized(width: 140, height: 168)
                     .frame(maxWidth: .infinity, alignment: .trailing).offset(x: 0)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(word).textCase(.uppercase).face(.poster(80)).lineLimit(1).minimumScaleFactor(0.5).frame(height: 68, alignment: .leading).contentTransition(.opacity)
+                    Text(word).textCase(.uppercase).face(.poster(80)).lineLimit(1).minimumScaleFactor(0.5).sized(height: 68).contentTransition(.opacity)
                         .shadow(color: Theme.base.opacity(0.6), radius: 6)
                     Text(model.status.title).face(.headline).fixedSize(horizontal: false, vertical: true)
                     if let mouse { Text(mouse.isBluetooth ? "\(mouse.name), Bluetooth" : mouse.name).face(.callout).foregroundStyle(Color.secondaryText).lineLimit(1) }
                     VersionLabel(updates: model.updates).face(.callout)
-                }.frame(maxWidth: 176, alignment: .leading).padding(.top, 14)
-            }.frame(height: 168)
+                }.frame(maxWidth: 176 * scale.layout, alignment: .leading).padding(.top, 14)
+            }.sized(height: 168)
             mainButton
             HStack(spacing: 10) {
                 fact(ScrollPreset.matching(scrolling.wrappedValue)?.title ?? "Custom", "Scrolling", .scroll)
@@ -157,7 +158,7 @@ struct MenuPanel: View {
                 CompactTile(title: p.0, detail: p.1, symbol: p.2, isOn: model.config.pointerSpeed == value, namespace: chosen) { model.config.pointerSpeed = value }
             }
             VStack(spacing: 11) {
-            SliderRow(title: "Speed", low: "0.3×", high: "5×", value: Binding(get: { PointerGain.multiple(model.config.pointerSpeed ?? PointerSpeed.system) }, set: { model.config.pointerSpeed = PointerGain.speed(($0 * 20).rounded() / 20) }), range: PointerGain.range)
+            SliderRow(title: "Speed", low: "0.3×", high: "5×", value: Binding(get: { PointerGain.multiple(model.config.pointerSpeed ?? PointerSpeed.system) }, set: { model.config.pointerSpeed = PointerGain.speed(($0 * 20).rounded() / 20) }), range: PointerGain.range, spoken: timesSpoken)
                 .controlSize(.small).disabled(model.config.pointerSpeed == nil)
             line
             Toggle("Set my own pointer speed", isOn: Binding(get: { model.config.pointerSpeed != nil }, set: { on in withAnimation(.smooth) { model.config.pointerSpeed = on ? PointerSpeed.system : nil } }))
@@ -176,7 +177,7 @@ struct MenuPanel: View {
                     ForEach([2, 3, 4], id: \.self) { n in
                         Button { withAnimation(reduceMotion ? nil : .smooth(duration: 0.25)) { button = n } } label: {
                             Text(n == 2 ? "Middle" : buttonName(n)).face(.system(size: 12, weight: .semibold))
-                                .frame(maxWidth: .infinity).frame(height: 24)
+                                .frame(maxWidth: .infinity).sized(height: 24)
                                 .background(.white.opacity(button == n ? 0.24 : 0), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
                                 .contentShape(Rectangle())
                         }.buttonStyle(.plain).accessibilityAddTraits(button == n ? .isSelected : [])
@@ -196,7 +197,7 @@ struct MenuPanel: View {
     private var line: some View { Rectangle().fill(.white.opacity(0.12)).frame(height: 1) }
     private func title(_ text: String, more: Page) -> some View {
         HStack(alignment: .center) {
-            Text(text).textCase(.uppercase).face(.poster(38)).frame(height: 32).accessibilityAddTraits(.isHeader)
+            Text(text).textCase(.uppercase).face(.poster(38)).sized(height: 32).accessibilityAddTraits(.isHeader)
             Spacer()
             Button { open(more) } label: { HStack(spacing: 4) { Text("More"); Image(systemName: "arrow.up.right") }.face(.system(size: 12, weight: .bold)).contentShape(Rectangle()) }
                 .buttonStyle(.plain).foregroundStyle(Color.secondaryText).accessibilityLabel("More \(text) settings")
@@ -217,7 +218,7 @@ struct MenuPanel: View {
             Button { NSApp.terminate(nil) } label: { Label("Quit", systemImage: "power").contentShape(Rectangle()) }
         }
         .buttonStyle(.plain).face(.system(size: 12, weight: .medium)).foregroundStyle(Color.secondaryText)
-        .padding(.horizontal, Self.margin).frame(height: 46)
+        .padding(.horizontal, Self.margin).sized(height: 46)
         .overlay(alignment: .top) { Rectangle().fill(.white.opacity(0.14)).frame(height: 1) }
     }
 }
@@ -231,16 +232,16 @@ struct CompactTile: View {
         let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
         Button { withAnimation(.spring(duration: 0.4, bounce: 0.24)) { action() } } label: {
             HStack(spacing: 10) {
-                Image(systemName: symbol).face(.system(size: 16, weight: .bold)).frame(width: 24).symbolEffect(.bounce, value: isOn)
+                Image(systemName: symbol).face(.system(size: 16, weight: .bold)).sized(width: 24).symbolEffect(.bounce, value: isOn)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).face(.headline)
-                    Text(detail).face(.system(size: 11)).foregroundStyle(.white.opacity(isOn ? 0.95 : 0.78)).minimumScaleFactor(0.8)
+                    Text(detail).face(.system(size: 11)).foregroundStyle(isOn ? .white : Color.secondaryText).minimumScaleFactor(0.8)
                 }.lineLimit(1)
             }
-            .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 12).frame(height: 58)
+            .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 12).sized(height: 58)
             .background {
                 shape.fill(.white.opacity(0.10))
-                if isOn { shape.fill(Theme.accent).matchedGeometryEffect(id: "choice", in: namespace) }
+                if isOn { shape.fill(Theme.fill).matchedGeometryEffect(id: "choice", in: namespace) }
             }
             .overlay { shape.strokeBorder(.white.opacity(isOn ? 0.45 : 0.16)) }
             .contentShape(shape)

@@ -63,6 +63,8 @@ public enum Trigger: String, Codable, CaseIterable, Sendable {
     public static let drags: Set<Trigger> = [.dragLeft, .dragRight, .dragUp, .dragDown]
     public static let wheel: Set<Trigger> = [.scrollUp, .scrollDown]
     public static let tilts: Set<Trigger> = [.tiltLeft, .tiltRight]
+    /// What the guide can show: everything you start by holding a button.
+    public static let guided: Set<Trigger> = drags.union(wheel).union([.withMiddle, .withButton4, .withButton5])
     /// Pressing this button as well.
     public static func with(_ button: Int) -> Trigger? {
         switch button { case 2: .withMiddle; case 3: .withButton4; case 4: .withButton5; default: nil }
@@ -295,6 +297,9 @@ public struct AppConfig: Codable, Equatable, Sendable {
     private var pointerMoves: Bool?
     /// Keep the pointer still while a gesture is dragged.
     public var holdsPointer: Bool { get { pointerMoves != true } set { pointerMoves = newValue ? nil : true } }
+    private var guideOff: Bool?
+    /// Holding a button still shows what each direction does.
+    public var showsGestures: Bool { get { guideOff != true } set { guideOff = newValue ? nil : true } }
     private var snapsPointed: Bool?
     /// Snap the window under the pointer instead of the one in front.
     public var snapsUnderPointer: Bool { get { snapsPointed == true } set { snapsPointed = newValue ? true : nil } }
@@ -368,6 +373,7 @@ public struct AppConfig: Codable, Equatable, Sendable {
         let feel = gestures ?? GestureSettings()
         result.timing.drag = feel.dragDistance; result.timing.hold = feel.holdTime; result.timing.doubleClick = feel.doubleClickTime
         result.timing.aimsSnaps = snapPreview
+        result.timing.guide = showsGestures ? max(GestureTiming.guideTime, feel.holdTime) : nil
         if let wheel = result.buttons[2] {
             result.tilts = wheel.filter { Trigger.tilts.contains($0.key) }
             let rest = wheel.filter { !Trigger.tilts.contains($0.key) }

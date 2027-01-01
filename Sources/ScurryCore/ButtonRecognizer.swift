@@ -5,6 +5,10 @@ public struct GestureTiming: Equatable, Sendable {
     public var hold = 0.35, doubleClick = 0.25, drag = 40.0
     /// Dragging to snap a window shows where it will go, and waits for the button to come up.
     public var aimsSnaps = false
+    /// Holding still this long shows what the button can do. nil never does.
+    public var guide: Double?
+    /// Longer than an unhurried click.
+    public static let guideTime = 0.6
     /// How far to drag for each further step of something that repeats, such as volume.
     public static let step = 25.0
     public init() {}
@@ -63,14 +67,18 @@ public struct ButtonRecognizer: Sendable {
     var waiting: Set<Trigger> = []
     let timing: GestureTiming
     var state = State.idle
+    /// Whether there's anything to show in the guide, and whether this press has shown it.
+    private var hasGuide: Bool, guided = false
     public init(available: Set<Trigger>, repeating: Set<Trigger> = [], timing: GestureTiming = GestureTiming()) {
         self.available = available; self.repeating = repeating; self.timing = timing
+        hasGuide = timing.guide != nil && !available.isDisjoint(with: Trigger.guided)
     }
     public init(actions: [Trigger: Action], timing: GestureTiming) {
         var available = Set(actions.keys)
         // Without anything to do, turning the wheel should still scroll.
         if Trigger.wheel.allSatisfy({ (actions[$0] ?? .disabled) == .disabled }) { available.subtract(Trigger.wheel) }
         self.init(available: available, repeating: Set(actions.filter { $0.value.repeats(for: $0.key) }.keys), timing: timing)
+        hasGuide = hasGuide && actions.contains { Trigger.guided.contains($0.key) && $0.value != .disabled }
         if timing.aimsSnaps { waiting = Set(actions.filter { if case .snap = $0.value { Trigger.drags.contains($0.key) } else { false } }.keys) }
     }
 
@@ -80,9 +88,17 @@ public struct ButtonRecognizer: Sendable {
     }
     /// A drag has passed its threshold and the button is still down.
     public var isDragging: Bool { switch state { case .dragged, .stepping, .aiming: true; default: false } }
+    /// Time to show what this button can do. Any gesture, or letting go, ends it.
+    public var isGuiding: Bool { if case .pressed = state { guided } else { false } }
+    /// The way the mouse is being moved while the guide shows, before it's far enough to count.
+    public var leaning: Trigger? {
+        guard isGuiding, case .pressed(_, let x, let y) = state, max(abs(x), abs(y)) >= 10 else { return nil }
+        let sideways = abs(x) >= abs(y)
+        return Self.drag(sideways: sideways, sideways ? x : y)
+    }
     public var deadline: Double? {
         switch state {
-        case .pressed(let since, _, _): available.contains(.hold) ? since + timing.hold : nil
+        case .pressed(let since, _, _): available.contains(.hold) ? since + timing.hold : hasGuide && !guided ? since + (timing.guide ?? 0) : nil
         case .awaitingSecondClick(let until): until
         default: nil
         }
@@ -91,6 +107,7 @@ public struct ButtonRecognizer: Sendable {
     private var click: Output { available.contains(.click) ? .trigger(.click) : .replayClick }
 
     public mutating func down(at time: Double) -> [Output] {
+        guided = false
         if case .awaitingSecondClick(let until) = state {
             if time <= until { state = .consumed; return [.trigger(.doubleClick)] }
             state = .pressed(since: time, dx: 0, dy: 0)
@@ -163,6 +180,8 @@ public struct ButtonRecognizer: Sendable {
     public mutating func up(at time: Double) -> [Output] {
         if case .aiming(_, _, let t) = state { state = .idle; return [.aim(nil)] + (t.map { [.trigger($0)] } ?? []) }
         guard case .pressed = state else { if isDown { state = .idle }; return [] }
+        // Letting go is how you put the guide away, so it shouldn't also click.
+        if guided { state = .idle; return [] }
         if available.contains(.doubleClick) {
             state = .awaitingSecondClick(until: time + timing.doubleClick); return []
         }
@@ -172,6 +191,7 @@ public struct ButtonRecognizer: Sendable {
 
     public mutating func fire(at time: Double) -> [Output] {
         guard let deadline, time >= deadline else { return [] }
+        if isDown, !available.contains(.hold) { guided = true; return [] }
         if isDown { state = .consumed; return [.trigger(.hold)] }
         state = .idle
         return [click]

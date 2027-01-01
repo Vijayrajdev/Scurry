@@ -4,10 +4,11 @@ import SwiftUI
 /// How far to drag, how long to hold and how fast to double-click, with somewhere safe to try them.
 struct GestureFeel: View {
     @EnvironmentObject var model: AppModel
+    @Environment(\.uiScale) private var scale
     var body: some View {
         let feel = Binding(get: { model.config.gestures ?? GestureSettings() }, set: { model.config.gestures = $0 == GestureSettings() ? nil : $0 })
         VStack(alignment: .leading, spacing: 22) {
-            HStack(alignment: .center, spacing: 26) {
+            Beside(alignment: .center, spacing: 26) {
                 VStack(alignment: .leading, spacing: 16) {
                     HStack {
                         Text("Sensitivity").face(.title3.bold())
@@ -22,8 +23,9 @@ struct GestureFeel: View {
                               value: Binding(get: { feel.wrappedValue.doubleClickTime }, set: { feel.wrappedValue.doubleClickTime = ($0 * 20).rounded() / 20 }), range: GestureSettings.doubleClickRange)
                     Text("These apply to every button. If a button has a double-click action, its click waits this long to see if you click again.").face(.callout).foregroundStyle(Color.secondaryText).fixedSize(horizontal: false, vertical: true)
                 }
-                PracticePad().sized(width: 270, height: 230)
+                PracticePad().sized(width: 270, height: 230).frame(maxWidth: scale.isCompact ? .infinity : nil)
             }
+            option("Show a guide when you hold a button", "Hold still for a moment to see what each direction does, and let go to cancel. A button with its own Hold action does that instead.", $model.config.showsGestures)
             option("Keep the pointer still while dragging", "It ends where it started, and moves again when you let go.", $model.config.holdsPointer)
         }.toggleStyle(TrailingSwitchStyle()).card()
     }

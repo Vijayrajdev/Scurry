@@ -21,25 +21,28 @@ struct ButtonsPage: View {
         PageStack {
             PageHeader(title: "Buttons", subtitle: model.scope(profile.wrappedValue, app: "is in front") ?? "Pick a button, then choose what it does.")
             ProfilePicker(profileID: $profileID)
-            HStack(spacing: 8) {
+            Beside(alignment: .center, spacing: scale.isCompact ? 14 : 8) {
+                HStack(spacing: 8) {
                 ForEach(buttons(profile.wrappedValue), id: \.self) { n in
                     Button { select(n) } label: {
                         Text(buttonName(n)).face(.system(size: 14, weight: .bold)).padding(.horizontal, 16 * scale.text).padding(.vertical, 9 * scale.text)
                             .background {
                                 Capsule().fill(.white.opacity(0.09))
-                                if selected == n { Capsule().fill(Theme.accent).matchedGeometryEffect(id: "chip", in: chip) }
+                                if selected == n { Capsule().fill(Theme.fill).matchedGeometryEffect(id: "chip", in: chip) }
                             }.contentShape(Capsule())
                     }.buttonStyle(.plain).accessibilityAddTraits(selected == n ? .isSelected : [])
                 }
                 Button("Find mine", systemImage: "dot.radiowaves.left.and.right") { detecting = true }.buttonStyle(PillButtonStyle())
+                }
                 Spacer(minLength: 0)
                 Picker("My mouse has", selection: Binding(get: { model.config.hasSideButtons }, set: setSideButtons)) {
                     Text("Side buttons").tag(true)
                     Text("Middle button only").tag(false)
-                }.fixedSize()
+                }.fixedSize().accessibilityLabel("My mouse has")
             }.reveal(1)
-            HStack(alignment: .top, spacing: 26 * scale.layout) {
-                MouseStage(button: selected, actions: actions, onSelect: select).sized(width: 330, height: 400).reveal(2)
+            Beside(spacing: 26 * scale.layout) {
+                MouseStage(button: selected, actions: actions, onSelect: select).sized(width: 330, height: scale.isCompact ? 320 : 400)
+                    .frame(maxWidth: scale.isCompact ? .infinity : nil).reveal(2)
                 VStack(alignment: .leading, spacing: 26 * scale.layout) {
                     VStack(alignment: .leading, spacing: 10) {
                         HStack { Text("Click").face(.title3.bold()); Spacer(); HeldKeyPicker(key: $key) }
@@ -243,6 +246,7 @@ struct MouseStage: View {
                         .scaleEffect(active == t && !reduceMotion ? 1.22 : 1)
                         .scaleEffect(action == nil ? 0.4 : 1).opacity(action == nil ? 0 : 1)
                         .position(end).help(action?.title ?? "")
+                        .accessibilityLabel(action.map { "\(t.title): \($0.title)" } ?? "").accessibilityHidden(action == nil)
                 }
                 MouseArt(selected: button, onSelect: onSelect).scaleEffect(0.86 * scale.layout)
                     .offset(x: reduceMotion ? 0 : push.dx * 20, y: reduceMotion ? 0 : push.dy * 16).position(c)
@@ -334,15 +338,17 @@ struct ActionMenu<Content: View>: View {
 enum ActionEditor: String, Identifiable { case key, shortcut, macro, website, text; var id: Self { self } }
 
 struct SheetFrame<Content: View>: View {
-    var title: String
+    var title: String, width: CGFloat = 460
     @ViewBuilder var content: Content
+    @EnvironmentObject private var model: AppModel
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text(title).face(.system(size: 20, weight: .bold))
+            Text(title).face(.system(size: 20, weight: .bold)).accessibilityAddTraits(.isHeader)
             content
         }
-        .padding(24).sized(width: 460).foregroundStyle(.white).tint(Theme.accent).background(Theme.base)
-        .environment(\.uiScale, UIScale())
+        .face(.body).padding(24).sized(width: width).foregroundStyle(.white).tint(Theme.accent).background(Theme.base)
+        .controlSize(model.textSize == .larger ? .extraLarge : model.textSize == .large ? .large : .regular)
+        .environment(\.uiScale, UIScale(zoom: model.textSize.rawValue))
     }
 }
 
@@ -430,7 +436,7 @@ struct ShortcutSheet: View {
                         Button { name = n } label: {
                             HStack { Text(n).lineLimit(1); Spacer(); if n == name { Image(systemName: "checkmark").fontWeight(.bold) } }
                                 .padding(.horizontal, 12).padding(.vertical, 8).contentShape(Rectangle())
-                                .background(n == name ? Theme.accent : .clear, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                                .background(n == name ? Theme.fill : .clear, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
                         }.buttonStyle(.plain).accessibilityAddTraits(n == name ? .isSelected : [])
                     }
                     if found.isEmpty {

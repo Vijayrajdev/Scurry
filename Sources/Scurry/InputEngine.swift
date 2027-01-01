@@ -13,6 +13,11 @@ final class InputEngine: NSObject, @unchecked Sendable {
     var onZoom: ((Bool) -> Void)?
     /// Letting go now would snap here. nil means no longer.
     var onAim: ((SnapPosition?) -> Void)?
+    /// What to show while a button is held still. nil puts it away.
+    var onGuide: ((GestureHint?) -> Void)?
+    private var guide: GestureHint?
+    /// Used instead of the real scrolling settings while the pointer is over a sample.
+    private var trial: ScrollSettings?
     let mice = MouseFinder()
 
     private var runLoop: CFRunLoop!
@@ -107,6 +112,15 @@ final class InputEngine: NSObject, @unchecked Sendable {
         perform { [self] in uninstall(); done.signal() }
         _ = done.wait(timeout: .now() + 0.3)
         CGAssociateMouseAndMouseCursorPosition(1)
+    }
+
+    /// Scrolls everything with these settings until called with nil.
+    func trySettings(_ s: ScrollSettings?) {
+        perform { [self] in
+            guard s != trial else { return }
+            trial = s
+            if scroller.isActive { stopScrolling() }
+        }
     }
 
     /// Reports the next extra button pressed instead of acting on it.
@@ -312,6 +326,7 @@ final class InputEngine: NSObject, @unchecked Sendable {
     private func scheduleDeadline() {
         if let deadlineTimer { CFRunLoopTimerInvalidate(deadlineTimer) }
         deadlineTimer = nil
+        updateGuide()
         guard let next = recognizers.values.compactMap(\.deadline).min() else { return }
         let wait = max(0, next - ProcessInfo.processInfo.systemUptime)
         let timer = CFRunLoopTimerCreateWithHandler(nil, CFAbsoluteTimeGetCurrent() + wait, 0, 0, 0) { [unowned self] _ in
@@ -324,6 +339,17 @@ final class InputEngine: NSObject, @unchecked Sendable {
         }
         deadlineTimer = timer
         CFRunLoopAddTimer(runLoop, timer, .commonModes)
+    }
+
+    /// Every change to a button ends up here, so the guide can't be left behind.
+    private func updateGuide() {
+        var now: GestureHint?
+        if let (button, r) = recognizers.first(where: { $0.value.isGuiding }), let press = presses[button] {
+            now = GestureHint(button: button, actions: press.actions, leaning: r.leaning)
+        }
+        guard now != guide else { return }
+        guide = now
+        onGuide?(now)
     }
 
     // MARK: Scrolling (input thread)
@@ -341,11 +367,12 @@ final class InputEngine: NSObject, @unchecked Sendable {
         let mouse = mice.mouse(for: event)
         findScrolledApp(at: event.location, now)
         if handleWheelGesture(dx: dx, dy: dy, keys: keys, mouse, now) { return false }
-        let profile = settings.scrolling(over: scrollApp, mouse: mouse)
+        var profile = settings.scrolling(over: scrollApp, mouse: mouse)
         if profile.isOff {
             if scroller.isActive { stopScrolling() }
             return true
         }
+        if let trial { profile.scroll = trial }
         // Control + wheel is the system zoom; it needs the original wheel events.
         guard var plan = settings.wheelKeys.plan(held: keys, settings: profile.scroll) else {
             func factor(_ s: ScrollSettings) -> Double { (s.reverse ? -1 : 1) * (s.smooth ? 1 : s.speed) }

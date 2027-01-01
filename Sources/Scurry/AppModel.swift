@@ -11,12 +11,17 @@ import os
     @Published var config: AppConfig { didSet { if config != oldValue { configChanged() } } }
     @Published private(set) var hasPermission = AXIsProcessTrusted()
     @Published private(set) var isRunning = false
-    @Published var isPaused = false { didSet { if isPaused { runner.cancelAll() }; refresh() } }
+    @Published var isPaused = false { didSet { if isPaused { runner.cancelAll() }; updateMice(); refresh() } }
     @Published private(set) var launchesAtLogin = SMAppService.mainApp.status == .enabled
     @Published var message: String?
     @Published var isFullScreen = false
     @Published var showsMenuBarIcon = !UserDefaults.standard.bool(forKey: "hidesMenuBarIcon") {
         didSet { UserDefaults.standard.set(!showsMenuBarIcon, forKey: "hidesMenuBarIcon") }
+    }
+
+    /// How large Scurry's own words and controls are.
+    @Published var textSize = TextSize(rawValue: UserDefaults.standard.double(forKey: "textSize")) ?? .standard {
+        didSet { UserDefaults.standard.set(textSize.rawValue, forKey: "textSize") }
     }
 
     /// True until someone finishes or skips the first-run guide.
@@ -40,6 +45,9 @@ import os
     private let runner: ActionRunner
     private let pointer = PointerSpeed()
     private let outline = SnapOutline()
+    private let guide = GestureGuide()
+    private var watcher: MouseWatcher?
+    private var ticks = 0
     private let store: ConfigStore
     private let data: SavedData
     /// Set once Scurry's data has been removed, so quitting doesn't write it again.
@@ -70,6 +78,9 @@ import os
         engine.onAim = { [runner, practice, outline] position in
             if practice.withLock({ $0 }) == nil || position == nil { runner.aim(position) { outline.show($0) } }
         }
+        engine.onGuide = { [weak self] hint in
+            DispatchQueue.main.async { MainActor.assumeIsolated { if let self { self.guide.show(hint, zoom: self.textSize.rawValue) } } }
+        }
         engine.attachDisplayLink()
         frontmost = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
         pushProfile()
@@ -77,7 +88,8 @@ import os
         observers.append(NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] note in
             let id = (note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)?.bundleIdentifier
-            MainActor.assumeIsolated { self?.frontmost = id; self?.pushProfile() }
+            // System Settings can change the pointer too, so make sure of it after switching apps.
+            MainActor.assumeIsolated { self?.frontmost = id; self?.pushProfile(); self?.updateMice() }
         })
         for name in [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification] {
             observers.append(NSWorkspace.shared.notificationCenter.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
@@ -95,11 +107,16 @@ import os
             forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.engine.attachDisplayLink() }
         })
+        for name in [NSWorkspace.didWakeNotification, NSWorkspace.sessionDidBecomeActiveNotification] {
+            observers.append(NSWorkspace.shared.notificationCenter.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.updateMice() } })
+        }
+        watcher = MouseWatcher { [weak self] in self?.updateMice() }
         // Notices a granted or revoked permission. A tap left behind
         // after permission is revoked can block input, so this check matters for safety.
-        let timer = Timer(timeInterval: 2, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.refresh() } }
+        let timer = Timer(timeInterval: 2, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.tick() } }
         timer.tolerance = 0.5
         RunLoop.main.add(timer, forMode: .common)
+        updateMice()
         refresh()
         updates.isReady = { [weak self] in self?.showsGuide == false }
         updates.start()
@@ -114,12 +131,23 @@ import os
     private func refresh() {
         let trusted = AXIsProcessTrusted()
         if trusted != hasPermission { hasPermission = trusted }
-        if engine.mice.setConnected(pointer.apply(isPaused ? nil : config.pointer(for:))) { engine.forgetButtons() }
         let shouldRun = trusted && !isPaused
         guard shouldRun != isRunning else { engine.refreshWindows(); return }
         engine.setRunning(shouldRun) { [weak self] running in
             Task { @MainActor in if self?.isRunning != running { self?.isRunning = running } }
         }
+    }
+
+    private func tick() {
+        refresh()
+        // macOS says when a mouse comes or goes. This is only in case it ever doesn't.
+        ticks += 1
+        if ticks.isMultiple(of: 30) { updateMice() }
+    }
+
+    /// Sets the pointer for every connected mouse, and lets go of its buttons if one has gone.
+    private func updateMice() {
+        if engine.mice.setConnected(pointer.apply(isPaused ? nil : config.pointer(for:))) { engine.forgetButtons() }
     }
 
     private func pushProfile() {
@@ -133,7 +161,7 @@ import os
 
     private func configChanged() {
         pushProfile()
-        refresh()
+        updateMice()
         saveTask?.cancel()
         saveTask = Task {
             try? await Task.sleep(for: .milliseconds(300))

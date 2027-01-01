@@ -265,7 +265,7 @@ import Testing
     }
     @Test func gestureFeelAndTilts() throws {
         var c = AppConfig()
-        #expect(c.resolved(for: nil).timing == GestureTiming())
+        #expect(c.resolved(for: nil).timing == { var t = GestureTiming(); t.guide = GestureTiming.guideTime; return t }())
         #expect(!String(decoding: try JSONEncoder.pretty.encode(c), as: UTF8.self).contains("gestures"))
         c.gestures = GestureSettings(); c.gestures?.dragDistance = 80; c.gestures?.holdTime = 0.6; c.gestures?.doubleClickTime = 0.4
         c.defaultProfile.mappings.append(Mapping(button: 2, trigger: .tiltLeft, action: .system(.back)))
@@ -639,5 +639,100 @@ import Testing
         _ = r.up(at: 1); #expect(!r.isDragging)
         _ = r.down(at: 2); _ = r.moved(dx: 0, dy: -50); #expect(r.isDragging)
         _ = r.up(at: 3); _ = r.down(at: 4); _ = r.fire(at: 4.4); #expect(r.isDown && !r.isDragging)
+    }
+}
+
+@Suite struct GestureGuideTests {
+    private func recognizer(_ actions: [Trigger: Action], guide: Double? = 0.6) -> ButtonRecognizer {
+        var t = GestureTiming(); t.guide = guide
+        return ButtonRecognizer(actions: actions, timing: t)
+    }
+    private let usual: [Trigger: Action] = [.click: .system(.back), .dragLeft: .system(.forward), .dragRight: .system(.back)]
+
+    @Test func holdingStillShowsItAndLettingGoDoesNothing() {
+        var r = recognizer(usual)
+        _ = r.down(at: 0)
+        #expect(r.deadline == 0.6 && !r.isGuiding)
+        #expect(r.fire(at: 0.6) == [] && r.isGuiding && r.deadline == nil)
+        #expect(r.up(at: 2) == [] && r.isIdle && !r.isGuiding)
+        // The next press is an ordinary one again.
+        _ = r.down(at: 3)
+        #expect(r.up(at: 3.1) == [.trigger(.click)])
+    }
+    @Test func aQuickClickNeverShowsIt() {
+        var r = recognizer(usual)
+        _ = r.down(at: 0)
+        #expect(r.up(at: 0.3) == [.trigger(.click)] && !r.isGuiding)
+    }
+    @Test func draggingFromItStillWorks() {
+        var r = recognizer(usual)
+        _ = r.down(at: 0); _ = r.fire(at: 0.6)
+        #expect(r.leaning == nil)
+        #expect(r.moved(dx: -15, dy: 3) == [] && r.leaning == .dragLeft && r.isGuiding)
+        #expect(r.moved(dx: -30, dy: 0) == [.trigger(.dragLeft)] && !r.isGuiding && r.leaning == nil)
+    }
+    @Test func turningTheWheelEndsIt() {
+        var r = recognizer([.scrollUp: .system(.volumeUp)])
+        _ = r.down(at: 0); _ = r.fire(at: 0.6)
+        #expect(r.scrolled(1, at: 1) == [.trigger(.scrollUp)] && !r.isGuiding)
+    }
+    @Test func aHoldActionGoesFirst() {
+        var r = recognizer(usual.merging([.hold: .system(.mute)]) { $1 })
+        _ = r.down(at: 0)
+        #expect(r.fire(at: 0.35) == [.trigger(.hold)] && !r.isGuiding)
+    }
+    @Test func nothingToShowMeansNoGuide() {
+        for actions in [[.click: .system(.back)], [.click: .system(.back), .dragLeft: .disabled]] as [[Trigger: Action]] {
+            var r = recognizer(actions)
+            _ = r.down(at: 0)
+            #expect(r.deadline == nil)
+        }
+        var off = recognizer(usual, guide: nil)
+        _ = off.down(at: 0)
+        #expect(off.deadline == nil)
+    }
+    @Test func settingIsOnUnlessTurnedOff() throws {
+        var c = AppConfig()
+        #expect(c.showsGestures && c.resolved(for: nil).timing.guide == 0.6)
+        c.showsGestures = false
+        let back = try JSONDecoder().decode(AppConfig.self, from: JSONEncoder().encode(c))
+        #expect(!back.showsGestures && back.resolved(for: nil).timing.guide == nil)
+        #expect(c.differences(from: AppConfig()) == [.gestures])
+    }
+}
+
+@Suite struct FeelFinderTests {
+    private func run(_ answers: [FeelFinder.Answer], swaps: [Bool] = [], from s: ScrollSettings = ScrollSettings()) -> ScrollSettings {
+        var f = FeelFinder(from: s, swaps: swaps)
+        for a in answers { f.answer(a) }
+        #expect(f.isDone)
+        return f.settings
+    }
+    @Test func followsTheAnswers() {
+        let low = run([.first, .first, .first, .first, .first]), high = run(Array(repeating: .second, count: 5))
+        #expect(low.smoothness < 0.2 && low.speed < 0.7 && !low.adaptive)
+        #expect(high.smoothness > 0.8 && high.speed > 1.5 && high.adaptive)
+        let same = run(Array(repeating: .same, count: 5))
+        #expect(same.smoothness == 0.5 && same.speed == 1 && same.adaptive)
+    }
+    @Test func swappingSidesDoesNotChangeTheResult() {
+        #expect(run([.first, .second, .first, .second, .first]) == run([.second, .first, .second, .first, .second], swaps: Array(repeating: true, count: 5)))
+    }
+    @Test func samplesDifferInOneQualityOnly() {
+        var f = FeelFinder(from: ScrollSettings())
+        while let q = f.quality {
+            let (a, b) = f.samples
+            #expect((a.smoothness != b.smoothness) == (q == .glide))
+            #expect((a.speed != b.speed) == (q == .speed))
+            #expect((a.adaptive != b.adaptive) == (q == .adaptive))
+            f.answer(.second)
+        }
+        f.answer(.first)
+        #expect(f.round == FeelFinder.rounds)
+    }
+    @Test func keepsTheOtherChoices() {
+        var s = ScrollSettings(); s.reverse = true; s.edgeBounce = false; s.smooth = false; s.hasOwnSideways = true
+        let r = run(Array(repeating: .first, count: 5), from: s)
+        #expect(r.reverse && !r.edgeBounce && r.smooth && r.sideways == s.sideways)
     }
 }

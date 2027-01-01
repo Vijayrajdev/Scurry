@@ -8,6 +8,8 @@ enum Page: String, CaseIterable, Identifiable {
     static let main: [Page] = [.home, .buttons, .scrolling, .pointer, .apps]
     /// In the footer.
     static let more: [Page] = [.privacy, .support, .author]
+    /// Its key in the View menu, with Command.
+    var number: Int { (Self.main + Self.more).firstIndex(of: self)! + 1 }
     var symbol: String {
         switch self {
         case .home: "house.fill"
@@ -29,18 +31,21 @@ struct RootView: View {
     @Local var selectedButton = 3
     @Namespace private var pill
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
-        GeometryReader { g in layout(UIScale(window: g.size)) }.ignoresSafeArea()
+        GeometryReader { g in layout(UIScale(window: g.size, zoom: model.textSize.rawValue)) }.ignoresSafeArea()
+            // Colours follow this setting, and are only chosen when something is drawn.
+            .id(contrast)
     }
 
     private func layout(_ scale: UIScale) -> some View {
-        let k = scale.layout
+        let k = scale.layout, side = scale.isCompact ? 26 * k : 40 * k
         return VStack(spacing: 0) {
             if model.showsGuide { GuideView() } else {
             navbar(scale.text)
             ScrollView {
-                content.padding(.init(top: 26 * k, leading: 40 * k, bottom: 30 * k, trailing: 40 * k))
+                content.padding(.init(top: 26 * k, leading: side, bottom: 30 * k, trailing: side))
                     .frame(maxWidth: 1000 * k, alignment: .topLeading).frame(maxWidth: .infinity)
             }
             .mask { edgeFade }
@@ -52,7 +57,7 @@ struct RootView: View {
         .foregroundStyle(.white)
         .tint(Theme.accent)
         .face(.body)
-        .controlSize(k > 1.2 ? .large : .regular)
+        .controlSize(scale.zoom > 1.3 ? .extraLarge : k >= 1.2 ? .large : .regular)
         .background(backdrop(k))
         .environment(\.uiScale, scale)
         .onChange(of: model.requestedPage) { _, p in if let p { page = p; model.requestedPage = nil } }
@@ -95,11 +100,11 @@ struct RootView: View {
                     }
                     .face(.system(size: 13, weight: .bold))
                     .padding(.horizontal, 13 * k).frame(height: 30 * k)
-                    .background { if page == p { Capsule().fill(Theme.accent).matchedGeometryEffect(id: "pill", in: pill) } }
+                    .background { if page == p { Capsule().fill(Theme.fill).matchedGeometryEffect(id: "pill", in: pill) } }
                     .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
-                .accessibilityAddTraits(page == p ? .isSelected : [])
+                .accessibilityAddTraits(page == p ? .isSelected : []).help("\(p.rawValue), ⌘\(p.number)")
             }
         }
         .padding(4)
@@ -153,7 +158,7 @@ struct MousePicker: View {
             Picker("Mouse", selection: $model.editedMouse) {
                 Text("Every mouse").tag(MouseID?.none)
                 ForEach(model.config.mice, id: \.mouse) { Text($0.name).tag(MouseID?.some($0.mouse)) }
-            }.fixedSize()
+            }.fixedSize().accessibilityLabel("Mouse")
         }
     }
 }
@@ -177,7 +182,7 @@ struct ProfilePicker: View {
                     Picker("Settings for", selection: $profileID) {
                         Text("All apps").tag(UUID?.none)
                         ForEach(model.config.appProfiles) { Text($0.name).tag(UUID?.some($0.id)) }
-                    }.fixedSize()
+                    }.fixedSize().accessibilityLabel("Settings for")
                 }
                 MousePicker()
             }

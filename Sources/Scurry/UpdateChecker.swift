@@ -146,7 +146,7 @@ struct VersionLabel: View {
         if let v = updates.newer {
             Link(destination: Links.download) {
                 Label("Get \(v.description)", systemImage: "arrow.down.circle.fill").fontWeight(.bold).foregroundStyle(.white)
-                    .padding(.horizontal, 10).padding(.vertical, 4).background(Theme.accent, in: Capsule()).contentShape(Capsule())
+                    .padding(.horizontal, 10).padding(.vertical, 4).background(Theme.fill, in: Capsule()).contentShape(Capsule())
             }.buttonStyle(.plain).help("You have \(UpdateChecker.current). Opens Scurry's download page.")
         } else {
             Text("Version \(UpdateChecker.current)").foregroundStyle(Color.secondaryText)

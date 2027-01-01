@@ -9,6 +9,7 @@ import SwiftUI
     private var iconSetting: AnyCancellable?
     private var iconState: AnyCancellable?
     private var updateState: AnyCancellable?
+    private var sizeSetting: AnyCancellable?
     private var panel: PanelWindow?
     private var panelClosed = Date.distantPast
 
@@ -30,6 +31,7 @@ import SwiftUI
         iconState = model.objectWillChange.receive(on: DispatchQueue.main).sink { [weak self] _ in self?.updateIcon() }
         updateState = model.updates.$newer.receive(on: DispatchQueue.main).sink { [weak self] _ in self?.updateIcon() }
         iconSetting = model.$showsMenuBarIcon.sink { [weak self] in self?.statusItem.isVisible = $0 }
+        sizeSetting = model.$textSize.dropFirst().sink { [weak self] in self?.fitWindow($0) }
         // Without an icon, opening Scurry yourself has to show something. Opening at login stays quiet.
         let atLogin = NSAppleEventManager.shared().currentAppleEvent?.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem
         if model.status == .needsPermission || model.showsGuide || (!model.showsMenuBarIcon && !atLogin) { showWindow() }
@@ -78,12 +80,13 @@ import SwiftUI
         if let panel { panel.dismiss(); return }
         // The click that dismissed the panel also lands here.
         guard Date().timeIntervalSince(panelClosed) > 0.25 else { return }
+        let zoom = model.textSize.rawValue
         let content = MenuPanel { [weak self] page in
             self?.panel?.dismiss()
             if let page { self?.model.requestedPage = page }
             self?.showWindow()
-        }.environmentObject(model)
-        let p = PanelWindow(size: MenuPanel.size, content: content) { [weak self] in
+        }.environmentObject(model).environment(\.uiScale, UIScale(zoom: zoom))
+        let p = PanelWindow(size: NSSize(width: MenuPanel.size.width * zoom, height: MenuPanel.size.height * zoom), content: content) { [weak self] in
             guard let self else { return }
             panel = nil; panelClosed = Date()
             if window == nil { model.playedEntrance = false }
@@ -130,15 +133,37 @@ import SwiftUI
             w.isReleasedWhenClosed = false
             w.appearance = NSAppearance(named: .darkAqua)
             w.backgroundColor = NSColor(Theme.base)
-            w.contentMinSize = NSSize(width: 1000, height: 660)
-            w.contentView = NSHostingView(rootView: RootView().environmentObject(model))
+            w.contentMinSize = model.textSize.smallestWindow
+            let host = NSHostingView(rootView: RootView().environmentObject(model))
+            // The window decides its own size.
+            host.sizingOptions = []
+            w.contentView = host
             w.delegate = self
+            // Smaller Macs, and large text, don't always have room for the usual size.
+            if let room = NSScreen.main?.visibleFrame.size {
+                w.setContentSize(NSSize(width: max(min(1120, room.width - 40), w.contentMinSize.width), height: max(min(805, room.height - 40), w.contentMinSize.height)))
+            }
             w.center()
             window = w
         }
         NSApp.setActivationPolicy(.regular)
         window?.makeKeyAndOrderFront(nil)
         NSApp.activate()
+    }
+
+    /// Larger text needs a larger window to stay readable.
+    private func fitWindow(_ size: TextSize) {
+        guard let w = window else { return }
+        w.contentMinSize = size.smallestWindow
+        guard !model.isFullScreen, let now = w.contentView?.frame.size, now.width < w.contentMinSize.width || now.height < w.contentMinSize.height else { return }
+        w.setContentSize(NSSize(width: max(now.width, w.contentMinSize.width), height: max(now.height, w.contentMinSize.height)))
+        if let area = w.screen?.visibleFrame { w.setFrameOrigin(NSPoint(x: max(area.minX, min(w.frame.minX, area.maxX - w.frame.width)), y: max(area.minY, min(w.frame.minY, area.maxY - w.frame.height)))) }
+    }
+
+    @objc private func showPage(_ item: NSMenuItem) {
+        guard !model.showsGuide, let page = Page.allCases.first(where: { $0.number == item.tag }) else { return }
+        model.requestedPage = page
+        showWindow()
     }
 
     func windowWillEnterFullScreen(_ notification: Notification) { setFullScreen(true) }
@@ -152,6 +177,7 @@ import SwiftUI
     /// Dropping the window frees its views, so the app costs almost nothing in the background.
     func windowWillClose(_ notification: Notification) {
         model.engine.captureNextButton(nil)
+        model.engine.trySettings(nil)
         model.practise(nil)
         window = nil
         model.isFullScreen = false
@@ -170,7 +196,14 @@ import SwiftUI
         submenu("Edit", [("Undo", Selector(("undo:")), "z"), ("Cut", #selector(NSText.cut(_:)), "x"), ("Copy", #selector(NSText.copy(_:)), "c"),
                          ("Paste", #selector(NSText.paste(_:)), "v"), ("Select All", #selector(NSText.selectAll(_:)), "a")])
         submenu("View", [("Enter or Exit Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f")])
-        main.items.last?.submenu?.items.first?.keyEquivalentModifierMask = [.command, .control]
+        if let view = main.items.last?.submenu {
+            view.items.first?.keyEquivalentModifierMask = [.command, .control]
+            view.addItem(.separator())
+            for p in Page.main + Page.more {
+                let item = view.addItem(withTitle: p.rawValue, action: #selector(showPage(_:)), keyEquivalent: "\(p.number)")
+                item.target = self; item.tag = p.number
+            }
+        }
         submenu("Window", [("Close", #selector(NSWindow.performClose(_:)), "w"), ("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m")])
         return main
     }

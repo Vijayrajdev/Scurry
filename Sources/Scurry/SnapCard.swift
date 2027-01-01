@@ -11,7 +11,7 @@ struct SnapCard: View {
             option("Show where the window will land", "Drag to see an outline, and let go to snap. Drag back to cancel.", $model.config.snapPreview)
             option("Change size when you snap again", "Repeat a half to get two thirds, then one third.", $model.config.snapCycles)
             SliderRow(title: model.config.snapGap == 0 ? "Space around windows, none" : "Space around windows, \(Int(model.config.snapGap)) points", low: "None", high: "Wide",
-                      value: Binding(get: { model.config.snapGap }, set: { model.config.snapGap = ($0 / 2).rounded() * 2 }), range: 0...40)
+                      value: Binding(get: { model.config.snapGap }, set: { model.config.snapGap = ($0 / 2).rounded() * 2 }), range: 0...40, spoken: { "\(Int($0)) points" })
         }.toggleStyle(TrailingSwitchStyle()).card()
     }
 }
