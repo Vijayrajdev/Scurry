@@ -34,5 +34,7 @@ public enum Navigation: Hashable, Sendable {
         "com.apple.mail": Navigation.none,
         "com.apple.Notes": Navigation.none,
         "com.apple.reminders": Navigation.none,
+        // And here they change the size of the text.
+        "com.microsoft.Word": Navigation.none,
     ]
 }

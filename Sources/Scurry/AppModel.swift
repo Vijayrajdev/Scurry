@@ -89,7 +89,7 @@ import os
             forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main) { [engine] _ in engine.refreshWindows() })
         // The button could come up while nobody is looking, so never leave the pointer held.
         for name in [NSWorkspace.willSleepNotification, NSWorkspace.screensDidSleepNotification, NSWorkspace.sessionDidResignActiveNotification] {
-            observers.append(NSWorkspace.shared.notificationCenter.addObserver(forName: name, object: nil, queue: .main) { [engine] _ in engine.releasePointer() })
+            observers.append(NSWorkspace.shared.notificationCenter.addObserver(forName: name, object: nil, queue: .main) { [engine] _ in engine.forgetButtons() })
         }
         observers.append(NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
@@ -114,7 +114,7 @@ import os
     private func refresh() {
         let trusted = AXIsProcessTrusted()
         if trusted != hasPermission { hasPermission = trusted }
-        engine.mice.setConnected(pointer.apply(isPaused ? nil : config.pointer(for:)))
+        if engine.mice.setConnected(pointer.apply(isPaused ? nil : config.pointer(for:))) { engine.forgetButtons() }
         let shouldRun = trusted && !isPaused
         guard shouldRun != isRunning else { engine.refreshWindows(); return }
         engine.setRunning(shouldRun) { [weak self] running in

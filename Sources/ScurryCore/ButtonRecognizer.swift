@@ -178,6 +178,21 @@ public struct ButtonRecognizer: Sendable {
     }
 }
 
+/// Notices buttons that came up without an event, for example because the mouse was unplugged.
+public struct LostButtons: Sendable {
+    /// Held buttons that macOS has also reported as down. It may never do so for a mouse that other software stands in for,
+    /// so its word only counts once it has.
+    private var confirmed: Set<Int> = []
+    public init() {}
+
+    /// `held`: what Scurry thinks is down. `isDown`: what macOS says. Returns the ones that came up.
+    public mutating func check(_ held: Set<Int>, isDown: (Int) -> Bool) -> Set<Int> {
+        let down = held.filter(isDown), gone = confirmed.intersection(held).subtracting(down)
+        confirmed = down
+        return gone
+    }
+}
+
 /// Tilting the wheel sideways, which most mice report as sideways scrolling.
 public struct TiltRecognizer: Sendable {
     private var steps = WheelSteps()

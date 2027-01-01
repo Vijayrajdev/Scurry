@@ -6,7 +6,7 @@ import os
 /// Works out which mouse sent an event. macOS marks each one with the sender's number, though Apple doesn't document that,
 /// so if the mark is missing and only one mouse is connected, it must be that one.
 final class MouseFinder: @unchecked Sendable {
-    private struct State { var known: [UInt64: MouseID?] = [:], only: MouseID?, connected = 0, last: MouseID?, isBlind = false }
+    private struct State { var known: [UInt64: MouseID?] = [:], only: MouseID?, connected = 0, ids: Set<UInt64> = [], last: MouseID?, isBlind = false }
     private let state = OSAllocatedUnfairLock(initialState: State())
     private let queue = DispatchQueue(label: "Scurry mice", qos: .userInitiated)
     private static let sender = CGEventField(rawValue: 87)
@@ -28,12 +28,15 @@ final class MouseFinder: @unchecked Sendable {
         return mouse
     }
 
-    func setConnected(_ mice: [UInt64: MouseID]) {
-        let models = Set(mice.values)
-        state.withLock { s in
+    /// Returns true if a mouse has gone since last time.
+    @discardableResult func setConnected(_ mice: [UInt64: MouseID]) -> Bool {
+        let models = Set(mice.values), ids = Set(mice.keys)
+        return state.withLock { s in
+            defer { s.ids = ids }
             for (id, m) in mice { s.known[id] = m }
             s.only = models.count == 1 ? models.first : nil
             s.connected = models.count
+            return !s.ids.isSubset(of: ids)
         }
     }
 

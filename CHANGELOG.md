@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.5.1 (1 January 2027)
+
+**Fixed**
+- The wheel no longer gets stuck changing the volume, or doing whatever else you chose, if a mouse is unplugged or the Mac goes to sleep while you hold a button.
+- Back and Forward no longer change the text size in Microsoft Word. They do nothing there now.
+
 ## 2.5.0 (1 January 2027)
 
 **New**

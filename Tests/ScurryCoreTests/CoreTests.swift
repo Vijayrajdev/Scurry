@@ -374,7 +374,7 @@ import Testing
     @Test func backAndForwardByApp() {
         #expect(Navigation.style(for: "com.google.Chrome") == .mouseButtons)
         #expect(Navigation.style(for: "com.microsoft.VSCode") == Navigation.editor)
-        #expect(Navigation.style(for: "com.apple.Notes") == Navigation.none)
+        for app in ["com.apple.Notes", "com.microsoft.Word"] { #expect(Navigation.style(for: app) == Navigation.none) }
         for app in ["com.apple.Safari", "com.apple.finder", "unknown", nil] { #expect(Navigation.style(for: app) == Navigation.brackets) }
     }
 }
@@ -568,6 +568,27 @@ import Testing
         #expect(s.actions(for: 3, held: [], over: "blender") == nil && s.actions(for: 4, held: [], over: "blender") != nil)
         #expect(s.actions(for: 4, held: [], over: "off") == nil && s.actions(for: 3, held: [], over: "front") != nil)
         #expect(!AppConfig().inputSettings(front: nil, flipped: true).scrollingNeedsApp)
+    }
+}
+
+@Suite struct LostButtonsTests {
+    @Test func noticesAButtonThatCameUpUnseen() {
+        var l = LostButtons()
+        #expect(l.check([3, 4]) { _ in true } == [])
+        #expect(l.check([3, 4]) { $0 == 4 } == [3])
+        #expect(l.check([4]) { _ in false } == [4])
+    }
+    @Test func believesMacOSOnlyOnceItHasSeenTheButton() {
+        var l = LostButtons()
+        for _ in 0..<3 { #expect(l.check([3]) { _ in false } == []) }
+        #expect(l.check([3]) { _ in true } == [])
+        #expect(l.check([3]) { _ in false } == [3])
+    }
+    @Test func aNewPressStartsAgain() {
+        var l = LostButtons()
+        _ = l.check([3]) { _ in true }
+        #expect(l.check([]) { _ in false } == [])
+        #expect(l.check([3]) { _ in false } == [])
     }
 }
 

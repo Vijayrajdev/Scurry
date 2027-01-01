@@ -24,6 +24,7 @@ final class InputEngine: NSObject, @unchecked Sendable {
     /// What each held button does, settled when it's pressed so that changing app halfway makes no difference.
     private struct Press { var actions: [Trigger: Action], held: ModifierSet, holdsPointer = false }
     private var presses: [Int: Press] = [:]
+    private var lost = LostButtons()
     private var pointerTimer: CFRunLoopTimer?
     private let pointer = PointerHold(lock: { point in
         CGWarpMouseCursorPosition(point)
@@ -97,8 +98,8 @@ final class InputEngine: NSObject, @unchecked Sendable {
     /// Windows move without telling us, so look again now and then.
     func refreshWindows() { perform { [self] in if tap != nil, settings.scrollingNeedsApp { windows.refresh() } } }
 
-    /// Lets the pointer move again, whatever is going on.
-    func releasePointer() { perform { [self] in freePointer() } }
+    /// For when a button may come up without Scurry hearing of it: the Mac sleeps, or a mouse is unplugged.
+    func forgetButtons() { perform { [self] in forgetPresses() } }
 
     /// For quitting: hands the mouse back before returning, even if the input thread is busy.
     func shutDown() {
@@ -154,9 +155,8 @@ final class InputEngine: NSObject, @unchecked Sendable {
         if let tap { CGEvent.tapEnable(tap: tap, enable: false); CFMachPortInvalidate(tap) }
         if let tapSource { CFRunLoopRemoveSource(runLoop, tapSource, .commonModes) }
         tap = nil; tapSource = nil
-        if recognizers.values.contains(where: \.isDragging) { onAim?(nil) }
+        forgetPresses()
         recognizers = [:]; presses = [:]; capture = nil
-        freePointer()
         scheduleDeadline()
         stopScrolling()
     }
@@ -169,8 +169,8 @@ final class InputEngine: NSObject, @unchecked Sendable {
     /// Returns false to swallow the event.
     private func handle(_ type: CGEventType, _ event: CGEvent) -> Bool {
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
-            // The button may have come up unseen.
-            freePointer()
+            // A button may have come up unseen.
+            forgetPresses()
             if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
             return true
         }
@@ -181,6 +181,7 @@ final class InputEngine: NSObject, @unchecked Sendable {
         let now = ProcessInfo.processInfo.systemUptime
         switch type {
         case .otherMouseDown:
+            checkPresses()
             if let capture {
                 self.capture = nil
                 swallowPress(button)
@@ -209,6 +210,7 @@ final class InputEngine: NSObject, @unchecked Sendable {
             }
             pointer.pressed(at: event.location)
             apply(recognizers[button]!.down(at: now), button)
+            checkPresses()
         case .otherMouseUp:
             guard recognizers[button] != nil else { return true }
             presses[button]?.holdsPointer = false
@@ -225,6 +227,27 @@ final class InputEngine: NSObject, @unchecked Sendable {
         }
         scheduleDeadline()
         return false
+    }
+
+    /// Lets go of every button held down, without doing anything. A click waiting to become a double-click still counts.
+    private func forgetPresses() {
+        for (button, r) in recognizers where r.isDown { forget(button) }
+        freePointer()
+        scheduleDeadline()
+    }
+    private func forget(_ button: Int) {
+        if recognizers[button]?.isDragging == true { onAim?(nil) }
+        recognizers[button] = nil; presses[button] = nil
+    }
+
+    /// Forgets buttons that came up unseen, which would otherwise keep the wheel for themselves.
+    private func checkPresses() {
+        let held = Set(recognizers.filter { $0.value.isDown }.keys)
+        let gone = lost.check(held) { CGMouseButton(rawValue: UInt32($0)).map { CGEventSource.buttonState(.hidSystemState, button: $0) } ?? false }
+        guard !gone.isEmpty else { return }
+        gone.forEach(forget)
+        freePointer()
+        scheduleDeadline()
     }
 
     /// Hides this press from apps, including the button coming up again.
@@ -409,6 +432,7 @@ final class InputEngine: NSObject, @unchecked Sendable {
     /// Turning the wheel while a button is held, or tilting it. Returns true if that was a gesture and not scrolling.
     private func handleWheelGesture(dx: Double, dy: Double, keys: ModifierSet, _ mouse: MouseID?, _ now: Double) -> Bool {
         let way = settings.flipped ? -1.0 : 1.0
+        if !recognizers.isEmpty { checkPresses() }
         if dy != 0 {
             for held in Array(recognizers.keys) {
                 guard let outputs = recognizers[held]!.scrolled(dy * way, at: now) else { continue }
