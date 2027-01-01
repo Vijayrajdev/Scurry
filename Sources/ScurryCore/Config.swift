@@ -34,7 +34,12 @@ public enum Action: Codable, Hashable, Sendable {
     case key(KeyCombo)
     case system(SystemAction)
     case snap(SnapPosition)
-    case openApp(path: String)
+    /// The identifier finds the app again if it moves. The path is for apps without one.
+    case openApp(path: String, bundleID: String? = nil)
+    /// A file or folder.
+    case openFile(path: String)
+    case openWebsite(String)
+    case typeText(String)
     case shortcut(name: String)
     case macro([MacroStep])
 
@@ -89,6 +94,22 @@ public struct ScrollSettings: Codable, Hashable, Sendable {
     public var adaptive = true
     /// Report motion like a Magic Mouse, so pages stretch at the edge and pull to refresh works.
     public var edgeBounce = true
+    /// Sideways scrolling's own feel. nil means the same as up and down.
+    public var sideways: Sideways?
+    public struct Sideways: Codable, Hashable, Sendable {
+        public var reverse: Bool, speed: Double, smoothness: Double
+    }
+    public var hasOwnSideways: Bool {
+        get { sideways != nil }
+        set { sideways = newValue ? sideways ?? Sideways(reverse: reverse, speed: speed, smoothness: smoothness) : nil }
+    }
+    /// The settings for one direction, as if it were the only one.
+    public func going(sideways isSideways: Bool) -> ScrollSettings {
+        guard isSideways, let x = sideways else { return self }
+        var s = self
+        s.reverse = x.reverse; s.speed = x.speed; s.smoothness = x.smoothness
+        return s
+    }
     public init() {}
     public init(speed: Double, smoothness: Double, adaptive: Bool) {
         self.speed = speed; self.smoothness = smoothness; self.adaptive = adaptive
@@ -102,6 +123,7 @@ public struct ScrollSettings: Codable, Hashable, Sendable {
         smoothness = try c.decodeIfPresent(Double.self, forKey: .smoothness) ?? 0.55
         adaptive = try c.decodeIfPresent(Bool.self, forKey: .adaptive) ?? true
         edgeBounce = try c.decodeIfPresent(Bool.self, forKey: .edgeBounce) ?? true
+        sideways = try c.decodeIfPresent(Sideways.self, forKey: .sideways)
         // Files from before presets existed: move the untouched old default to the new one.
         if !c.contains(.adaptive), smoothness == 0.4 { smoothness = 0.55 }
     }
@@ -117,8 +139,8 @@ public enum ScrollPreset: String, CaseIterable, Sendable {
         case .fast: ScrollSettings(speed: 2, smoothness: 0.6, adaptive: true)
         }
     }
-    /// Keeps the wheel direction and edge bounce, which are separate choices.
-    public func applied(to old: ScrollSettings) -> ScrollSettings { var s = settings; s.reverse = old.reverse; s.edgeBounce = old.edgeBounce; return s }
+    /// Keeps the wheel direction, edge bounce and sideways scrolling, which are separate choices.
+    public func applied(to old: ScrollSettings) -> ScrollSettings { var s = settings; s.reverse = old.reverse; s.edgeBounce = old.edgeBounce; s.sideways = old.sideways; return s }
     public static func matching(_ s: ScrollSettings) -> ScrollPreset? { allCases.first { $0.applied(to: s) == s } }
 }
 
@@ -187,6 +209,10 @@ public struct Profile: Codable, Hashable, Identifiable, Sendable {
     public var name: String
     /// nil for the default profile.
     public var bundleID: String?
+    /// nil for every mouse.
+    public var mouse: MouseID?
+    /// Nothing below it to fall back on.
+    public var isBase: Bool { bundleID == nil && mouse == nil }
     /// nil means "same as default".
     public var scroll: ScrollSettings?
     public var mappings: [Mapping]
@@ -272,6 +298,23 @@ public struct AppConfig: Codable, Equatable, Sendable {
     private var snapsPointed: Bool?
     /// Snap the window under the pointer instead of the one in front.
     public var snapsUnderPointer: Bool { get { snapsPointed == true } set { snapsPointed = newValue ? true : nil } }
+    /// Space around snapped windows, in points.
+    public var snapGap: Double { get { gap ?? 0 } set { gap = newValue.isFinite && newValue > 0 ? min(newValue, 40) : nil } }
+    private var gap: Double?
+    /// Snapping to a half again changes its size.
+    public var snapCycles: Bool { get { cyclesOff != true } set { cyclesOff = newValue ? nil : true } }
+    private var cyclesOff: Bool?
+    /// Show where a window will land, and snap it when the button comes up.
+    public var snapPreview: Bool { get { previews == true } set { previews = newValue ? true : nil } }
+    private var previews: Bool?
+    /// Pointer acceleration. nil leaves the choice to System Settings.
+    public var acceleration: Bool?
+    private var ownMice: [MouseSettings]?
+    /// Mice with settings of their own.
+    public var mice: [MouseSettings] { get { ownMice ?? [] } set { ownMice = newValue.isEmpty ? nil : newValue } }
+    private var byMouse: [Profile]?
+    /// Buttons and scrolling for one mouse, in every app or in one.
+    public var mouseProfiles: [Profile] { get { byMouse ?? [] } set { byMouse = newValue.isEmpty ? nil : newValue } }
     /// True for a mouse whose only extra button is the wheel. Optional, so older files still load.
     public private(set) var middleOnly: Bool?
     public var hasSideButtons: Bool { middleOnly != true }
@@ -300,25 +343,31 @@ public struct AppConfig: Codable, Equatable, Sendable {
         ])
     }
 
-    /// App mappings override default ones with the same button and trigger; everything else is inherited.
-    public func resolved(for bundleID: String?) -> ResolvedProfile {
+    /// The most particular settings win, button by button and trigger by trigger. Everything else is inherited.
+    /// `scrollsByItself` leaves smoothing to an app, unless it has scrolling settings of its own.
+    public func resolved(for bundleID: String?, mouse: MouseID? = nil, scrollsByItself: Bool = false) -> ResolvedProfile {
+        let chain = chain(app: bundleID, mouse: mouse)
+        if chain.contains(where: \.isOff) { return .off }
         var result = ResolvedProfile()
-        result.scroll = defaultProfile.scroll ?? ScrollSettings()
-        let app = bundleID.flatMap { id in appProfiles.first { $0.bundleID == id } }
-        if app?.isOff == true { return .off }
-        if let scroll = app?.scroll { result.scroll = scroll }
-        for m in defaultProfile.mappings + (app?.mappings ?? []) where m.button >= 2 {
-            if m.held.isEmpty { result.buttons[m.button, default: [:]][m.trigger] = m.action }
-            else { result.layers[m.held, default: [:]][m.button, default: [:]][m.trigger] = m.action }
+        for p in chain {
+            if let scroll = p.scroll { result.scroll = scroll }
+            for button in Set(p.mappings.map(\.button)) where button >= 2 {
+                // Settled by whoever mentions the button last.
+                result.leavesAlone.remove(button)
+                guard p.usesNormally(button) else { continue }
+                result.leavesAlone.insert(button)
+                result.buttons[button] = nil
+                for held in Array(result.layers.keys) { result.layers[held]?[button] = nil }
+            }
+            for m in p.mappings where m.button >= 2 && !result.leavesAlone.contains(m.button) {
+                if m.held.isEmpty { result.buttons[m.button, default: [:]][m.trigger] = m.action }
+                else { result.layers[m.held, default: [:]][m.button, default: [:]][m.trigger] = m.action }
+            }
         }
+        if scrollsByItself, !chain.contains(where: { $0.bundleID != nil && $0.scroll != nil }) { result.scroll.smooth = false }
         let feel = gestures ?? GestureSettings()
         result.timing.drag = feel.dragDistance; result.timing.hold = feel.holdTime; result.timing.doubleClick = feel.doubleClickTime
-        let mine = app ?? defaultProfile
-        result.leavesAlone = Set(mine.mappings.map(\.button).filter(mine.usesNormally))
-        for button in result.leavesAlone {
-            result.buttons[button] = nil
-            for held in Array(result.layers.keys) { result.layers[held]?[button] = nil }
-        }
+        result.timing.aimsSnaps = snapPreview
         if let wheel = result.buttons[2] {
             result.tilts = wheel.filter { Trigger.tilts.contains($0.key) }
             let rest = wheel.filter { !Trigger.tilts.contains($0.key) }
@@ -343,15 +392,17 @@ public struct ConfigStore {
     }
 
     public func save(_ config: AppConfig) throws {
+        keepVersion(always: false)
         try PrivateFile.write(JSONEncoder.pretty.encode(config), to: url)
     }
 }
 
 public enum PrivateFile {
-    public static func write(_ data: Data, to url: URL) throws {
+    public static func write(_ data: Data, to url: URL, makingFolder: Bool = true) throws {
         let fm = FileManager.default
-        try fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true,
-                               attributes: [.posixPermissions: 0o700])
+        if makingFolder {
+            try fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        }
         try data.write(to: url, options: .atomic)
         try fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
     }

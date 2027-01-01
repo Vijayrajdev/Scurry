@@ -72,6 +72,7 @@ struct SupportPage: View {
                         .accessibilityLabel("UPI payment QR code for \(Links.upi)")
                 }
             }.card().reveal(2)
+            BackupCard().reveal(3)
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Start again, or say goodbye").face(.title3.bold())

@@ -20,6 +20,16 @@ struct HomePage: View {
                 Spacer(minLength: 0)
                 mainButton
             }.animation(.smooth, value: model.status)
+            if !model.otherMouseApps.isEmpty {
+                let names = model.otherMouseApps.formatted(.list(type: .and))
+                HStack(spacing: 14) {
+                    Image(systemName: "exclamationmark.triangle.fill").face(.system(size: 20, weight: .bold)).foregroundStyle(.yellow).accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("\(names) \(model.otherMouseApps.count == 1 ? "is" : "are") running too").face(.headline)
+                        Text("Two apps changing the same mouse can make scrolling jumpy and buttons act twice. Quit one, or turn off what they share.").foregroundStyle(Color.secondaryText).fixedSize(horizontal: false, vertical: true)
+                    }
+                }.card()
+            }
             HStack(spacing: 0) {
                 figure("\(model.config.defaultProfile.mappings.filter { ($0.button == 2 || model.config.hasSideButtons) && $0.action != .disabled }.count)", "gestures", .buttons)
                 rule
@@ -78,18 +88,21 @@ struct ScrollingPage: View {
 
     var body: some View {
         let profile = model.profile(profileID)
-        let isDefault = profile.wrappedValue.bundleID == nil
+        let p = profile.wrappedValue, isDefault = p.isBase
+        let selfScrolls = p.bundleID.map { model.selfScrolling[$0] != nil } ?? false
+        let inherited = model.config.chain(app: p.bundleID, mouse: p.mouse).compactMap(\.scroll).last ?? ScrollSettings()
         let scroll = Binding(
-            get: { profile.wrappedValue.scroll ?? model.config.defaultProfile.scroll ?? ScrollSettings() },
+            get: { profile.wrappedValue.scroll ?? inherited },
             set: { profile.wrappedValue.scroll = $0 })
         let current = ScrollPreset.matching(scroll.wrappedValue)
         PageStack {
-            PageHeader(title: "Scrolling", subtitle: isDefault ? "Pick a feel. Your trackpad stays as it is." : "Only while the pointer is over \(profile.wrappedValue.name).")
+            PageHeader(title: "Scrolling", subtitle: model.scope(p, app: "is under the pointer") ?? "Pick a feel. Your trackpad stays as it is.")
             ProfilePicker(profileID: $profileID)
             if !isDefault {
-                Toggle("Use different scrolling in \(profile.wrappedValue.name)", isOn: Binding(
+                Toggle("Use different scrolling here", isOn: Binding(
                     get: { profile.wrappedValue.scroll != nil },
                     set: { profile.wrappedValue.scroll = $0 ? scroll.wrappedValue : nil })).toggleStyle(TrailingSwitchStyle())
+                if selfScrolls, p.scroll == nil { Text("\(p.name) scrolls smoothly by itself, so Scurry leaves that to it. Turn this on to use Scurry's instead.").foregroundStyle(Color.secondaryText) }
             }
             Group {
                 HStack(spacing: 14) {
@@ -118,6 +131,14 @@ struct ScrollingPage: View {
                     SliderRow(title: "Speed", low: "Slower", high: "Faster", value: scroll.speed, range: 0.25...4)
                     SliderRow(title: "Glide", low: "Short", high: "Long", value: scroll.smoothness, range: 0...1).disabled(!scroll.wrappedValue.smooth)
                     Toggle("Reverse the wheel direction", isOn: scroll.reverse)
+                    option("Separate settings for sideways scrolling", "For a wheel that tilts, or scrolling with \((model.config.wheelKeys ?? WheelKeys())[.sideways]?.symbol ?? "a key") held.", scroll.hasOwnSideways)
+                    if let side = Binding(scroll.sideways) {
+                        VStack(alignment: .leading, spacing: 18) {
+                            SliderRow(title: "Sideways speed", low: "Slower", high: "Faster", value: side.speed, range: 0.25...4)
+                            SliderRow(title: "Sideways glide", low: "Short", high: "Long", value: side.smoothness, range: 0...1).disabled(!scroll.wrappedValue.smooth)
+                            Toggle("Reverse sideways scrolling", isOn: side.reverse)
+                        }.padding(.leading, 22).transition(.opacity)
+                    }
                     Toggle(isOn: scroll.edgeBounce) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("Stretch at the edges")
@@ -207,13 +228,22 @@ struct AppsPage: View {
                             }.disabled(p.isOff)
                             Button("Remove \(p.name)", systemImage: "trash") {
                                 if profileID == p.id { profileID = nil }
-                                withAnimation(.smooth) { model.config.appProfiles.removeAll { $0.id == p.id } }
+                                withAnimation(.smooth) { if let id = p.bundleID { model.config.removeApp(id) } }
                             }.labelStyle(.iconOnly)
                         }.card().reveal(1)
                     }
                 }
             }
             if model.config.appProfiles.isEmpty { Text("No app settings yet.").foregroundStyle(Color.secondaryText) }
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Apps that scroll by themselves").face(.title3.bold())
+                Text("Remote desktops, virtual machines and games have their own scrolling, so Scurry doesn't smooth it a second time. Everything else still works there.").foregroundStyle(Color.secondaryText).fixedSize(horizontal: false, vertical: true)
+                let apps = model.selfScrolling.filter { id, _ in !model.config.appProfiles.contains { $0.bundleID == id && $0.scroll != nil } }.sorted { $0.value < $1.value }
+                if apps.isEmpty { Text("None are open now.") }
+                ForEach(apps, id: \.key) { id, name in
+                    HStack { Text(name).face(.headline); Spacer(); Button("Smooth it anyway") { smooth(id, name) }.buttonStyle(PillButtonStyle()) }
+                }
+            }.card().reveal(2)
         }
     }
 
@@ -222,6 +252,14 @@ struct AppsPage: View {
             return Image(nsImage: NSWorkspace.shared.icon(forFile: url.path))
         }
         return Image(systemName: "app.dashed")
+    }
+
+    private func smooth(_ id: String, _ name: String) {
+        withAnimation(.smooth) {
+            let scroll = model.config.defaultProfile.scroll ?? ScrollSettings()
+            if let i = model.config.appProfiles.firstIndex(where: { $0.bundleID == id }) { model.config.appProfiles[i].scroll = scroll }
+            else { model.config.appProfiles.append(Profile(name: name, bundleID: id, scroll: scroll)) }
+        }
     }
 
     private func addApp() {
@@ -236,6 +274,12 @@ struct AppsPage: View {
     let panel = NSOpenPanel()
     panel.directoryURL = URL(fileURLWithPath: "/Applications")
     panel.allowedContentTypes = [.application]
+    return panel.runModal() == .OK ? panel.url : nil
+}
+
+@MainActor func chooseFile() -> URL? {
+    let panel = NSOpenPanel()
+    panel.canChooseDirectories = true
     return panel.runModal() == .OK ? panel.url : nil
 }
 

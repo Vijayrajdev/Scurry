@@ -2,8 +2,8 @@ import Foundation
 
 /// A window on screen, as the mouse needs to know it.
 public struct WindowSpot: Equatable, Sendable {
-    public var frame: CGRect, layer: Int, app: String?, pid: Int32
-    public init(frame: CGRect, layer: Int, app: String?, pid: Int32 = 0) { self.frame = frame; self.layer = layer; self.app = app; self.pid = pid }
+    public var frame: CGRect, layer: Int, app: String?, pid: Int32, id: Int
+    public init(frame: CGRect, layer: Int, app: String?, pid: Int32 = 0, id: Int = 0) { self.id = id; self.frame = frame; self.layer = layer; self.app = app; self.pid = pid }
     /// Ordinary and floating windows. The Dock and some utilities cover the whole screen with see-through
     /// windows in higher layers, and the desktop is in lower ones, so those don't count.
     public static let layers = 0...8
@@ -17,42 +17,59 @@ public struct WindowSpot: Equatable, Sendable {
 
 /// Everything the input thread needs, worked out beforehand so the mouse never waits.
 public struct InputSettings: Equatable, Sendable {
-    /// For the app in front, which is where shortcuts go.
-    public var front = ResolvedProfile()
+    /// One mouse's settings in every app.
+    struct Table: Equatable, Sendable {
+        var front = ResolvedProfile(), everyApp = ResolvedProfile(), apps: [String: ResolvedProfile] = [:]
+        func scrolling(over app: String?) -> ResolvedProfile { app.map { apps[$0] ?? everyApp } ?? front }
+    }
+    var usual = Table()
+    var mice: [MouseID: Table] = [:]
     public var frontApp: String?
-    var everyApp = ResolvedProfile()
-    var apps: [String: ResolvedProfile] = [:]
     public var wheelKeys = WheelKeys()
     public var holdsPointer = true
     /// macOS's own natural scrolling turns the wheel's numbers around.
     public var flipped = true
     public init() {}
 
-    /// Without settings of their own, apps don't need telling apart.
-    public var scrollingNeedsApp: Bool { !apps.isEmpty || wheelKeys[.zoom] != nil }
-    public var buttonsNeedApp: Bool { apps.values.contains { $0.isOff || !$0.leavesAlone.isEmpty } }
+    private func table(_ mouse: MouseID?) -> Table { mouse.flatMap { mice[$0] } ?? usual }
+    private var tables: [Table] { [usual] + mice.values }
+
+    /// Without settings of their own, mice don't need telling apart.
+    public var needsMouse: Bool { !mice.isEmpty }
+    /// The same for apps.
+    public var scrollingNeedsApp: Bool { !usual.apps.isEmpty || wheelKeys[.zoom] != nil }
+    public var buttonsNeedApp: Bool { tables.contains { $0.apps.values.contains { $0.isOff || !$0.leavesAlone.isEmpty } } }
+
+    /// For the app in front, which is where shortcuts go.
+    public func front(_ mouse: MouseID? = nil) -> ResolvedProfile { table(mouse).front }
 
     /// The wheel scrolls the window under the pointer, so its app decides. nil means there's no window there.
-    public func scrolling(over app: String?) -> ResolvedProfile { app.map { apps[$0] ?? everyApp } ?? front }
+    public func scrolling(over app: String?, mouse: MouseID? = nil) -> ResolvedProfile { table(mouse).scrolling(over: app) }
 
     /// What a button does, or nil to send the press through untouched. An app under the pointer can ask for the button itself.
     /// Otherwise the app in front decides, because that's the one shortcuts reach.
-    public func actions(for button: Int, held: ModifierSet, over app: String?) -> [Trigger: Action]? {
-        let under = scrolling(over: app)
+    public func actions(for button: Int, held: ModifierSet, over app: String?, mouse: MouseID? = nil) -> [Trigger: Action]? {
+        let t = table(mouse), under = t.scrolling(over: app)
         if under.isOff || under.leavesAlone.contains(button) { return nil }
-        return front.actions(for: button, held: held)
+        return t.front.actions(for: button, held: held)
     }
-    public func tilts(held: ModifierSet, over app: String?) -> [Trigger: Action] {
-        let under = scrolling(over: app)
-        return under.isOff || under.leavesAlone.contains(2) ? [:] : front.tiltActions(held: held)
+    public func tilts(held: ModifierSet, over app: String?, mouse: MouseID? = nil) -> [Trigger: Action] {
+        let t = table(mouse), under = t.scrolling(over: app)
+        return under.isOff || under.leavesAlone.contains(2) ? [:] : t.front.tiltActions(held: held)
     }
 }
 
 extension AppConfig {
-    public func inputSettings(front: String?, flipped: Bool) -> InputSettings {
+    /// `scrollsByItself` are the running apps that smooth scrolling themselves.
+    public func inputSettings(front: String?, flipped: Bool, scrollsByItself: Set<String> = []) -> InputSettings {
         var s = InputSettings()
-        s.front = resolved(for: front); s.frontApp = front; s.everyApp = resolved(for: nil)
-        for p in appProfiles { if let id = p.bundleID { s.apps[id] = resolved(for: id) } }
+        let ids = Set((appProfiles + mouseProfiles).compactMap(\.bundleID)).union(scrollsByItself)
+        func table(_ mouse: MouseID?) -> InputSettings.Table {
+            func settings(_ id: String?) -> ResolvedProfile { resolved(for: id, mouse: mouse, scrollsByItself: id.map(scrollsByItself.contains) ?? false) }
+            return InputSettings.Table(front: settings(front), everyApp: settings(nil), apps: Dictionary(uniqueKeysWithValues: ids.map { ($0, settings($0)) }))
+        }
+        s.usual = table(nil); s.frontApp = front
+        for m in mice { s.mice[m.mouse] = table(m.mouse) }
         s.wheelKeys = wheelKeys ?? WheelKeys()
         s.holdsPointer = holdsPointer
         s.flipped = flipped

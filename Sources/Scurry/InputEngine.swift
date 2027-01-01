@@ -11,6 +11,9 @@ final class InputEngine: NSObject, @unchecked Sendable {
     var onAction: ((Action, Int, Trigger) -> Void)?
     /// The wheel turned with the zoom key held. True is closer.
     var onZoom: ((Bool) -> Void)?
+    /// Letting go now would snap here. nil means no longer.
+    var onAim: ((SnapPosition?) -> Void)?
+    let mice = MouseFinder()
 
     private var runLoop: CFRunLoop!
     private var tap: CFMachPort?
@@ -37,7 +40,13 @@ final class InputEngine: NSObject, @unchecked Sendable {
     private var zoomSteps = WheelSteps()
     /// The app being scrolled, kept until the wheel rests. nil if there's no window there.
     private var scrollApp: String?
+    private var scrollWindow: Int?
+    private var scrollPoint = CGPoint.zero
     private var scrollTurn = 0, lastWheel = -Double.infinity
+    /// Waiting to hear which window that really was.
+    private var isLooking = false
+    /// What a glide was started with. If any of it changes, the glide ends.
+    private var glide = (keys: ModifierSet(), point: CGPoint.zero, version: 0)
     private static let wheelRest = 0.25
     private var phases = ScrollPhases()
     private var lastNotch = 0.0
@@ -79,9 +88,9 @@ final class InputEngine: NSObject, @unchecked Sendable {
     func setSettings(_ s: InputSettings) {
         perform { [self] in
             settings = s
-            if s.scrollingNeedsApp { windows.refresh() }
+            if s.scrollingNeedsApp || s.buttonsNeedApp { windows.refresh() }
             // A glide from the last app shouldn't carry on into one that gets its wheel untouched.
-            if s.front.isOff, scroller.isActive { stopScrolling() }
+            if s.front().isOff, scroller.isActive { stopScrolling() }
         }
     }
 
@@ -145,6 +154,7 @@ final class InputEngine: NSObject, @unchecked Sendable {
         if let tap { CGEvent.tapEnable(tap: tap, enable: false); CFMachPortInvalidate(tap) }
         if let tapSource { CFRunLoopRemoveSource(runLoop, tapSource, .commonModes) }
         tap = nil; tapSource = nil
+        if recognizers.values.contains(where: \.isDragging) { onAim?(nil) }
         recognizers = [:]; presses = [:]; capture = nil
         freePointer()
         scheduleDeadline()
@@ -191,11 +201,11 @@ final class InputEngine: NSObject, @unchecked Sendable {
                 recognizers[button] = nil
             }
             if recognizers[button] == nil {
-                let under = settings.buttonsNeedApp ? windows.app(at: event.location) : nil
+                let mouse = mice.mouse(for: event), under = settings.buttonsNeedApp ? windows.window(at: event.location)?.app : nil
                 if settings.buttonsNeedApp { windows.refresh() }
-                guard let actions = settings.actions(for: button, held: keys, over: under) else { scheduleDeadline(); return true }
+                guard let actions = settings.actions(for: button, held: keys, over: under, mouse: mouse) else { scheduleDeadline(); return true }
                 presses[button] = Press(actions: actions, held: keys)
-                recognizers[button] = ButtonRecognizer(actions: actions, timing: settings.front.timing)
+                recognizers[button] = ButtonRecognizer(actions: actions, timing: settings.front(mouse).timing)
             }
             pointer.pressed(at: event.location)
             apply(recognizers[button]!.down(at: now), button)
@@ -229,7 +239,13 @@ final class InputEngine: NSObject, @unchecked Sendable {
     private func holdPointer(_ button: Int, _ outputs: [ButtonRecognizer.Output], at point: CGPoint, _ now: Double) {
         guard settings.holdsPointer, recognizers[button]!.isDragging, let press = presses[button] else { return }
         if !press.holdsPointer {
-            guard outputs.contains(where: { if case .trigger(let t) = $0 { (press.actions[t] ?? .disabled) != .disabled } else { false } }) else { return }
+            guard outputs.contains(where: {
+                switch $0 {
+                case .trigger(let t): (press.actions[t] ?? .disabled) != .disabled
+                case .aim(let t): t != nil
+                case .replayClick: false
+                }
+            }) else { return }
             presses[button]!.holdsPointer = true
         }
         pointer.dragged(to: point, at: now)
@@ -253,6 +269,8 @@ final class InputEngine: NSObject, @unchecked Sendable {
             switch output {
             case .trigger(let t): if let action = presses[button]?.actions[t] { onAction?(action, button, t) }
             case .replayClick: click(button)
+            case .aim(let t):
+                if let t, case .snap(let p) = presses[button]?.actions[t] { onAim?(p) } else { onAim?(nil) }
             }
         }
     }
@@ -297,19 +315,18 @@ final class InputEngine: NSObject, @unchecked Sendable {
         var dy = lines(.scrollWheelEventDeltaAxis1, .scrollWheelEventFixedPtDeltaAxis1)
         var dx = lines(.scrollWheelEventDeltaAxis2, .scrollWheelEventFixedPtDeltaAxis2)
         let now = ProcessInfo.processInfo.systemUptime, keys = ModifierSet(flags: event.flags.rawValue)
+        let mouse = mice.mouse(for: event)
         findScrolledApp(at: event.location, now)
-        if handleWheelGesture(dx: dx, dy: dy, keys: keys, now) { return false }
-        let profile = settings.scrolling(over: scrollApp)
+        if handleWheelGesture(dx: dx, dy: dy, keys: keys, mouse, now) { return false }
+        let profile = settings.scrolling(over: scrollApp, mouse: mouse)
         if profile.isOff {
             if scroller.isActive { stopScrolling() }
             return true
         }
-        let sign = profile.scroll.reverse ? -1.0 : 1.0
-
         // Control + wheel is the system zoom; it needs the original wheel events.
         guard var plan = settings.wheelKeys.plan(held: keys, settings: profile.scroll) else {
-            let factor = sign * (profile.scroll.smooth ? 1 : profile.scroll.speed)
-            if factor != 1 { scale(event, by: factor) }
+            func factor(_ s: ScrollSettings) -> Double { (s.reverse ? -1 : 1) * (s.smooth ? 1 : s.speed) }
+            scale(event, x: factor(profile.scroll.going(sideways: true)), y: factor(profile.scroll))
             return true
         }
         if plan.zooms {
@@ -330,7 +347,8 @@ final class InputEngine: NSObject, @unchecked Sendable {
             // For a real wheel event, apps turn Shift + wheel sideways themselves.
             if plan.sideways { flags.insert(.maskShift) }
             if flags != event.flags { event.flags = flags }
-            if sign * s.speed != 1 { scale(event, by: sign * s.speed) }
+            func factor(sideways: Bool) -> Double { let d = s.going(sideways: sideways); return (d.reverse ? -1 : 1) * d.speed }
+            scale(event, x: factor(sideways: true), y: factor(sideways: plan.sideways))
             return true
         }
 
@@ -339,9 +357,13 @@ final class InputEngine: NSObject, @unchecked Sendable {
         if plan.sideways, dx == 0 { dx = dy; dy = 0 }
         lastNotch = now
         stretches = s.edgeBounce
-        let tuned = tuner.notch(lines: dy != 0 ? dy : dx, at: lastNotch, settings: s)
-        scroller.glide = tuned.glide
-        scroller.add(dx: dx * tuned.pixelsPerLine * sign, dy: dy * tuned.pixelsPerLine * sign)
+        let across = s.going(sideways: true), main = dy != 0 ? s : across
+        let tuned = tuner.notch(lines: dy != 0 ? dy : dx, at: lastNotch, settings: main)
+        if dy != 0 { scroller.glide = tuned.glide } else { scroller.glideX = tuned.glide }
+        func pixels(_ d: ScrollSettings) -> Double { tuned.pixelsPerLine / max(main.speed, 0.01) * d.speed * (d.reverse ? -1 : 1) }
+        scroller.add(dx: dx * pixels(across), dy: dy * pixels(s))
+        let state = CGEvent(source: nil)
+        glide = (ModifierSet(flags: state?.flags.rawValue ?? 0), event.location, windows.version)
         startFrames()
         return false
     }
@@ -350,13 +372,33 @@ final class InputEngine: NSObject, @unchecked Sendable {
     /// and a fresh look, which takes about a millisecond, puts it right before the next.
     private func findScrolledApp(at point: CGPoint, _ now: Double) {
         defer { lastWheel = now }
-        guard settings.scrollingNeedsApp else { scrollApp = nil; return }
-        guard now - lastWheel > Self.wheelRest else { return }
-        scrollApp = windows.app(at: point)
-        scrollTurn += 1
+        let rested = now - lastWheel > Self.wheelRest
+        guard rested || (point != scrollPoint && !isLooking) else { return }
+        scrollPoint = point
+        let found = windows.window(at: point)
+        guard rested || found?.id != scrollWindow else { return }
+        // Whatever was left over belongs to the window it started in.
+        if scroller.isActive, found?.id != scrollWindow { stopScrolling() }
+        scrollApp = found?.app; scrollWindow = found?.id
+        scrollTurn += 1; isLooking = true
         windows.refresh { [self, turn = scrollTurn] in
-            perform { [self] in if turn == scrollTurn { scrollApp = windows.app(at: point) } }
+            perform { [self] in
+                guard turn == scrollTurn else { return }
+                let found = windows.window(at: point)
+                scrollApp = found?.app; scrollWindow = found?.id
+                isLooking = false; glide.version = windows.version
+            }
         }
+    }
+
+    /// A glide stays in its own window, and ends if a key goes down or up, which would change what it means.
+    private var glideIsOver: Bool {
+        guard let now = CGEvent(source: nil) else { return false }
+        if ModifierSet(flags: now.flags.rawValue) != glide.keys { return true }
+        let point = now.location, version = windows.version
+        guard !isLooking, point != glide.point || version != glide.version else { return false }
+        glide.point = point; glide.version = version
+        return windows.window(at: point)?.id != scrollWindow
     }
 
     /// Zooming presses a shortcut, which only the app in front gets. Scurry's own window has nothing to zoom.
@@ -365,7 +407,7 @@ final class InputEngine: NSObject, @unchecked Sendable {
     }
 
     /// Turning the wheel while a button is held, or tilting it. Returns true if that was a gesture and not scrolling.
-    private func handleWheelGesture(dx: Double, dy: Double, keys: ModifierSet, _ now: Double) -> Bool {
+    private func handleWheelGesture(dx: Double, dy: Double, keys: ModifierSet, _ mouse: MouseID?, _ now: Double) -> Bool {
         let way = settings.flipped ? -1.0 : 1.0
         if dy != 0 {
             for held in Array(recognizers.keys) {
@@ -375,19 +417,19 @@ final class InputEngine: NSObject, @unchecked Sendable {
                 scheduleDeadline()
                 return true
             }
-        } else if dx != 0, !keys.contains(.shift), let action = tilt.tilted(dx * way, at: now, actions: settings.tilts(held: keys, over: scrollApp)) {
+        } else if dx != 0, !keys.contains(.shift), let action = tilt.tilted(dx * way, at: now, actions: settings.tilts(held: keys, over: scrollApp, mouse: mouse)) {
             if let action { onAction?(action, 2, dx * way > 0 ? .tiltLeft : .tiltRight) }
             return true
         }
         return false
     }
 
-    private func scale(_ event: CGEvent, by factor: Double) {
-        let axes: [(CGEventField, CGEventField, CGEventField)] = [
-            (.scrollWheelEventDeltaAxis1, .scrollWheelEventFixedPtDeltaAxis1, .scrollWheelEventPointDeltaAxis1),
-            (.scrollWheelEventDeltaAxis2, .scrollWheelEventFixedPtDeltaAxis2, .scrollWheelEventPointDeltaAxis2),
+    private func scale(_ event: CGEvent, x: Double, y: Double) {
+        let axes: [(CGEventField, CGEventField, CGEventField, Double)] = [
+            (.scrollWheelEventDeltaAxis1, .scrollWheelEventFixedPtDeltaAxis1, .scrollWheelEventPointDeltaAxis1, y),
+            (.scrollWheelEventDeltaAxis2, .scrollWheelEventFixedPtDeltaAxis2, .scrollWheelEventPointDeltaAxis2, x),
         ]
-        for (line, fixed, point) in axes {
+        for (line, fixed, point, factor) in axes where factor != 1 {
             // Writing the line delta resets the other two, so read all of them first.
             let l = event.getIntegerValueField(line), f = event.getDoubleValueField(fixed), p = event.getIntegerValueField(point)
             guard l != 0 || f != 0 || p != 0 else { continue }
@@ -405,6 +447,7 @@ final class InputEngine: NSObject, @unchecked Sendable {
     }
 
     @objc private func frame(_ link: CADisplayLink) {
+        if scroller.isActive, glideIsOver { stopScrolling(); return }
         let dt = lastFrame == 0 ? link.targetTimestamp - link.timestamp : link.targetTimestamp - lastFrame
         lastFrame = link.targetTimestamp
         let d = scroller.step(dt: min(max(dt, 1.0 / 500), 1.0 / 20))

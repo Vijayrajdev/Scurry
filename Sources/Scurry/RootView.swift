@@ -57,6 +57,7 @@ struct RootView: View {
         .environment(\.uiScale, scale)
         .onChange(of: model.requestedPage) { _, p in if let p { page = p; model.requestedPage = nil } }
         .onAppear { if let p = model.requestedPage { page = p; model.requestedPage = nil } }
+        .sheet(item: $model.review) { ReviewSheet(review: $0) }
         .alert("Scurry", isPresented: Binding(get: { model.message != nil }, set: { if !$0 { model.message = nil } })) {
             Button("OK") {}
         } message: { Text(model.message ?? "") }
@@ -143,15 +144,42 @@ struct RootView: View {
     }
 }
 
+/// Appears once a mouse has settings of its own.
+struct MousePicker: View {
+    @EnvironmentObject var model: AppModel
+    var body: some View {
+        if !model.config.mice.isEmpty {
+            Picker("Mouse", selection: $model.editedMouse) {
+                Text("Every mouse").tag(MouseID?.none)
+                ForEach(model.config.mice, id: \.mouse) { Text($0.name).tag(MouseID?.some($0.mouse)) }
+            }.fixedSize()
+        }
+    }
+}
+
+extension AppModel {
+    var editedMouseName: String? { editedMouse.flatMap { m in config.mice.first { $0.mouse == m }?.name } }
+    /// When these settings apply. nil if it's always.
+    func scope(_ p: Profile, app: String) -> String? {
+        let parts = [p.bundleID == nil ? nil : "while \(p.name) \(app)", p.mouse == nil ? nil : editedMouseName.map { "with \($0)" }].compactMap { $0 }
+        return parts.isEmpty ? nil : "Only \(parts.joined(separator: " "))."
+    }
+}
+
 struct ProfilePicker: View {
     @EnvironmentObject var model: AppModel
     @Binding var profileID: UUID?
     var body: some View {
-        if !model.config.appProfiles.isEmpty {
-            Picker("Settings for", selection: $profileID) {
-                Text("All apps").tag(UUID?.none)
-                ForEach(model.config.appProfiles) { Text($0.name).tag(UUID?.some($0.id)) }
-            }.fixedSize()
+        if !model.config.appProfiles.isEmpty || !model.config.mice.isEmpty {
+            HStack(spacing: 18) {
+                if !model.config.appProfiles.isEmpty {
+                    Picker("Settings for", selection: $profileID) {
+                        Text("All apps").tag(UUID?.none)
+                        ForEach(model.config.appProfiles) { Text($0.name).tag(UUID?.some($0.id)) }
+                    }.fixedSize()
+                }
+                MousePicker()
+            }
         }
     }
 }

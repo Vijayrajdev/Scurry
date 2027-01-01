@@ -107,6 +107,13 @@ extension SystemAction {
 }
 
 extension SnapPosition {
+    static let groups: [(String, [SnapPosition])] = [
+        ("Halves", [.leftHalf, .rightHalf, .topHalf, .bottomHalf]),
+        ("Quarters", [.topLeft, .topRight, .bottomLeft, .bottomRight]),
+        ("Thirds", [.leftThird, .centerThird, .rightThird, .leftTwoThirds, .rightTwoThirds]),
+        ("Sixths", [.topLeftSixth, .topCenterSixth, .topRightSixth, .bottomLeftSixth, .bottomCenterSixth, .bottomRightSixth]),
+    ]
+    static let others: [SnapPosition] = [.maximize, .center, .previousDisplay, .nextDisplay, .restore]
     var title: String {
         switch self {
         case .leftHalf: "Left half"
@@ -123,6 +130,16 @@ extension SnapPosition {
         case .maximize: "Fill screen"
         case .center: "Centre"
         case .nextDisplay: "Next display"
+        case .previousDisplay: "Previous display"
+        case .restore: "Restore previous size"
+        case .leftTwoThirds: "Left two thirds"
+        case .rightTwoThirds: "Right two thirds"
+        case .topLeftSixth: "Top left sixth"
+        case .topCenterSixth: "Top centre sixth"
+        case .topRightSixth: "Top right sixth"
+        case .bottomLeftSixth: "Bottom left sixth"
+        case .bottomCenterSixth: "Bottom centre sixth"
+        case .bottomRightSixth: "Bottom right sixth"
         }
     }
 }
@@ -135,7 +152,10 @@ extension Action {
         case .key(let k): k.label
         case .system(let s): s.title
         case .snap(let p): "Window: \(p.title)"
-        case .openApp(let path): "Open \(appName(path))"
+        case .openApp(let path, let id): "Open \(appName(Opener.app(path, id)?.path ?? path))"
+        case .openFile(let path): "Open \(FileManager.default.displayName(atPath: path))"
+        case .openWebsite(let address): "Open \(Website.url(address)?.host() ?? address)"
+        case .typeText(let text): "Type “\(text.count > 24 ? text.prefix(24) + "…" : text[...])”"
         case .shortcut(let name): "Shortcut: \(name)"
         case .macro(let steps): "Macro, \(steps.count) step\(steps.count == 1 ? "" : "s")"
         }
@@ -150,6 +170,9 @@ extension Action {
         case .key: "keyboard"
         case .snap(let p): p.symbol
         case .openApp: "app.badge"
+        case .openFile: "folder"
+        case .openWebsite: "globe"
+        case .typeText: "character.cursor.ibeam"
         case .shortcut: "square.2.layers.3d"
         case .macro: "list.number"
         case .system(let a):
@@ -206,17 +229,18 @@ extension Action {
 extension SnapPosition {
     var symbol: String {
         switch self {
-        case .leftHalf, .leftThird: "rectangle.lefthalf.filled"
-        case .rightHalf, .rightThird: "rectangle.righthalf.filled"
-        case .topHalf: "rectangle.tophalf.filled"
-        case .bottomHalf: "rectangle.bottomhalf.filled"
-        case .topLeft: "rectangle.inset.topleft.filled"
-        case .topRight: "rectangle.inset.topright.filled"
-        case .bottomLeft: "rectangle.inset.bottomleft.filled"
-        case .bottomRight: "rectangle.inset.bottomright.filled"
+        case .leftHalf, .leftThird, .leftTwoThirds: "rectangle.lefthalf.filled"
+        case .rightHalf, .rightThird, .rightTwoThirds: "rectangle.righthalf.filled"
+        case .topHalf, .topCenterSixth: "rectangle.tophalf.filled"
+        case .bottomHalf, .bottomCenterSixth: "rectangle.bottomhalf.filled"
+        case .topLeft, .topLeftSixth: "rectangle.inset.topleft.filled"
+        case .topRight, .topRightSixth: "rectangle.inset.topright.filled"
+        case .bottomLeft, .bottomLeftSixth: "rectangle.inset.bottomleft.filled"
+        case .bottomRight, .bottomRightSixth: "rectangle.inset.bottomright.filled"
         case .centerThird, .center: "rectangle.center.inset.filled"
         case .maximize: "rectangle.fill"
-        case .nextDisplay: "display.2"
+        case .nextDisplay, .previousDisplay: "display.2"
+        case .restore: "arrow.uturn.backward.square"
         }
     }
 }

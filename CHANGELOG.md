@@ -1,5 +1,25 @@
 # Changelog
 
+## 2.4.0 (1 January 2027)
+
+**New**
+- **Settings for each mouse.** Give a mouse its own pointer speed, buttons and scrolling on the Pointer page.
+- **Pointer acceleration** can be turned off, so the same hand movement always moves the pointer the same distance.
+- **Sideways scrolling** can have its own speed, glide and direction.
+- **More ways to snap windows.** Restore the previous size, snap to two thirds or sixths, move to the previous display, leave space around windows, and see an outline of where a window will land.
+- **Snap to a half again** for two thirds, and again for one third. You can turn this off under **More options** on the Buttons page.
+- **Open a file, folder or website, or type text**, with a button or in a macro.
+- **Macros** can be reordered and tested as you make them.
+- **Export, import and reset your settings**, or go back to an earlier version, on the Support page. Before an import, Scurry shows what it changes and what its buttons can do.
+
+**Improved**
+- A glide stops when the pointer moves to another window, or when you press or let go of ⇧, ⌃, ⌥ or ⌘.
+- Scurry no longer smooths scrolling a second time in remote desktops, virtual machines and games. You can change this on the Apps page.
+- Scurry tells you if another mouse app is running.
+- Choose Apple Shortcuts from a list. If a Shortcut, app or file can't be opened, Scurry says why.
+- Buttons that open an app still work after the app is moved or renamed.
+- Moving a window to another display keeps its share of the screen.
+
 ## 2.3.0 (1 January 2027)
 
 **New**

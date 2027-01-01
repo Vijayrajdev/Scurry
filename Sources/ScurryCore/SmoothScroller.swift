@@ -52,7 +52,9 @@ public struct SmoothScroller: Sendable {
 
     var x = Axis(), y = Axis()
     /// How long a movement glides, in seconds.
-    public var glide = 0.2
+    public var glide = 0.2 { didSet { glideX = glide } }
+    /// Sideways, if that's different.
+    public var glideX = 0.2
     public init() {}
 
     public var isActive: Bool { x.active || y.active }
@@ -60,8 +62,8 @@ public struct SmoothScroller: Sendable {
     public mutating func stop() { x = Axis(); y = Axis() }
 
     public mutating func step(dt: Double) -> (dx: Int, dy: Int) {
-        let g = min(max(glide, 0.05), 0.6)
-        return (x.step(dt, g), y.step(dt, g))
+        func fit(_ g: Double) -> Double { min(max(g, 0.05), 0.6) }
+        return (x.step(dt, fit(glideX)), y.step(dt, fit(glide)))
     }
 }
 

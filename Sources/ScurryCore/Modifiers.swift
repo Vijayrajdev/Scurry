@@ -46,8 +46,8 @@ public struct WheelKeys: Codable, Hashable, Sendable {
         var p = WheelPlan(settings: settings)
         for use in Use.allCases where on(use) { p.used.formUnion(self[use]!.set) }
         p.zooms = on(.zoom); p.sideways = on(.sideways)
-        if on(.fast) { p.settings.speed *= 3 }
-        if on(.precise) { p.settings.speed *= 0.3; p.settings.smoothness = 0.1; p.settings.adaptive = false }
+        if on(.fast) { p.settings.speed *= 3; p.settings.sideways?.speed *= 3 }
+        if on(.precise) { p.settings.speed *= 0.3; p.settings.smoothness = 0.1; p.settings.adaptive = false; p.settings.sideways?.speed *= 0.3; p.settings.sideways?.smoothness = 0.1 }
         return p
     }
 }

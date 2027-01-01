@@ -29,7 +29,9 @@
 - **Smooth scrolling**, with Trackpad, Reading, Precise and Fast presets.
 - **Buttons and gestures.** Hold a mouse button and drag to go back and forward, switch desktops, snap windows or control media. Hold it and turn the wheel to change the volume, zoom or switch tabs. It works even if your mouse only has a middle button.
 - **Keys with your mouse.** Hold ⇧, ⌃, ⌥ or ⌘ to give a button a second set of actions, or to zoom, scroll faster or scroll precisely with the wheel.
-- **Pointer speed** up to five times the fastest macOS setting.
+- **Pointer speed** up to five times the fastest macOS setting, with or without acceleration.
+- **Window snapping** to halves, thirds, quarters and sixths, and back to where the window was.
+- **Settings for each mouse**, if you use more than one.
 - **Macros**, and different settings for each app. Scrolling follows the window under the pointer, even in the background.
 
 Your trackpad keeps working as it always has.
@@ -66,7 +68,7 @@ Scurry opens with a short guide. In four steps, you:
 ### 3. Make it yours
 
 1. On **Buttons**, choose a mouse button and what holding and dragging it does.
-2. On **Pointer**, choose a speed.
+2. On **Pointer**, choose a speed. If you have several mice, you can give one its own settings.
 3. On **Scrolling**, choose a key for zooming with the wheel.
 4. On **Apps**, give an app its own settings, or turn Scurry off there.
 
@@ -101,6 +103,8 @@ The **Privacy** page in the app lists everything Scurry can access.
 | Scurry says it needs permission, but it's already on | In Accessibility settings, remove Scurry with the **−** button, then add it again. |
 | The menu bar icon is missing | Open Scurry again from Applications, then turn on **Show icon in the menu bar** on the Home page. |
 | One app should use the mouse without Scurry | On the **Apps** page, add the app and turn on **Turn Scurry off in this app**. |
+| Scrolling is jumpy, or a button acts twice | Another mouse app may be running. Scurry names it on the **Home** page. Quit one of them. |
+| You want your old settings back | On the **Support** page, choose **Earlier versions**. |
 | The mouse feels wrong | Click the menu bar icon and choose **Pause** to go back to normal. |
 
 **To remove Scurry**, open **Support** and click **Remove Scurry's data**. That clears your settings and the login item, quits Scurry and shows it in Finder, so you can drag it to the Trash. If Scurry is still listed in Accessibility settings, remove it there with the **−** button.

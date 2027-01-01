@@ -22,6 +22,15 @@ import os
     /// True until someone finishes or skips the first-run guide.
     @Published var showsGuide: Bool { didSet { UserDefaults.standard.set(!showsGuide, forKey: "finishedGuide") } }
 
+    /// The mouse whose settings the pages show. nil is every mouse.
+    @Published var editedMouse: MouseID?
+    /// Other running apps that change what a mouse does.
+    @Published private(set) var otherMouseApps: [String] = []
+    /// Running apps that smooth scrolling themselves, by identifier.
+    @Published private(set) var selfScrolling: [String: String] = [:]
+    /// Settings waiting for a yes before they replace the current ones.
+    @Published var review: SettingsReview?
+
     /// The 3D entrance plays once per window, not on every page change.
     var playedEntrance = false
     /// Set to open the window on a particular page.
@@ -29,6 +38,7 @@ import os
     let engine = InputEngine()
     private let runner: ActionRunner
     private let pointer = PointerSpeed()
+    private let outline = SnapOutline()
     private let store: ConfigStore
     private let data: SavedData
     /// Set once Scurry's data has been removed, so quitting doesn't write it again.
@@ -48,11 +58,17 @@ import os
         UserDefaults.standard.set(finished, forKey: "finishedGuide")
         showsGuide = !finished
         runner = ActionRunner { [engine] in engine.click($0, flags: $1) }
-        config = store.load()
+        var loaded = store.load()
+        // Buttons made before apps were remembered by their identifier.
+        loaded.changeActions { if case .openApp(let p, nil) = $0 { .openApp(path: p, bundleID: Bundle(path: p)?.bundleIdentifier) } else { $0 } }
+        config = loaded
         engine.onAction = { [runner, practice] action, button, trigger in
             if let report = practice.withLock({ $0 }) { report(action, button, trigger) } else { runner.run(action, button: button, trigger: trigger) }
         }
         engine.onZoom = { [runner] in runner.run($0 ? .zoomIn : .zoomOut) }
+        engine.onAim = { [runner, practice, outline] position in
+            if practice.withLock({ $0 }) == nil || position == nil { runner.aim(position) { outline.show($0) } }
+        }
         engine.attachDisplayLink()
         frontmost = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
         pushProfile()
@@ -62,6 +78,12 @@ import os
             let id = (note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)?.bundleIdentifier
             MainActor.assumeIsolated { self?.frontmost = id; self?.pushProfile() }
         })
+        for name in [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification] {
+            observers.append(NSWorkspace.shared.notificationCenter.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.lookAtRunningApps() }
+            })
+        }
+        lookAtRunningApps()
         observers.append(NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main) { [engine] _ in engine.refreshWindows() })
         // The button could come up while nobody is looking, so never leave the pointer held.
@@ -89,7 +111,7 @@ import os
     private func refresh() {
         let trusted = AXIsProcessTrusted()
         if trusted != hasPermission { hasPermission = trusted }
-        pointer.apply(!isPaused ? config.pointerSpeed : nil)
+        engine.mice.setConnected(pointer.apply(isPaused ? nil : config.pointer(for:)))
         let shouldRun = trusted && !isPaused
         guard shouldRun != isRunning else { engine.refreshWindows(); return }
         engine.setRunning(shouldRun) { [weak self] running in
@@ -99,8 +121,8 @@ import os
 
     private func pushProfile() {
         // macOS's own natural scrolling turns the wheel's numbers around.
-        engine.setSettings(config.inputSettings(front: frontmost, flipped: UserDefaults.standard.object(forKey: "com.apple.swipescrolldirection") as? Bool ?? true))
-        runner.setSnapsUnderPointer(config.snapsUnderPointer)
+        engine.setSettings(config.inputSettings(front: frontmost, flipped: UserDefaults.standard.object(forKey: "com.apple.swipescrolldirection") as? Bool ?? true, scrollsByItself: Set(selfScrolling.keys)))
+        runner.setSnapping(.init(underPointer: config.snapsUnderPointer, cycles: config.snapCycles, gap: config.snapGap))
     }
 
     /// Leaves the Mac as it was found.
@@ -157,12 +179,66 @@ import os
 
     // MARK: Profiles
 
+    /// The settings for an app, or for every app, on the mouse being edited.
     func profile(_ id: UUID?) -> Binding<Profile> {
-        Binding(
-            get: { [self] in config.appProfiles.first { $0.id == id } ?? config.defaultProfile },
-            set: { [self] new in
-                if let i = config.appProfiles.firstIndex(where: { $0.id == new.id }) { config.appProfiles[i] = new }
-                else if new.id == config.defaultProfile.id { config.defaultProfile = new }
-            })
+        Binding(get: { [self] in config.profile(app: config.appProfiles.first { $0.id == id }, mouse: editedMouse) }, set: { [self] in config.setProfile($0) })
+    }
+
+    // MARK: Other apps
+
+    private func lookAtRunningApps() {
+        let apps = NSWorkspace.shared.runningApplications.map { (id: $0.bundleIdentifier, name: $0.localizedName, url: $0.activationPolicy == .regular ? $0.bundleURL : nil) }
+        Task {
+            // Reading each app's own description is for another thread.
+            let found = await Task.detached(priority: .utility) { () -> (mouse: [String], scrolling: [String: String]) in
+                var scrolling: [String: String] = [:]
+                for a in apps {
+                    guard let id = a.id, let url = a.url else { continue }
+                    let info = NSDictionary(contentsOf: url.appendingPathComponent("Contents/Info.plist"))
+                    if OtherApps.scrollsByItself(id, category: info?["LSApplicationCategoryType"] as? String) { scrolling[id] = a.name ?? id }
+                }
+                return (OtherApps.mouseApps(running: apps.map { ($0.id, $0.name) }), scrolling)
+            }.value
+            if otherMouseApps != found.mouse { otherMouseApps = found.mouse }
+            if selfScrolling != found.scrolling { selfScrolling = found.scrolling; pushProfile() }
+        }
+    }
+
+    /// Runs a macro that's still being written. Once more stops it.
+    func test(_ steps: [MacroStep]) { runner.run(.macro(steps), button: -1, trigger: .click) }
+
+    // MARK: Backup
+
+    func exportSettings() {
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.json]; panel.nameFieldStringValue = "Scurry settings.json"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do { try SettingsFile.write(config, to: url) } catch { message = "The settings could not be exported: \(error.localizedDescription)" }
+    }
+    func importSettings() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.json]
+        if panel.runModal() == .OK, let url = panel.url { review(url, title: "Import settings") }
+    }
+    func earlierVersions() -> [(date: Date, url: URL)] { store.earlierVersions() }
+
+    /// Shows what a file would change. Nothing happens until someone agrees.
+    func review(_ url: URL, title: String) {
+        do { review = SettingsReview(title: title, new: try SettingsFile.read(url), old: config) } catch {
+            message = switch error as? SettingsFile.Problem {
+            case .newer: "That file is from a newer version of Scurry. Update Scurry first. Your settings haven't changed."
+            case .tooBig: "That file is too big to be Scurry settings. Your settings haven't changed."
+            default: "That file isn't Scurry settings, or it's damaged. Your settings haven't changed."
+            }
+        }
+    }
+    func resetSettings() { replaceSettings(with: AppConfig()) }
+    func replaceSettings(with new: AppConfig) {
+        saveTask?.cancel()
+        runner.cancelAll()
+        saveNow()
+        store.keepVersion(always: true)
+        editedMouse = nil
+        config = new
     }
 }

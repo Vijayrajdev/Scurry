@@ -16,10 +16,11 @@ struct ButtonsPage: View {
 
     var body: some View {
         let profile = model.profile(profileID)
-        let isDefault = profile.wrappedValue.bundleID == nil
+        let isDefault = profile.wrappedValue.isBase
         let actions = effective(profile.wrappedValue)
         PageStack {
-            PageHeader(title: "Buttons", subtitle: isDefault ? "Pick a button, then choose what it does." : "Only while \(profile.wrappedValue.name) is in front.")
+            PageHeader(title: "Buttons", subtitle: model.scope(profile.wrappedValue, app: "is in front") ?? "Pick a button, then choose what it does.")
+            ProfilePicker(profileID: $profileID)
             HStack(spacing: 8) {
                 ForEach(buttons(profile.wrappedValue), id: \.self) { n in
                     Button { select(n) } label: {
@@ -32,7 +33,6 @@ struct ButtonsPage: View {
                 }
                 Button("Find mine", systemImage: "dot.radiowaves.left.and.right") { detecting = true }.buttonStyle(PillButtonStyle())
                 Spacer(minLength: 0)
-                ProfilePicker(profileID: $profileID)
                 Picker("My mouse has", selection: Binding(get: { model.config.hasSideButtons }, set: setSideButtons)) {
                     Text("Side buttons").tag(true)
                     Text("Middle button only").tag(false)
@@ -95,9 +95,9 @@ struct ButtonsPage: View {
                             withAnimation(.smooth) { profile.wrappedValue.mappings.removeAll { $0.button == selected && $0.held == held } }
                         }.buttonStyle(PillButtonStyle())
                     }
-                    if isDefault { GestureFeel().transition(.opacity) }
+                    if isDefault { GestureFeel().transition(.opacity); SnapCard().transition(.opacity) }
                     if !isDefault, profile.wrappedValue.mappings.contains(where: { $0.button == selected }) {
-                        Button("Use the All apps settings for this button", systemImage: "arrow.uturn.backward") {
+                        Button("Clear this button's settings here", systemImage: "arrow.uturn.backward") {
                             withAnimation(.smooth) { profile.wrappedValue.mappings.removeAll { $0.button == selected } }
                         }.buttonStyle(PillButtonStyle())
                     }
@@ -117,9 +117,12 @@ struct ButtonsPage: View {
     /// What the button does now, including anything inherited from All apps.
     private func effective(_ p: Profile) -> [Trigger: Action] {
         var result: [Trigger: Action] = [:]
-        if p.usesNormally(selected) { return [.click: .passThrough] }
+        let chain = model.config.chain(app: p.bundleID, mouse: p.mouse)
+        // Whoever gave the button back last counts, unless something more particular uses it.
+        let from = chain.lastIndex { $0.usesNormally(selected) }.map { $0 + 1 } ?? 0
+        if from == chain.count { return [.click: .passThrough] }
         for layer in held.isEmpty ? [[]] : [[], held] {
-            for from in p.bundleID == nil ? [p] : [model.config.defaultProfile, p] { result.merge(from.actions(for: selected, held: layer)) { $1 } }
+            for p in chain[from...] { result.merge(p.actions(for: selected, held: layer)) { $1 } }
         }
         return result
     }
@@ -141,7 +144,7 @@ struct ButtonsPage: View {
     }
 
     /// In an app's own settings, or with a key held, an empty direction has to override what would happen otherwise.
-    private func empty(_ profile: Binding<Profile>) -> Action? { profile.wrappedValue.bundleID == nil && held.isEmpty ? nil : .disabled }
+    private func empty(_ profile: Binding<Profile>) -> Action? { profile.wrappedValue.isBase && held.isEmpty ? nil : .disabled }
 
     private func choose(_ choice: WheelSet, _ profile: Binding<Profile>) {
         let empty = empty(profile)
@@ -151,7 +154,7 @@ struct ButtonsPage: View {
     private func row(_ t: Trigger, _ actions: [Trigger: Action], _ profile: Binding<Profile>, titled: Bool = false) -> some View {
         let own = profile.wrappedValue.actions(for: selected, held: held)[t]
         let shown = actions[t], isSame = key != nil && own == nil
-        return ActionMenu(action: Binding(get: { own }, set: { set([t: $0], profile) }), allowsNormal: profile.wrappedValue.bundleID != nil && held.isEmpty) {
+        return ActionMenu(action: Binding(get: { own }, set: { set([t: $0], profile) }), allowsNormal: !profile.wrappedValue.isBase && held.isEmpty) {
             HStack(spacing: 13) {
                 Image(systemName: shown?.symbol ?? "circle.dashed").face(.system(size: 18, weight: .bold)).contentTransition(.symbolEffect(.replace))
                     .sized(width: 44, height: 44).background(shown == nil || isSame ? .white.opacity(0.12) : Theme.accent, in: Circle())
@@ -286,12 +289,17 @@ struct ActionMenu<Content: View>: View {
             ForEach(SystemAction.groups, id: \.0) { group in
                 Menu(group.0) { ForEach(group.1, id: \.self) { a in item(.system(a)) } }
             }
-            Menu("Window") { ForEach(SnapPosition.allCases, id: \.self) { p in
-                Button(p.title, systemImage: p.symbol) { action = .snap(p) }
-            } }
+            Menu("Window") {
+                ForEach(SnapPosition.groups, id: \.0) { group in Menu(group.0) { ForEach(group.1, id: \.self) { item(.snap($0), $0.title) } } }
+                Divider()
+                ForEach(SnapPosition.others, id: \.self) { item(.snap($0), $0.title) }
+            }
             Divider()
             Button("Keyboard shortcut…", systemImage: "keyboard") { editor = .key }
-            Button("Open an app…", systemImage: "app.badge") { if let url = chooseApp() { action = .openApp(path: url.path) } }
+            Button("Open an app…", systemImage: "app.badge") { if let url = chooseApp() { action = .openApp(path: url.path, bundleID: Bundle(url: url)?.bundleIdentifier) } }
+            Button("Open a file or folder…", systemImage: "folder") { if let url = chooseFile() { action = .openFile(path: url.path) } }
+            Button("Open a website…", systemImage: "globe") { editor = .website }
+            Button("Type text…", systemImage: "character.cursor.ibeam") { editor = .text }
             Button("Run an Apple Shortcut…", systemImage: "square.2.layers.3d") { editor = .shortcut }
             if allowsMacro { Button("Macro…", systemImage: "list.number") { editor = .macro } }
             Divider()
@@ -304,22 +312,26 @@ struct ActionMenu<Content: View>: View {
             switch e {
             case .key: KeySheet { action = .key($0) }
             case .shortcut: ShortcutSheet(name: { if case .shortcut(let n) = action { n } else { "" } }()) { action = .shortcut(name: $0) }
+            case .website: TextSheet(title: "Open a website", prompt: "apple.com", symbol: "globe", text: { if case .openWebsite(let s) = action { s } else { "" } }(), isValid: { Website.url($0) != nil }) { action = .openWebsite($0) }
+            case .text: TextSheet(title: "Type text", note: "Up to \(Typing.limit.formatted()) characters. Don't use this for passwords, because Scurry's settings file isn't encrypted.", lines: true, text: { if case .typeText(let s) = action { s } else { "" } }(), isValid: { !$0.isEmpty && $0.count <= Typing.limit }) { action = .typeText($0) }
             case .macro: MacroSheet(steps: { if case .macro(let s) = action { s } else { [] } }()) { action = .macro($0) }
             }
         }
     }
-    private func item(_ a: Action) -> some View { Button(a.title, systemImage: a.symbol) { action = a } }
+    private func item(_ a: Action, _ title: String? = nil) -> some View { Button(title ?? a.title, systemImage: a.symbol) { action = a } }
     private var editorForCurrent: ActionEditor? {
         switch action {
         case .key: .key
         case .shortcut: .shortcut
         case .macro: .macro
+        case .openWebsite: .website
+        case .typeText: .text
         default: nil
         }
     }
 }
 
-enum ActionEditor: String, Identifiable { case key, shortcut, macro; var id: Self { self } }
+enum ActionEditor: String, Identifiable { case key, shortcut, macro, website, text; var id: Self { self } }
 
 struct SheetFrame<Content: View>: View {
     var title: String
@@ -403,22 +415,66 @@ extension KeyCombo {
 
 struct ShortcutSheet: View {
     @Local var name: String
+    @Local var names: [String]? = []
+    @Local var isLoading = true
     var done: (String) -> Void
     @Environment(\.dismiss) private var dismiss
     init(name: String, done: @escaping (String) -> Void) { _name = Local(wrappedValue: name); self.done = done }
     var body: some View {
+        let all = names ?? [], found = all.contains(name) || name.isEmpty ? all : all.filter { $0.localizedCaseInsensitiveContains(name) }
         SheetFrame(title: "Run an Apple Shortcut") {
-            InputField(prompt: "Name exactly as shown in the Shortcuts app", text: $name, symbol: "square.2.layers.3d")
+            InputField(prompt: "Search, or type a name exactly", text: $name, symbol: "square.2.layers.3d")
+            ScrollView {
+                LazyVStack(spacing: 4) {
+                    ForEach(found, id: \.self) { n in
+                        Button { name = n } label: {
+                            HStack { Text(n).lineLimit(1); Spacer(); if n == name { Image(systemName: "checkmark").fontWeight(.bold) } }
+                                .padding(.horizontal, 12).padding(.vertical, 8).contentShape(Rectangle())
+                                .background(n == name ? Theme.accent : .clear, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                        }.buttonStyle(.plain).accessibilityAddTraits(n == name ? .isSelected : [])
+                    }
+                    if found.isEmpty {
+                        Text(isLoading ? "Looking for your Shortcuts…" : names == nil ? "Your Shortcuts can't be listed, so type the name." : all.isEmpty ? "You don't have any Shortcuts yet." : "No Shortcut matches.")
+                            .foregroundStyle(Color.secondaryText).padding(.top, 16)
+                    }
+                }.padding(8)
+            }.sized(height: 200).background(.black.opacity(0.22), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             HStack { Spacer()
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
                 Button("Save") { done(name.trimmingCharacters(in: .whitespaces)); dismiss() }.keyboardShortcut(.defaultAction)
-                    .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || name.hasPrefix("-")) }
+                    .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty || name.hasPrefix("-") || (!all.isEmpty && !all.contains(name.trimmingCharacters(in: .whitespaces)))) }
+        }
+        .task { names = await Task.detached { Shortcuts.list() }.value; isLoading = false }
+    }
+}
+
+/// One thing to type in, for a website address or for text.
+struct TextSheet: View {
+    var title: String, prompt = "", note = "", symbol = "", lines = false
+    @Local var text: String
+    var isValid: (String) -> Bool, done: (String) -> Void
+    @Environment(\.dismiss) private var dismiss
+    init(title: String, prompt: String = "", note: String = "", symbol: String = "", lines: Bool = false, text: String, isValid: @escaping (String) -> Bool, done: @escaping (String) -> Void) {
+        self.title = title; self.prompt = prompt; self.note = note; self.symbol = symbol; self.lines = lines
+        _text = Local(wrappedValue: text); self.isValid = isValid; self.done = done
+    }
+    var body: some View {
+        SheetFrame(title: title) {
+            if lines { NoteField(label: title, text: $text, height: 120) } else { InputField(prompt: prompt, text: $text, symbol: symbol) }
+            if !note.isEmpty { Text(note).face(.callout).foregroundStyle(Color.secondaryText).fixedSize(horizontal: false, vertical: true) }
+            HStack { Spacer()
+                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Save") { done(text); dismiss() }.keyboardShortcut(lines ? nil : .defaultAction).disabled(!isValid(text)) }
         }
     }
 }
 
 struct MacroSheet: View {
+    @EnvironmentObject var model: AppModel
     @Local var steps: [MacroStep]
+    /// Seconds until a test starts.
+    @Local var countdown = 0
+    @Local var test: Task<Void, Never>? = nil
     var done: ([MacroStep]) -> Void
     @Environment(\.dismiss) private var dismiss
     init(steps: [MacroStep], done: @escaping ([MacroStep]) -> Void) { _steps = Local(wrappedValue: steps); self.done = done }
@@ -429,6 +485,10 @@ struct MacroSheet: View {
                 VStack(spacing: 8) {
                     ForEach($steps) { $step in
                         HStack {
+                            VStack(spacing: 0) {
+                                move(step, -1, "Move step up", "chevron.up")
+                                move(step, 1, "Move step down", "chevron.down")
+                            }
                             ActionMenu(action: Binding(get: { step.action }, set: { step.action = $0 ?? .disabled }), allowsMacro: false) {
                                 Label(step.action.title, systemImage: step.action.symbol).lineLimit(1).padding(.vertical, 4)
                             }
@@ -442,12 +502,35 @@ struct MacroSheet: View {
                     }
                 }
             }.sized(height: 220)
+            if countdown > 0 { Text("Click the window to try it in. Starting in \(countdown)…").face(.headline).contentTransition(.numericText()) }
             HStack {
                 Button("Add step", systemImage: "plus") { withAnimation(.smooth) { steps.append(MacroStep(action: .system(.copy))) } }.disabled(steps.count >= 50)
+                Button(countdown > 0 ? "Stop" : "Test", systemImage: countdown > 0 ? "stop.fill" : "play.fill", action: startTest).disabled(steps.isEmpty)
+                    .help("Runs these steps after three seconds, so you can switch to another window.")
                 Spacer()
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
                 Button("Save") { done(steps); dismiss() }.keyboardShortcut(.defaultAction).disabled(steps.isEmpty)
             }
+        }
+        .onDisappear { test?.cancel() }
+    }
+
+    private func move(_ step: MacroStep, _ by: Int, _ title: String, _ symbol: String) -> some View {
+        let i = steps.firstIndex { $0.id == step.id } ?? 0
+        return Button(title, systemImage: symbol) { withAnimation(.smooth) { steps.swapAt(i, i + by) } }
+            .labelStyle(.iconOnly).buttonStyle(.plain).face(.system(size: 9, weight: .bold)).frame(width: 20, height: 13).contentShape(Rectangle())
+            .disabled(!steps.indices.contains(i + by)).opacity(steps.indices.contains(i + by) ? 1 : 0.3)
+    }
+    private func startTest() {
+        test?.cancel()
+        if countdown > 0 { countdown = 0; return }
+        test = Task {
+            for n in [3, 2, 1] {
+                withAnimation(.smooth) { countdown = n }
+                guard (try? await Task.sleep(for: .seconds(1))) != nil else { return }
+            }
+            withAnimation(.smooth) { countdown = 0 }
+            model.test(steps)
         }
     }
 }

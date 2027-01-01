@@ -3,6 +3,8 @@ import Foundation
 /// How long and how far counts as a gesture.
 public struct GestureTiming: Equatable, Sendable {
     public var hold = 0.35, doubleClick = 0.25, drag = 40.0
+    /// Dragging to snap a window shows where it will go, and waits for the button to come up.
+    public var aimsSnaps = false
     /// How far to drag for each further step of something that repeats, such as volume.
     public static let step = 25.0
     public init() {}
@@ -36,6 +38,8 @@ public struct ButtonRecognizer: Sendable {
         case trigger(Trigger)
         /// Click has no mapping, so the caller should send the original click through.
         case replayClick
+        /// Letting go now would do this. nil means nothing any more.
+        case aim(Trigger?)
     }
     enum State: Equatable, Sendable {
         case idle
@@ -47,12 +51,16 @@ public struct ButtonRecognizer: Sendable {
         /// Dragging something that repeats. `travel` is how far since the last step.
         case stepping(sideways: Bool, travel: Double)
         case scrolling(WheelSteps)
+        /// Choosing where to snap. Nothing happens until the button comes up.
+        case aiming(dx: Double, dy: Double, at: Trigger?)
         case awaitingSecondClick(until: Double)
     }
 
     let available: Set<Trigger>
     /// The triggers whose action repeats for as long as you drag or turn the wheel.
     let repeating: Set<Trigger>
+    /// Drags that wait for the button to come up.
+    var waiting: Set<Trigger> = []
     let timing: GestureTiming
     var state = State.idle
     public init(available: Set<Trigger>, repeating: Set<Trigger> = [], timing: GestureTiming = GestureTiming()) {
@@ -63,6 +71,7 @@ public struct ButtonRecognizer: Sendable {
         // Without anything to do, turning the wheel should still scroll.
         if Trigger.wheel.allSatisfy({ (actions[$0] ?? .disabled) == .disabled }) { available.subtract(Trigger.wheel) }
         self.init(available: available, repeating: Set(actions.filter { $0.value.repeats(for: $0.key) }.keys), timing: timing)
+        if timing.aimsSnaps { waiting = Set(actions.filter { if case .snap = $0.value { Trigger.drags.contains($0.key) } else { false } }.keys) }
     }
 
     public var isIdle: Bool { state == .idle }
@@ -70,7 +79,7 @@ public struct ButtonRecognizer: Sendable {
         switch state { case .idle, .awaitingSecondClick: false; default: true }
     }
     /// A drag has passed its threshold and the button is still down.
-    public var isDragging: Bool { switch state { case .dragged, .stepping: true; default: false } }
+    public var isDragging: Bool { switch state { case .dragged, .stepping, .aiming: true; default: false } }
     public var deadline: Double? {
         switch state {
         case .pressed(let since, _, _): available.contains(.hold) ? since + timing.hold : nil
@@ -104,12 +113,21 @@ public struct ButtonRecognizer: Sendable {
             state = .stepping(sideways: sideways, travel: travel)
             return out
         }
+        if case .aiming(var x, var y, let old) = state {
+            x += dx; y += dy
+            let sideways = abs(x) >= abs(y), t = Self.drag(sideways: sideways, sideways ? x : y)
+            // Going back to the start is a way out.
+            let new = max(abs(x), abs(y)) >= timing.drag && waiting.contains(t) ? t : nil
+            state = .aiming(dx: x, dy: y, at: new)
+            return new == old ? [] : [.aim(new)]
+        }
         guard case .pressed(let since, var x, var y) = state, !available.isDisjoint(with: Trigger.drags) else { return [] }
         x += dx; y += dy
         guard max(abs(x), abs(y)) >= timing.drag else {
             state = .pressed(since: since, dx: x, dy: y); return []
         }
         let sideways = abs(x) >= abs(y), t = Self.drag(sideways: sideways, sideways ? x : y)
+        if waiting.contains(t) { state = .aiming(dx: x, dy: y, at: t); return [.aim(t)] }
         state = repeating.contains(t) ? .stepping(sideways: sideways, travel: 0) : .dragged
         return available.contains(t) ? [.trigger(t)] : []
     }
@@ -143,6 +161,7 @@ public struct ButtonRecognizer: Sendable {
     public mutating func swallow() { state = .consumed }
 
     public mutating func up(at time: Double) -> [Output] {
+        if case .aiming(_, _, let t) = state { state = .idle; return [.aim(nil)] + (t.map { [.trigger($0)] } ?? []) }
         guard case .pressed = state else { if isDown { state = .idle }; return [] }
         if available.contains(.doubleClick) {
             state = .awaitingSecondClick(until: time + timing.doubleClick); return []

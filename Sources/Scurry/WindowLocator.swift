@@ -7,11 +7,14 @@ final class WindowLocator: @unchecked Sendable {
     private let queue = DispatchQueue(label: "Scurry windows", qos: .userInteractive)
     private let lock = NSLock()
     private var spots: [WindowSpot] = []
+    private var count = 0
     /// Only used on the queue.
     private var names: [pid_t: String] = [:]
 
     /// The latest known answer, at once.
-    func app(at point: CGPoint) -> String? { WindowSpot.app(at: point, in: lock.withLock { spots }) }
+    func window(at point: CGPoint) -> WindowSpot? { WindowSpot.at(point, in: lock.withLock { spots }) }
+    /// Goes up each time it has looked again.
+    var version: Int { lock.withLock { count } }
 
     func refresh(then: (@Sendable () -> Void)? = nil) {
         queue.async { [self] in
@@ -24,7 +27,7 @@ final class WindowLocator: @unchecked Sendable {
                 return name
             }
             names = known
-            lock.withLock { spots = found }
+            lock.withLock { spots = found; count += 1 }
             then?()
         }
     }
@@ -36,7 +39,7 @@ final class WindowLocator: @unchecked Sendable {
             guard let layer = w[kCGWindowLayer] as? Int, WindowSpot.layers.contains(layer), let pid = w[kCGWindowOwnerPID] as? pid_t,
                   (w[kCGWindowAlpha] as? Double ?? 1) > 0, let bounds = w[kCGWindowBounds], CFGetTypeID(bounds as CFTypeRef) == CFDictionaryGetTypeID(),
                   let frame = CGRect(dictionaryRepresentation: bounds as! CFDictionary) else { return nil }
-            return WindowSpot(frame: frame, layer: layer, app: name(pid), pid: pid)
+            return WindowSpot(frame: frame, layer: layer, app: name(pid), pid: pid, id: w[kCGWindowNumber] as? Int ?? 0)
         }
     }
 }

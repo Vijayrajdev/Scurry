@@ -25,14 +25,7 @@ struct GestureFeel: View {
                 PracticePad().sized(width: 270, height: 230)
             }
             option("Keep the pointer still while dragging", "It ends where it started, and moves again when you let go.", $model.config.holdsPointer)
-            option("Snap the window under the pointer", "Otherwise, Scurry snaps the window in front.", $model.config.snapsUnderPointer)
         }.toggleStyle(TrailingSwitchStyle()).card()
-    }
-}
-
-private func option(_ title: String, _ detail: String, _ isOn: Binding<Bool>) -> some View {
-    Toggle(isOn: isOn) {
-        VStack(alignment: .leading, spacing: 2) { Text(title); Text(detail).face(.callout).foregroundStyle(Color.secondaryText) }
     }
 }
 

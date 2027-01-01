@@ -303,7 +303,7 @@ import Testing
     @Test func geometry() {
         let onB = CGRect(x: 1200, y: 100, width: 400, height: 300)
         #expect(SnapGeometry.frame(.rightHalf, window: onB, screens: [a, b]) == CGRect(x: 2000, y: 0, width: 1000, height: 1000))
-        #expect(SnapGeometry.frame(.nextDisplay, window: onB, screens: [a, b]) == CGRect(x: 300, y: 275, width: 400, height: 300))
+        #expect(SnapGeometry.frame(.nextDisplay, window: onB, screens: [a, b]) == CGRect(x: 100, y: 105, width: 200, height: 240))
         #expect(SnapGeometry.frame(.maximize, window: onB, screens: []) == nil)
         #expect(SnapGeometry.flip(CGRect(x: 0, y: 0, width: 10, height: 90), primaryHeight: 100).minY == 10)
     }

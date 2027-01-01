@@ -4,31 +4,54 @@ import IOKit.hidsystem
 import ScurryCore
 import SwiftUI
 
-/// Sets the tracking speed of mice only. Trackpads keep their own speed.
+/// Sets how mice move the pointer. Trackpads keep their own settings.
 @MainActor final class PointerSpeed {
     private let client = IOHIDEventSystemClientCreateSimpleClient(kCFAllocatorDefault)
-    private var changed = false
-    private static let key = "HIDMouseAcceleration" as CFString
+    private var changed: Set<UInt64> = []
+    /// Still set if Scurry didn't get to put things back, for example after a crash.
+    private var mustRestore = UserDefaults.standard.bool(forKey: flag)
+    private static let flag = "pointerChanged"
+    private static let speedKey = "HIDMouseAcceleration" as CFString
+    /// The property System Settings uses for its own Pointer acceleration switch.
+    private static let evenKey = "HIDUseLinearScalingMouseAcceleration" as CFString
 
+    private static var global: [String: Any] { UserDefaults.standard.persistentDomain(forName: UserDefaults.globalDomain) ?? [:] }
     /// What System Settings is set to.
-    static var system: Double { UserDefaults.standard.persistentDomain(forName: UserDefaults.globalDomain)?["com.apple.mouse.scaling"] as? Double ?? 0.6875 }
+    static var system: Double { global["com.apple.mouse.scaling"] as? Double ?? 0.6875 }
+    static var systemAcceleration: Bool { !(global["com.apple.mouse.linear"] as? Bool ?? false) }
 
     /// Cheap enough to repeat, which also covers mice that reconnect. nil hands control back to macOS.
-    func apply(_ speed: Double?) {
-        guard speed != nil || changed else { return }
-        let value = Int((speed ?? Self.system) * 65_536)
+    /// Returns the connected mice by the number macOS knows them by.
+    @discardableResult func apply(_ choice: ((MouseID) -> PointerChoice)?) -> [UInt64: MouseID] {
+        var mice: [UInt64: MouseID] = [:], stillChanged: Set<UInt64> = []
         for s in (IOHIDEventSystemClientCopyServices(client) as? [IOHIDServiceClient]) ?? []
         where IOHIDServiceClientConformsTo(s, 1, 2) != 0 && IOHIDServiceClientConformsTo(s, 0xD, 5) == 0 {
-            guard let now = IOHIDServiceClientCopyProperty(s, Self.key) as? Int, now != value else { continue }
-            _ = IOHIDServiceClientSetProperty(s, Self.key, value as CFNumber)
+            func number(_ k: CFString) -> Int? { IOHIDServiceClientCopyProperty(s, k) as? Int }
+            guard let id = (IOHIDServiceClientGetRegistryID(s) as? NSNumber)?.uint64Value else { continue }
+            let mouse = MouseID(vendor: number("VendorID" as CFString) ?? 0, product: number("ProductID" as CFString) ?? 0)
+            mice[id] = mouse
+            let want = choice?(mouse) ?? PointerChoice(), isOurs = want != PointerChoice()
+            guard isOurs || mustRestore || changed.contains(id) else { continue }
+            if isOurs { stillChanged.insert(id); Self.setFlag(true) }
+            let even = (want.acceleration ?? Self.systemAcceleration) ? 0 : 1, speed = Int((want.speed ?? Self.system) * 65_536)
+            let switched = (number(Self.evenKey) ?? 0) != even
+            if switched { _ = IOHIDServiceClientSetProperty(s, Self.evenKey, even as CFNumber) }
+            // Setting the speed is what makes macOS work out the pointer's movement again.
+            if let now = number(Self.speedKey), switched || now != speed { _ = IOHIDServiceClientSetProperty(s, Self.speedKey, speed as CFNumber) }
         }
-        changed = speed != nil
+        changed = stillChanged; mustRestore = false
+        if changed.isEmpty { Self.setFlag(false) }
+        return mice
+    }
+    private static func setFlag(_ on: Bool) {
+        if UserDefaults.standard.bool(forKey: flag) != on { UserDefaults.standard.set(on, forKey: flag) }
     }
 }
 
 struct ConnectedMouse: Identifiable, Equatable {
     var id: String { "\(vendor)-\(product)-\(name)" }
     var name: String, maker: String, connection: String, vendor: Int, product: Int, version: Int, interval: Int, battery: Int?
+    var mouse: MouseID { MouseID(vendor: vendor, product: product) }
     var isBluetooth: Bool { connection.hasPrefix("Bluetooth") }
 
     static func all() -> [ConnectedMouse] {
@@ -96,42 +119,81 @@ struct PointerPage: View {
     @EnvironmentObject var model: AppModel
     @StateObject private var bluetooth = BluetoothDetails()
     @Local var mice: [ConnectedMouse] = []
+    @Local var lastUsed: MouseID? = nil
+    @Local var isBlind = false
     @Namespace private var chosen
     @Environment(\.uiScale) private var scale
     static let presets: [(String, String, String, Double)] = [
         ("Steady", "Half speed", "tortoise.fill", PointerGain.speed(0.5)), ("Quick", "Fastest in macOS", "hare.fill", PointerGain.speed(1)),
         ("Extra", "Twice as fast", "bolt.fill", PointerGain.speed(2)), ("Ultra", "Three times as fast", "bolt.horizontal.fill", PointerGain.speed(3))]
 
+    /// Speed and acceleration for the mouse being edited, or for every mouse.
+    private var own: Binding<PointerChoice> {
+        let mouse = model.editedMouse
+        return Binding(
+            get: {
+                guard let mouse else { return PointerChoice(speed: model.config.pointerSpeed, acceleration: model.config.acceleration) }
+                let m = model.config.mice.first { $0.mouse == mouse }
+                return PointerChoice(speed: m?.pointerSpeed, acceleration: m?.acceleration)
+            },
+            set: { new in
+                if let mouse {
+                    guard let i = model.config.mice.firstIndex(where: { $0.mouse == mouse }) else { return }
+                    model.config.mice[i].pointerSpeed = new.speed; model.config.mice[i].acceleration = new.acceleration
+                } else if (model.config.pointerSpeed, model.config.acceleration) != (new.speed, new.acceleration) {
+                    var c = model.config; c.pointerSpeed = new.speed; c.acceleration = new.acceleration; model.config = c
+                }
+            })
+    }
+
     var body: some View {
-        let speed = Binding(get: { PointerGain.multiple(model.config.pointerSpeed ?? PointerSpeed.system) }, set: { model.config.pointerSpeed = PointerGain.speed(($0 * 20).rounded() / 20) })
-        let isOn = model.config.pointerSpeed != nil
+        let own = own, used = model.config.pointer(for: model.editedMouse)
+        let speed = Binding(get: { PointerGain.multiple(used.speed ?? PointerSpeed.system) }, set: { own.wrappedValue.speed = PointerGain.speed(($0 * 20).rounded() / 20) })
+        let isOn = own.wrappedValue.speed != nil, accelerates = used.acceleration ?? PointerSpeed.systemAcceleration
+        // What a mouse falls back on when it has no choice of its own.
+        let usual = model.editedMouse == nil ? PointerChoice() : model.config.pointer(for: nil)
         PageStack {
-            PageHeader(title: "Pointer", subtitle: "Your mouse, and how far the pointer travels.")
+            PageHeader(title: "Pointer", subtitle: model.editedMouseName.map { "Only with \($0)." } ?? "Your mouse, and how far the pointer travels.")
             if mice.isEmpty {
                 Label("No mouse is connected.", systemImage: "computermouse").face(.title3).card().reveal(1)
             }
-            ForEach(mice) { m in MouseCard(mouse: m, details: bluetooth.details[m.name], bluetooth: bluetooth).reveal(1) }
+            ForEach(mice) { m in MouseCard(mouse: m, details: bluetooth.details[m.name], isInUse: mice.count > 1 && lastUsed == m.mouse, bluetooth: bluetooth).reveal(1) }
+            if isBlind, !model.config.mice.isEmpty {
+                Label("macOS isn't saying which mouse is being used, so buttons and scrolling follow Every mouse while more than one is connected. Pointer settings still work for each.", systemImage: "questionmark.circle")
+                    .fixedSize(horizontal: false, vertical: true).card()
+            }
+            MousePicker()
             HStack(spacing: 14) {
                 ForEach(Self.presets, id: \.0) { p in
-                    ChoiceTile(title: p.0, detail: p.1, symbol: p.2, isOn: model.config.pointerSpeed == p.3, namespace: chosen) { model.config.pointerSpeed = p.3 }
+                    ChoiceTile(title: p.0, detail: p.1, symbol: p.2, isOn: own.wrappedValue.speed == p.3, namespace: chosen) { own.wrappedValue.speed = p.3 }
                 }
             }.reveal(2)
             VStack(alignment: .leading, spacing: 18 * scale.layout) {
-                Toggle(isOn: Binding(get: { isOn }, set: { on in withAnimation(.smooth) { model.config.pointerSpeed = on ? PointerSpeed.system : nil } })) {
+                Toggle(isOn: Binding(get: { isOn }, set: { on in withAnimation(.smooth) { own.wrappedValue.speed = on ? used.speed ?? PointerSpeed.system : nil } })) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Set my own pointer speed").face(.title3.bold())
-                        Text(isOn ? "\(speed.wrappedValue.formatted(.number.precision(.fractionLength(0...2))))× the fastest setting in macOS." : "Using the speed from System Settings.")
+                        Text(isOn ? "\(speed.wrappedValue.formatted(.number.precision(.fractionLength(0...2))))× the fastest setting in macOS." : usual.speed == nil ? "Using the speed from System Settings." : "Using the speed for every mouse.")
                             .foregroundStyle(Color.secondaryText).monospacedDigit()
                     }
                 }.toggleStyle(TrailingSwitchStyle())
                 SliderRow(title: "Pointer speed", low: "Slower", high: "Faster", value: speed, range: PointerGain.range).disabled(!isOn)
+                option("Pointer acceleration", accelerates ? "Faster movements travel further. Turn this off for design work and games." : "Off. The same hand movement always moves the pointer the same distance.",
+                       Binding(get: { accelerates }, set: { on in withAnimation(.smooth) { own.wrappedValue.acceleration = on == (usual.acceleration ?? PointerSpeed.systemAcceleration) ? nil : on } }))
+                    .toggleStyle(TrailingSwitchStyle())
                 Text("This works like changing DPI. The sensor's own DPI is stored inside the mouse, so only its DPI button or its maker's app can change that number.")
                     .face(.callout).foregroundStyle(Color.secondaryText).fixedSize(horizontal: false, vertical: true)
             }.card().reveal(3)
         }
         .task {
             bluetooth.start(asking: false)
-            while !Task.isCancelled { let new = ConnectedMouse.all(); if new != mice { withAnimation(.smooth) { mice = new } }; try? await Task.sleep(for: .seconds(4)) }
+            var turn = 0
+            while !Task.isCancelled {
+                if turn % 4 == 0 { let new = ConnectedMouse.all(); if new != mice { withAnimation(.smooth) { mice = new } } }
+                turn += 1
+                let last = model.engine.mice.last
+                if last.mouse != lastUsed || last.isBlind != isBlind { withAnimation(.smooth) { lastUsed = last.mouse; isBlind = last.isBlind } }
+                try? await Task.sleep(for: .seconds(1))
+            }
         }
         .onDisappear { bluetooth.stop() }
     }
@@ -140,14 +202,21 @@ struct PointerPage: View {
 struct MouseCard: View {
     var mouse: ConnectedMouse
     var details: BluetoothDetails.Details?
+    /// Its button or wheel was the last one used.
+    var isInUse = false
     @ObservedObject var bluetooth: BluetoothDetails
+    @EnvironmentObject var model: AppModel
+    @Local var confirmsRemoval = false
     @Environment(\.uiScale) private var scale
     private var battery: Int? { details?.battery ?? mouse.battery }
 
     var body: some View {
         HStack(alignment: .center, spacing: 28 * scale.layout) {
             VStack(alignment: .leading, spacing: 16 * scale.layout) {
-                Text(mouse.name).face(.poster(54)).lineLimit(1).minimumScaleFactor(0.5).sized(height: 46)
+                HStack(alignment: .center, spacing: 12) {
+                    Text(mouse.name).face(.poster(54)).lineLimit(1).minimumScaleFactor(0.5).sized(height: 46)
+                    if isInUse { Text("In use").face(.callout.bold()).padding(.horizontal, 10).padding(.vertical, 4).background(Theme.accent, in: Capsule()).transition(.opacity) }
+                }
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), alignment: .leading), count: 3), alignment: .leading, spacing: 12 * scale.layout) {
                     fact("Maker", mouse.maker)
                     fact("Connection", mouse.isBluetooth ? "Bluetooth" : mouse.connection)
@@ -156,9 +225,30 @@ struct MouseCard: View {
                     fact("Firmware", details?.firmware ?? (mouse.version > 0 ? String(format: "%X.%02X", mouse.version >> 8, mouse.version & 0xFF) : ""))
                     fact("Device ID", String(format: "%04X:%04X", mouse.vendor, mouse.product))
                 }
+                if mouse.vendor != 0 || mouse.product != 0 {
+                    option("Give this mouse its own settings", "Its own pointer, buttons and scrolling. Anything you don't change follows every mouse.", Binding(
+                        get: { model.config.hasOwnSettings(mouse.mouse) },
+                        set: { on in
+                            if on { withAnimation(.smooth) { model.config.addMouse(mouse.mouse, name: mouse.name); model.editedMouse = mouse.mouse } }
+                            else if hasChanges { confirmsRemoval = true } else { remove() }
+                        })).toggleStyle(TrailingSwitchStyle())
+                }
             }.frame(maxWidth: .infinity, alignment: .leading)
             batteryView
         }.card()
+        .alert("Remove the settings for \(mouse.name)?", isPresented: $confirmsRemoval) {
+            Button("Remove", role: .destructive) { remove() }
+            Button("Cancel", role: .cancel) {}
+        } message: { Text("It will use the same pointer, buttons and scrolling as every other mouse.") }
+    }
+    private var hasChanges: Bool {
+        model.config.mouseProfiles.contains { $0.mouse == mouse.mouse } || model.config.mice.contains { $0.mouse == mouse.mouse && ($0.pointerSpeed != nil || $0.acceleration != nil) }
+    }
+    private func remove() {
+        withAnimation(.smooth) {
+            if model.editedMouse == mouse.mouse { model.editedMouse = nil }
+            model.config.removeMouse(mouse.mouse)
+        }
     }
     @ViewBuilder private func fact(_ title: String, _ value: String) -> some View {
         if !value.isEmpty {
