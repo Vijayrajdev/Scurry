@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'">
 <title>Scurry: make an ordinary mouse feel at home on a Mac</title>
 <meta name="description" content="Smooth scrolling, gestures and window snapping for any mouse, from a small Mac menu bar app.">
 <meta name="theme-color" content="#35006F">
@@ -17,7 +17,6 @@
 *{box-sizing:border-box;margin:0}
 html{scroll-behavior:smooth;scroll-padding-top:32px;-webkit-text-size-adjust:100%}
 body{color:#fff;background:var(--base);font:18px/1.55 -apple-system,BlinkMacSystemFont,system-ui,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased;overflow-x:hidden}
-[hidden]{display:none!important}
 img{display:block;max-width:100%;height:auto}
 a{color:inherit;text-underline-offset:4px}
 :focus-visible{outline:3px solid #fff;outline-offset:4px;border-radius:8px}
@@ -65,12 +64,6 @@ footer{margin-top:var(--gap);padding-block:32px 48px;border-top:1px solid var(--
 footer .wrap{display:flex;flex-wrap:wrap;gap:12px 28px}
 footer span{margin-right:auto}
 
-#handoff{min-height:100vh;display:grid;place-items:center;padding:32px 24px;background:radial-gradient(circle at 100% 0,#f000d88c,transparent 55%),radial-gradient(circle at 0 100%,#f000d84d,transparent 50%)}
-#handoff>div{width:100%;max-width:520px}
-#handoff h1{font-size:clamp(52px,12vw,88px);margin-bottom:20px}
-#handoff .go{display:flex;flex-wrap:wrap;gap:12px;margin:28px 0}
-#handoff small{display:block;font-size:15px;color:var(--soft)}
-
 @media (max-width:820px){
   body{font-size:17px}
   .lead,.row,.row.flip,.setup,.private{grid-template-columns:1fr}
@@ -85,7 +78,6 @@ footer span{margin-right:auto}
 </head>
 <body>
 
-<div id="product">
 <header class="top">
   <nav class="wrap" aria-label="Main">
     <a href="#top"><img src="icon.png" alt="" width="32" height="32">Scurry</a>
@@ -98,7 +90,7 @@ footer span{margin-right:auto}
     <h1>Makes an ordinary mouse feel at home on a Mac.</h1>
     <div>
       <a class="b main" href="https://github.com/Vijayrajdev/Scurry/releases/latest">Download Scurry</a>
-      <p>Free, for Macs with Apple silicon and macOS 14 or later. The owner approves each Mac before Scurry runs on it.</p>
+      <p>Free, for Macs with Apple silicon and macOS 14 or later. Open source, with nothing to sign up for.</p>
     </div>
   </div>
 </header>
@@ -135,7 +127,7 @@ footer span{margin-right:auto}
 
   <section class="wrap setup" id="setup">
     <div>
-      <h2>Set up in five steps</h2>
+      <h2>Set up in three steps</h2>
       <a class="b" href="https://github.com/Vijayrajdev/Scurry#set-up-scurry">Read the full guide</a>
     </div>
     <ol>
@@ -144,8 +136,6 @@ footer span{margin-right:auto}
         <p>Open Scurry. macOS says <strong>Apple could not verify</strong> it. Click <strong>Done</strong>, not Move to Trash.</p>
         <p>Go to <strong>System Settings &gt; Privacy &amp; Security</strong>, scroll down to Security and click <strong>Open Anyway</strong>. Confirm with your password or Touch ID.</p>
         <p class="why"><strong>Why the warning?</strong> Apple checks apps only from developers in its paid program, and Scurry isn't in it. It doesn't mean macOS found a problem. You'll see it again each time you download a new version.</p></div></li>
-      <li><div><b>Ask for approval</b><p>Send a request from the app. You get a link back by email.</p></div></li>
-      <li><div><b>Click the link</b><p>It opens Scurry, and your Mac is approved.</p></div></li>
       <li><div><b>Turn it on</b><p>Allow Scurry in Accessibility settings, then pick the scrolling you like.</p></div></li>
     </ol>
   </section>
@@ -154,7 +144,7 @@ footer span{margin-right:auto}
     <h2>What you do stays on your Mac</h2>
     <div>
       <p>Your clicks, typing and settings never leave it. There's no tracking.</p>
-      <p>Scurry goes online for one thing: about once an hour, it downloads a small public list from GitHub to check that your approval is still valid.</p>
+      <p>Scurry doesn't use the internet, and it doesn't record what you type or what's on your screen.</p>
     </div>
   </section>
 </main>
@@ -165,32 +155,6 @@ footer span{margin-right:auto}
   <a href="https://github.com/Vijayrajdev/Scurry/issues">Report a problem</a>
   <a href="https://github.com/Vijayrajdev/Scurry/blob/main/LICENSE">Licence</a>
 </div></footer>
-</div>
 
-<!-- Approval links land here: the part after # is handed to the app and never sent to this website. -->
-<main id="handoff" hidden><div>
-  <h1 id="title"></h1>
-  <p id="text"></p>
-  <div class="go"><a class="b main" id="open" href="#">Open Scurry</a><button class="b" id="copy" type="button">Copy instead</button></div>
-  <small>Nothing happened? You need Scurry on this Mac, version 1.3 or later. <a href="https://github.com/Vijayrajdev/Scurry/releases/latest">Download it</a>, or click <b>Copy instead</b> and paste into Scurry. Your code stays in this browser and isn't sent to this website.</small>
-</div></main>
-<script>
-const $ = id => document.getElementById(id);
-function show() {
-  const m = /^#(request|approval)=([A-Za-z0-9_-]{40,8000})$/.exec(location.hash);
-  $("product").hidden = !!m; $("handoff").hidden = !m;
-  if (!m) return;
-  const link = "scurry://" + m[1] + "/" + m[2], approved = m[1] === "approval";
-  document.title = $("title").textContent = approved ? "You're approved" : "Approval request";
-  $("text").textContent = approved ? "Open this in Scurry on the Mac you asked for, and you're done." : "Open this in Scurry on the owner's Mac to review it.";
-  $("open").href = link;
-  $("copy").onclick = async () => {
-    try { await navigator.clipboard.writeText(location.href); $("copy").textContent = "Copied"; }
-    catch { $("copy").textContent = "Copy this page's address"; }
-  };
-  location.href = link;
-}
-addEventListener("hashchange", show); show();
-</script>
 </body>
 </html>
