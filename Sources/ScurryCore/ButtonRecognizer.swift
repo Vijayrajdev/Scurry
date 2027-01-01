@@ -1,5 +1,33 @@
 import Foundation
 
+/// How long and how far counts as a gesture.
+public struct GestureTiming: Equatable, Sendable {
+    public var hold = 0.35, doubleClick = 0.25, drag = 40.0
+    /// How far to drag for each further step of something that repeats, such as volume.
+    public static let step = 25.0
+    public init() {}
+}
+
+/// Counts the notches of a wheel that's doing something other than scrolling.
+struct WheelSteps: Equatable, Sendable {
+    /// A pause this long starts a new turn.
+    static let pause = 0.35
+    private var last = -Double.infinity, direction = 0.0, carry = 0.0
+
+    /// True when it's time to act. Actions that don't repeat act once for each turn of the wheel.
+    /// Finely stepped wheels send parts of a notch, which add up to whole ones.
+    mutating func turn(_ lines: Double, at time: Double, repeats: Bool) -> Bool {
+        let way = lines < 0 ? -1.0 : 1.0, isNew = way != direction || time - last > Self.pause
+        last = time; direction = way
+        if isNew { carry = 0; return true }
+        guard repeats else { return false }
+        carry += min(abs(lines), 1)
+        guard carry > 0.999 else { return false }
+        carry = 0
+        return true
+    }
+}
+
 /// Decides what one mouse button press means. Has no clock of its own: the caller
 /// passes times in and calls `fire(at:)` once `deadline` is reached.
 public struct ButtonRecognizer: Sendable {
@@ -13,22 +41,34 @@ public struct ButtonRecognizer: Sendable {
         case pressed(since: Double, dx: Double, dy: Double)
         /// Still held down, but its gesture already happened.
         case consumed
+        /// Dragging something that repeats. `travel` is how far since the last step.
+        case stepping(sideways: Bool, travel: Double)
+        case scrolling(WheelSteps)
         case awaitingSecondClick(until: Double)
     }
 
-    public static let holdTime = 0.35, doubleClickTime = 0.25, dragThreshold = 40.0
-
     let available: Set<Trigger>
+    /// The triggers whose action repeats for as long as you drag or turn the wheel.
+    let repeating: Set<Trigger>
+    let timing: GestureTiming
     var state = State.idle
-    public init(available: Set<Trigger>) { self.available = available }
+    public init(available: Set<Trigger>, repeating: Set<Trigger> = [], timing: GestureTiming = GestureTiming()) {
+        self.available = available; self.repeating = repeating; self.timing = timing
+    }
+    public init(actions: [Trigger: Action], timing: GestureTiming) {
+        var available = Set(actions.keys)
+        // Without anything to do, turning the wheel should still scroll.
+        if Trigger.wheel.allSatisfy({ (actions[$0] ?? .disabled) == .disabled }) { available.subtract(Trigger.wheel) }
+        self.init(available: available, repeating: Set(actions.filter { $0.value.repeats(for: $0.key) }.keys), timing: timing)
+    }
 
     public var isIdle: Bool { state == .idle }
     public var isDown: Bool {
-        switch state { case .pressed, .consumed: true; default: false }
+        switch state { case .idle, .awaitingSecondClick: false; default: true }
     }
     public var deadline: Double? {
         switch state {
-        case .pressed(let since, _, _): available.contains(.hold) ? since + Self.holdTime : nil
+        case .pressed(let since, _, _): available.contains(.hold) ? since + timing.hold : nil
         case .awaitingSecondClick(let until): until
         default: nil
         }
@@ -48,20 +88,59 @@ public struct ButtonRecognizer: Sendable {
 
     /// Positive dy is downwards, as in CGEvent.
     public mutating func moved(dx: Double, dy: Double) -> [Output] {
+        if case .stepping(let sideways, var travel) = state {
+            travel += sideways ? dx : dy
+            var out: [Output] = []
+            while abs(travel) >= GestureTiming.step {
+                let t = Self.drag(sideways: sideways, travel)
+                travel -= travel < 0 ? -GestureTiming.step : GestureTiming.step
+                if repeating.contains(t) { out.append(.trigger(t)) }
+            }
+            state = .stepping(sideways: sideways, travel: travel)
+            return out
+        }
         guard case .pressed(let since, var x, var y) = state, !available.isDisjoint(with: Trigger.drags) else { return [] }
         x += dx; y += dy
-        guard max(abs(x), abs(y)) >= Self.dragThreshold else {
+        guard max(abs(x), abs(y)) >= timing.drag else {
             state = .pressed(since: since, dx: x, dy: y); return []
         }
-        state = .consumed
-        let t: Trigger = abs(x) >= abs(y) ? (x < 0 ? .dragLeft : .dragRight) : (y < 0 ? .dragUp : .dragDown)
+        let sideways = abs(x) >= abs(y), t = Self.drag(sideways: sideways, sideways ? x : y)
+        state = repeating.contains(t) ? .stepping(sideways: sideways, travel: 0) : .consumed
         return available.contains(t) ? [.trigger(t)] : []
     }
+    private static func drag(sideways: Bool, _ travel: Double) -> Trigger {
+        sideways ? (travel < 0 ? .dragLeft : .dragRight) : (travel < 0 ? .dragUp : .dragDown)
+    }
+
+    /// The wheel turned while this button was held. Positive is away from you.
+    /// nil means it isn't used for this, so the wheel should scroll as usual.
+    public mutating func scrolled(_ lines: Double, at time: Double) -> [Output]? {
+        var steps: WheelSteps
+        switch state {
+        case .pressed where !available.isDisjoint(with: Trigger.wheel): steps = WheelSteps()
+        case .scrolling(let s): steps = s
+        default: return nil
+        }
+        let t: Trigger = lines > 0 ? .scrollUp : .scrollDown
+        let act = lines != 0 && steps.turn(lines, at: time, repeats: repeating.contains(t))
+        state = .scrolling(steps)
+        return act && available.contains(t) ? [.trigger(t)] : []
+    }
+
+    /// Another button was pressed while this one was held. nil if that means nothing here.
+    public mutating func joined(by button: Int) -> [Output]? {
+        guard case .pressed = state, let t = Trigger.with(button), available.contains(t) else { return nil }
+        state = .consumed
+        return [.trigger(t)]
+    }
+
+    /// Waits for the button to come up without doing anything.
+    public mutating func swallow() { state = .consumed }
 
     public mutating func up(at time: Double) -> [Output] {
         guard case .pressed = state else { if isDown { state = .idle }; return [] }
         if available.contains(.doubleClick) {
-            state = .awaitingSecondClick(until: time + Self.doubleClickTime); return []
+            state = .awaitingSecondClick(until: time + timing.doubleClick); return []
         }
         state = .idle
         return [click]
@@ -72,5 +151,18 @@ public struct ButtonRecognizer: Sendable {
         if isDown { state = .consumed; return [.trigger(.hold)] }
         state = .idle
         return [click]
+    }
+}
+
+/// Tilting the wheel sideways, which most mice report as sideways scrolling.
+public struct TiltRecognizer: Sendable {
+    private var steps = WheelSteps()
+    public init() {}
+    /// Positive is to the left. nil if tilting isn't used, so it should scroll sideways as usual.
+    public mutating func tilted(_ lines: Double, at time: Double, actions: [Trigger: Action]) -> Action?? {
+        guard !actions.isEmpty, lines != 0 else { return nil }
+        let t: Trigger = lines > 0 ? .tiltLeft : .tiltRight
+        guard let action = actions[t] else { return nil }
+        return .some(steps.turn(lines, at: time, repeats: action.repeats(for: t)) ? action : nil)
     }
 }

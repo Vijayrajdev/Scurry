@@ -130,15 +130,97 @@ import Testing
         #expect(r.fire(at: 0.35) == [.trigger(.hold)])
         #expect(r.up(at: 0.5).isEmpty); #expect(r.isIdle)
     }
-    @Test func dragFiresOncePerPress() {
-        var r = ButtonRecognizer(available: [.click, .dragLeft, .dragDown])
-        _ = r.down(at: 0)
-        #expect(r.moved(dx: -30, dy: 5).isEmpty)
-        #expect(r.moved(dx: -30, dy: 5) == [.trigger(.dragLeft)])
-        #expect(r.moved(dx: -300, dy: 0).isEmpty)
-        #expect(r.up(at: 1).isEmpty)
-        _ = r.down(at: 2)
-        #expect(r.moved(dx: 0, dy: 60) == [.trigger(.dragDown)])
+    private func pressed(_ actions: [Trigger: Action], _ timing: GestureTiming = GestureTiming()) -> ButtonRecognizer {
+        var r = ButtonRecognizer(actions: actions, timing: timing); _ = r.down(at: 0); return r
+    }
+    @Test func snappingFiresOncePerDrag() {
+        for a in [Action.snap(.leftHalf), .system(.back), .system(.nextTrack), .system(.nextTab), .key(KeyCombo(keyCode: 0, modifiers: 0, label: "A"))] {
+            var r = pressed([.click: .disabled, .dragLeft: a, .dragDown: a])
+            #expect(r.moved(dx: -30, dy: 5).isEmpty)
+            #expect(r.moved(dx: -30, dy: 5) == [.trigger(.dragLeft)])
+            #expect(r.moved(dx: -300, dy: 0).isEmpty)
+            #expect(r.up(at: 1).isEmpty && r.isIdle)
+            _ = r.down(at: 2)
+            #expect(r.moved(dx: 0, dy: 60) == [.trigger(.dragDown)])
+        }
+    }
+    @Test func volumeFollowsTheDragBothWays() {
+        var r = pressed(DragSet.media.actions)
+        #expect(r.moved(dx: 0, dy: -40) == [.trigger(.dragUp)])
+        #expect(r.moved(dx: 0, dy: -24).isEmpty)
+        #expect(r.moved(dx: 50, dy: -1) == [.trigger(.dragUp)])
+        // One long drag covers all 16 volume steps.
+        var steps = 0
+        for _ in 0..<400 { steps += r.moved(dx: 0, dy: -1).count }
+        #expect(steps == 16)
+        #expect(r.moved(dx: 0, dy: 75) == Array(repeating: .trigger(.dragDown), count: 3))
+        #expect(r.up(at: 5).isEmpty && r.isIdle)
+    }
+    @Test func draggingBackOnlyRepeatsWhatRepeats() {
+        var r = pressed([.dragUp: .system(.volumeUp), .dragDown: .snap(.center)])
+        #expect(r.moved(dx: 0, dy: -40) == [.trigger(.dragUp)])
+        #expect(r.moved(dx: 0, dy: 200).isEmpty)
+    }
+    @Test func holdAndScroll() throws {
+        var r = pressed([.click: .system(.back), .scrollUp: .system(.volumeUp), .scrollDown: .system(.volumeDown)])
+        #expect(r.scrolled(1, at: 0.1) == [.trigger(.scrollUp)])
+        #expect(r.scrolled(3, at: 0.2) == [.trigger(.scrollUp)])
+        #expect(r.scrolled(-1, at: 0.3) == [.trigger(.scrollDown)])
+        // A small movement while turning the wheel isn't a drag, and there's no click or hold afterwards.
+        #expect(r.moved(dx: 200, dy: 0).isEmpty && r.deadline == nil)
+        #expect(r.up(at: 1).isEmpty && r.isIdle)
+    }
+    @Test func finelySteppedWheelsAddUp() {
+        var r = pressed(WheelSet.volume.actions)
+        var steps = 0
+        for i in 0..<41 { steps += r.scrolled(0.25, at: 0.1 + Double(i) * 0.01)?.count ?? 0 }
+        #expect(steps == 11)
+    }
+    @Test func wheelActsOncePerTurnForOneOffActions() {
+        var r = pressed([.scrollUp: .system(.missionControl)])
+        #expect(r.scrolled(1, at: 0.1) == [.trigger(.scrollUp)])
+        for i in 1..<9 { #expect(r.scrolled(1, at: 0.1 + Double(i) * 0.05) == []) }
+        #expect(r.scrolled(1, at: 1.2) == [.trigger(.scrollUp)])
+        #expect(r.scrolled(-1, at: 1.3) == [])
+    }
+    @Test func wheelStillScrollsWithoutAWheelAction() {
+        for actions in [[Trigger.click: Action.system(.back)], [.click: .system(.back), .scrollUp: .disabled, .scrollDown: .disabled]] {
+            var r = pressed(actions)
+            #expect(r.scrolled(1, at: 0.1) == nil)
+            #expect(r.up(at: 0.2) == [.trigger(.click)])
+        }
+        var idle = ButtonRecognizer(actions: WheelSet.volume.actions, timing: GestureTiming())
+        #expect(idle.scrolled(1, at: 0) == nil)
+    }
+    @Test func twoButtonsTogether() {
+        var r = pressed([.click: .system(.back), .withButton5: .system(.copy)])
+        #expect(r.joined(by: 2) == nil)
+        #expect(r.joined(by: 4) == [.trigger(.withButton5)])
+        #expect(r.joined(by: 4) == nil)
+        #expect(r.up(at: 1).isEmpty && r.isIdle)
+    }
+    @Test func tiltingTheWheel() {
+        var t = TiltRecognizer()
+        #expect(t.tilted(1, at: 0, actions: [:]) == nil)
+        let actions: [Trigger: Action] = [.tiltLeft: .system(.back)]
+        #expect(t.tilted(1, at: 0, actions: actions) == .some(.some(.system(.back))))
+        // Mice keep sending events while the wheel is held over.
+        #expect(t.tilted(1, at: 0.1, actions: actions) == .some(nil))
+        #expect(t.tilted(-1, at: 0.2, actions: actions) == nil)
+    }
+    @Test func timingIsAdjustable() {
+        var g = GestureSettings()
+        g.dragDistance = 1; g.holdTime = 9; g.doubleClickTime = 0
+        #expect(g.dragDistance == 10 && g.holdTime == 1 && g.doubleClickTime == 0.15)
+        g.dragDistance = 900; g.holdTime = 0; g.doubleClickTime = .nan
+        #expect(g.dragDistance == 150 && g.holdTime == 0.15 && g.doubleClickTime == 0.25)
+        var timing = GestureTiming(); timing.drag = 10; timing.hold = 0.15; timing.doubleClick = 0.5
+        var r = pressed([.dragLeft: .snap(.leftHalf), .hold: .system(.copy), .doubleClick: .system(.paste)], timing)
+        #expect(r.deadline == 0.15)
+        #expect(r.moved(dx: -9, dy: 0).isEmpty)
+        #expect(r.moved(dx: -1, dy: 0) == [.trigger(.dragLeft)])
+        _ = r.up(at: 1); _ = r.down(at: 2); _ = r.up(at: 2.1)
+        #expect(r.down(at: 2.5) == [.trigger(.doubleClick)])
     }
 }
 
@@ -180,6 +262,20 @@ import Testing
         #expect(c.resolved(for: nil).scroll.reverse)
         c.appProfiles[0].isOff = false
         #expect(c.resolved(for: "x").scroll.speed == 2)
+    }
+    @Test func gestureFeelAndTilts() throws {
+        var c = AppConfig()
+        #expect(c.resolved(for: nil).timing == GestureTiming())
+        #expect(!String(decoding: try JSONEncoder.pretty.encode(c), as: UTF8.self).contains("gestures"))
+        c.gestures = GestureSettings(); c.gestures?.dragDistance = 80; c.gestures?.holdTime = 0.6; c.gestures?.doubleClickTime = 0.4
+        c.defaultProfile.mappings.append(Mapping(button: 2, trigger: .tiltLeft, action: .system(.back)))
+        let r = try JSONDecoder().decode(AppConfig.self, from: JSONEncoder.pretty.encode(c)).resolved(for: nil)
+        #expect(r.timing.drag == 80 && r.timing.hold == 0.6 && r.timing.doubleClick == 0.4)
+        // Tilting alone leaves pressing the wheel to the app.
+        #expect(r.tilts == [.tiltLeft: .system(.back)] && r.buttons[2] == nil)
+        let odd = try JSONDecoder().decode(GestureSettings.self, from: Data(#"{"dragDistance": -5}"#.utf8))
+        #expect(odd.dragDistance == 10 && odd.holdTime == 0.35 && odd.doubleClickTime == 0.25)
+        #expect(WheelSet.matching(AppConfig().resolved(for: nil).buttons[3]!) == .volume)
     }
     @Test func filesFromBeforeTheseSettingsLoad() throws {
         var c = AppConfig(); c.appProfiles = [Profile(name: "X", bundleID: "x", mappings: [Mapping(button: 3, trigger: .click, action: .system(.screenshot))])]
@@ -330,7 +426,7 @@ import Testing
         return e
     }
     @Test func unchangedShortcutsUseTheUsualKeys() {
-        let all: [SystemAction] = [.missionControl, .appExpose, .showDesktop, .spotlight, .spaceLeft, .spaceRight, .screenshot, .screenshotToolbar]
+        let all: [SystemAction] = [.missionControl, .appExpose, .showDesktop, .spotlight, .spaceLeft, .spaceRight, .screenshot, .screenshotToolbar, .lookUp]
         for a in all {
             #expect(SystemShortcuts.state(of: a, saved: [:]) == .on(a.shortcut!))
             // Saved as on, without saying which keys.

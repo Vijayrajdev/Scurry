@@ -6,7 +6,7 @@ import ScurryCore
 final class KeyboardFinder: @unchecked Sendable {
     private let lock = NSLock()
     private var layout: KeyLayout?
-    /// The keys Mac apps really accept for ⌘[ and ⌘] on this layout.
+    /// The keys Mac apps really accept for shortcuts such as ⌘[ and ⌘+ on this layout.
     private var commandKeys: [Character: KeyStroke] = [:]
     private var observer: NSObjectProtocol?
 
@@ -39,7 +39,7 @@ final class KeyboardFinder: @unchecked Sendable {
         // Layouts without plain bracket keys, such as German and French, get other keys for these shortcuts. macOS picks them,
         // so ask it: offer every key to a menu item that has the shortcut, and note the one it answers to.
         var found: [Character: KeyStroke] = [:]
-        for c in ["[", "]"] as [Character] where new.stroke(for: c).map({ $0.modifiers != 0 }) ?? true { found[c] = Self.probe(c) }
+        for c in ["[", "]", "+", "-", "0"] as [Character] where new.stroke(for: c).map({ $0.modifiers != 0 }) ?? true { found[c] = Self.probe(c) }
         lock.withLock { layout = new; commandKeys = found }
     }
 

@@ -48,10 +48,30 @@ final class ActionRunner: @unchecked Sendable {
     private func runShortcut(_ name: String) {
         guard !name.isEmpty, !name.hasPrefix("-") else { return }
         // Arguments go straight to the program; no shell is involved.
+        Self.launch("/usr/bin/shortcuts", ["run", name])
+    }
+
+    private static func launch(_ path: String, _ arguments: [String]) {
         let p = Process()
-        p.executableURL = URL(fileURLWithPath: "/usr/bin/shortcuts")
-        p.arguments = ["run", name]
+        p.executableURL = URL(fileURLWithPath: path)
+        p.arguments = arguments
         try? p.run()
+    }
+
+    /// Command-Tab, with Command really pressed and let go, because the app switcher waits for that.
+    private func switchBack() {
+        for (key, down, flags) in [(55, true, .maskCommand), (48, true, .maskCommand), (48, false, .maskCommand), (55, false, [])] as [(UInt16, Bool, CGEventFlags)] {
+            let e = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: down)
+            e?.flags = flags
+            e?.post(tap: .cghidEventTap)
+        }
+    }
+
+    /// Apps on macOS 26 and later, Launchpad before that.
+    private func openLauncher() {
+        for id in ["com.apple.apps.launcher", "com.apple.launchpad.launcher"] {
+            if let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) { NSWorkspace.shared.openApplication(at: app, configuration: .init()); return }
+        }
     }
 
     private func press(_ key: UInt16, _ modifiers: CGEventFlags) {
@@ -105,6 +125,21 @@ final class ActionRunner: @unchecked Sendable {
         case .playPause: media(16)
         case .nextTrack: media(17)
         case .previousTrack: media(18)
+        case .brightnessUp: media(2)
+        case .brightnessDown: media(3)
+        case .middleClick: clickButton(2)
+        case .button4Click: clickButton(3)
+        case .button5Click: clickButton(4)
+        case .closeWindow: WindowSnapper.close()
+        case .minimize: WindowSnapper.minimize()
+        case .hideApp: NSWorkspace.shared.frontmostApplication?.hide()
+        case .quitApp:
+            // Asks politely, so the app can offer to save. Finder is always open.
+            if let app = NSWorkspace.shared.frontmostApplication, app.bundleIdentifier != "com.apple.finder" { app.terminate() }
+        case .previousApp: switchBack()
+        case .appLauncher: openLauncher()
+        // A moment later, or letting go of the button would wake it again.
+        case .sleepDisplay: queue.asyncAfter(deadline: .now() + 0.8) { Self.launch("/usr/bin/pmset", ["displaysleepnow"]) }
         default: break
         }
     }
@@ -125,20 +160,41 @@ enum WindowSnapper {
             guard let primary = NSScreen.screens.first else { return [] }
             return NSScreen.screens.map { SnapGeometry.flip($0.visibleFrame, primaryHeight: primary.frame.height) }
         }
-        guard let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier else { return }
-        // For Scurry's own window these calls run right here instead of in another app, and AppKit needs the main thread.
-        if pid == getpid() { DispatchQueue.main.sync { move(pid, position, screens) } } else { move(pid, position, screens) }
+        withFrontWindow { move($0, position, screens) }
     }
 
-    private static func move(_ pid: pid_t, _ position: SnapPosition, _ screens: [CGRect]) {
-        let app = AXUIElementCreateApplication(pid)
-        AXUIElementSetMessagingTimeout(app, 0.5)
-        var ref: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(app, kAXFocusedWindowAttribute as CFString, &ref) == .success,
-              let ref, CFGetTypeID(ref) == AXUIElementGetTypeID() else { return }
-        let window = ref as! AXUIElement
-        AXUIElementSetMessagingTimeout(window, 0.5)
+    /// The same as its red button. Call off the main thread.
+    static func close() {
+        withFrontWindow { window in
+            if let button = element(window, kAXCloseButtonAttribute) { AXUIElementPerformAction(button, kAXPressAction as CFString) }
+        }
+    }
+    /// The same as its yellow button. Call off the main thread.
+    static func minimize() {
+        withFrontWindow { _ = AXUIElementSetAttributeValue($0, kAXMinimizedAttribute as CFString, kCFBooleanTrue) }
+    }
 
+    private static func withFrontWindow(_ body: (AXUIElement) -> Void) {
+        guard let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier else { return }
+        func run() {
+            let app = AXUIElementCreateApplication(pid)
+            AXUIElementSetMessagingTimeout(app, 0.5)
+            guard let window = element(app, kAXFocusedWindowAttribute) else { return }
+            AXUIElementSetMessagingTimeout(window, 0.5)
+            body(window)
+        }
+        // For Scurry's own window these calls run right here instead of in another app, and AppKit needs the main thread.
+        if pid == getpid() { DispatchQueue.main.sync { run() } } else { run() }
+    }
+
+    private static func element(_ parent: AXUIElement, _ name: String) -> AXUIElement? {
+        var ref: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(parent, name as CFString, &ref) == .success,
+              let ref, CFGetTypeID(ref) == AXUIElementGetTypeID() else { return nil }
+        return (ref as! AXUIElement)
+    }
+
+    private static func move(_ window: AXUIElement, _ position: SnapPosition, _ screens: [CGRect]) {
         var origin = CGPoint.zero, size = CGSize.zero
         guard read(window, kAXPositionAttribute, .cgPoint, &origin), read(window, kAXSizeAttribute, .cgSize, &size),
               var target = SnapGeometry.frame(position, window: CGRect(origin: origin, size: size), screens: screens) else { return }

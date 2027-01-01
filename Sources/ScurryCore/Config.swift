@@ -14,6 +14,9 @@ public enum SystemAction: String, Codable, CaseIterable, Sendable {
     case back, forward, missionControl, appExpose, spaceLeft, spaceRight, showDesktop, spotlight
     case copy, paste, undo, newTab, closeTab, reopenTab, screenshot, screenshotToolbar, lockScreen
     case playPause, nextTrack, previousTrack, volumeUp, volumeDown, mute
+    case zoomIn, zoomOut, zoomReset, cut, redo, selectAll, emoji, lookUp
+    case nextTab, previousTab, reload, closeWindow, minimize, hideApp, quitApp, previousApp, appLauncher
+    case middleClick, button4Click, button5Click, brightnessUp, brightnessDown, sleepDisplay
 }
 
 public struct MacroStep: Codable, Hashable, Identifiable, Sendable {
@@ -34,11 +37,31 @@ public enum Action: Codable, Hashable, Sendable {
     case openApp(path: String)
     case shortcut(name: String)
     case macro([MacroStep])
+
+    /// Whether to act again for each further step of a drag or the wheel. Volume and zoom do. Moving between
+    /// tabs does for the wheel, where one notch is one tab, but a drag would race through them.
+    public func repeats(for trigger: Trigger) -> Bool {
+        switch self {
+        case .system(.volumeUp), .system(.volumeDown), .system(.zoomIn), .system(.zoomOut), .system(.brightnessUp), .system(.brightnessDown): true
+        case .system(.nextTab), .system(.previousTab), .system(.undo), .system(.redo), .key: !Trigger.drags.contains(trigger)
+        default: false
+        }
+    }
 }
 
 public enum Trigger: String, Codable, CaseIterable, Sendable {
     case click, doubleClick, hold, dragLeft, dragRight, dragUp, dragDown
+    /// While the button is held: turning the wheel, or pressing another button.
+    case scrollUp, scrollDown, withMiddle, withButton4, withButton5
+    /// Only for the wheel, which some mice let you push sideways.
+    case tiltLeft, tiltRight
     public static let drags: Set<Trigger> = [.dragLeft, .dragRight, .dragUp, .dragDown]
+    public static let wheel: Set<Trigger> = [.scrollUp, .scrollDown]
+    public static let tilts: Set<Trigger> = [.tiltLeft, .tiltRight]
+    /// Pressing this button as well.
+    public static func with(_ button: Int) -> Trigger? {
+        switch button { case 2: .withMiddle; case 3: .withButton4; case 4: .withButton5; default: nil }
+    }
 }
 
 public struct Mapping: Codable, Hashable, Identifiable, Sendable {
@@ -118,6 +141,44 @@ public enum DragSet: String, CaseIterable, Sendable {
     }
 }
 
+/// Ready-made meanings for holding a button and turning the wheel.
+public enum WheelSet: String, CaseIterable, Sendable {
+    case off, volume, zoom, tabs
+    public var actions: [Trigger: Action] {
+        switch self {
+        case .off: [:]
+        case .volume: [.scrollUp: .system(.volumeUp), .scrollDown: .system(.volumeDown)]
+        case .zoom: [.scrollUp: .system(.zoomIn), .scrollDown: .system(.zoomOut)]
+        case .tabs: [.scrollUp: .system(.previousTab), .scrollDown: .system(.nextTab)]
+        }
+    }
+    /// nil means a custom mix.
+    public static func matching(_ actions: [Trigger: Action]) -> WheelSet? {
+        let wheel = actions.filter { Trigger.wheel.contains($0.key) && $0.value != .disabled }
+        return allCases.first { $0.actions == wheel }
+    }
+}
+
+/// How easily gestures start.
+public struct GestureSettings: Codable, Hashable, Sendable {
+    public static let dragRange = 10.0...150.0, holdRange = 0.15...1.0, doubleClickRange = 0.15...0.6
+    /// Points to move before a press becomes a drag.
+    public var dragDistance = 40.0 { didSet { dragDistance = Self.clamp(dragDistance, Self.dragRange, 40) } }
+    /// Seconds to press before it counts as holding.
+    public var holdTime = 0.35 { didSet { holdTime = Self.clamp(holdTime, Self.holdRange, 0.35) } }
+    /// Seconds to wait for a second click. A button with a double-click action waits this long before its click acts,
+    /// so it's shorter than macOS's own half second.
+    public var doubleClickTime = 0.25 { didSet { doubleClickTime = Self.clamp(doubleClickTime, Self.doubleClickRange, 0.25) } }
+    public init() {}
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        doubleClickTime = Self.clamp(try c.decodeIfPresent(Double.self, forKey: .doubleClickTime) ?? 0.25, Self.doubleClickRange, 0.25)
+        dragDistance = Self.clamp(try c.decodeIfPresent(Double.self, forKey: .dragDistance) ?? 40, Self.dragRange, 40)
+        holdTime = Self.clamp(try c.decodeIfPresent(Double.self, forKey: .holdTime) ?? 0.35, Self.holdRange, 0.35)
+    }
+    private static func clamp(_ v: Double, _ r: ClosedRange<Double>, _ usual: Double) -> Double { v.isFinite ? min(max(v, r.lowerBound), r.upperBound) : usual }
+}
+
 public struct Profile: Codable, Hashable, Identifiable, Sendable {
     public var id = UUID()
     public var name: String
@@ -151,6 +212,9 @@ public struct Profile: Codable, Hashable, Identifiable, Sendable {
 public struct ResolvedProfile: Equatable, Sendable {
     public var scroll = ScrollSettings()
     public var buttons: [Int: [Trigger: Action]] = [:]
+    /// Kept apart from the buttons, so tilting doesn't change how pressing the wheel works.
+    public var tilts: [Trigger: Action] = [:]
+    public var timing = GestureTiming()
     public init() {}
     /// Leaves every button and wheel event as it came.
     public static let off: ResolvedProfile = {
@@ -175,6 +239,8 @@ public struct AppConfig: Codable, Equatable, Sendable {
     public var appProfiles: [Profile] = []
     /// Tracking speed on the scale macOS uses. nil leaves the choice to System Settings.
     public var pointerSpeed: Double?
+    /// nil means the usual feel. Optional, so older files still load.
+    public var gestures: GestureSettings?
     /// True for a mouse whose only extra button is the wheel. Optional, so older files still load.
     public private(set) var middleOnly: Bool?
     public var hasSideButtons: Bool { middleOnly != true }
@@ -193,6 +259,8 @@ public struct AppConfig: Codable, Equatable, Sendable {
             Mapping(button: 3, trigger: .dragRight, action: .system(.spaceLeft)),
             Mapping(button: 3, trigger: .dragUp, action: .system(.missionControl)),
             Mapping(button: 3, trigger: .dragDown, action: .system(.appExpose)),
+            Mapping(button: 3, trigger: .scrollUp, action: .system(.volumeUp)),
+            Mapping(button: 3, trigger: .scrollDown, action: .system(.volumeDown)),
             Mapping(button: 4, trigger: .click, action: .system(.forward)),
             Mapping(button: 4, trigger: .dragLeft, action: .snap(.leftHalf)),
             Mapping(button: 4, trigger: .dragRight, action: .snap(.rightHalf)),
@@ -211,7 +279,14 @@ public struct AppConfig: Codable, Equatable, Sendable {
         for m in defaultProfile.mappings + (app?.mappings ?? []) where m.button >= 2 {
             result.buttons[m.button, default: [:]][m.trigger] = m.action
         }
+        let feel = gestures ?? GestureSettings()
+        result.timing.drag = feel.dragDistance; result.timing.hold = feel.holdTime; result.timing.doubleClick = feel.doubleClickTime
         for button in Array(result.buttons.keys) where (app ?? defaultProfile).usesNormally(button) { result.buttons[button] = nil }
+        if let wheel = result.buttons[2] {
+            result.tilts = wheel.filter { Trigger.tilts.contains($0.key) }
+            let rest = wheel.filter { !Trigger.tilts.contains($0.key) }
+            result.buttons[2] = rest.isEmpty ? nil : rest
+        }
         return result
     }
 }

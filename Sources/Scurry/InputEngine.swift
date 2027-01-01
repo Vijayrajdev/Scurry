@@ -18,6 +18,8 @@ final class InputEngine: NSObject, @unchecked Sendable {
     private var deadlineTimer: CFRunLoopTimer?
     private var scroller = SmoothScroller()
     private var tuner = WheelTuner()
+    private var tilt = TiltRecognizer()
+    private var wheelIsFlipped = false
     private var phases = ScrollPhases()
     private var lastNotch = 0.0
     private var scrollFlags: CGEventFlags = []
@@ -54,11 +56,12 @@ final class InputEngine: NSObject, @unchecked Sendable {
 
     // MARK: Control (any thread)
 
-    func setProfile(_ p: ResolvedProfile) {
+    /// `flipped` is macOS's own natural scrolling, which turns the wheel's numbers around.
+    func setProfile(_ p: ResolvedProfile, flipped: Bool) {
         perform { [self] in
-            profile = p
+            profile = p; wheelIsFlipped = flipped
             // A glide from the last app shouldn't carry on into one that gets its wheel untouched.
-            if p == .off, scroller.isActive { stopScrolling() }
+            if p.buttons.isEmpty, !p.scroll.smooth, scroller.isActive { stopScrolling() }
         }
     }
 
@@ -133,16 +136,20 @@ final class InputEngine: NSObject, @unchecked Sendable {
         case .otherMouseDown:
             if let capture {
                 self.capture = nil
-                // An empty recognizer in the consumed state also swallows the matching button-up.
-                var r = ButtonRecognizer(available: [.hold])
-                _ = r.down(at: now - 1); _ = r.fire(at: now)
-                recognizers[button] = r
+                swallowPress(button)
                 capture(button)
+                return false
+            }
+            for held in Array(recognizers.keys) where held != button {
+                guard let outputs = recognizers[held]!.joined(by: button) else { continue }
+                swallowPress(button)
+                apply(outputs, held)
+                scheduleDeadline()
                 return false
             }
             if recognizers[button] == nil {
                 guard let triggers = profile.buttons[button] else { return true }
-                recognizers[button] = ButtonRecognizer(available: Set(triggers.keys))
+                recognizers[button] = ButtonRecognizer(actions: triggers, timing: profile.timing)
             }
             apply(recognizers[button]!.down(at: now), button)
         case .otherMouseUp:
@@ -157,6 +164,13 @@ final class InputEngine: NSObject, @unchecked Sendable {
         }
         scheduleDeadline()
         return false
+    }
+
+    /// Hides this press from apps, including the button coming up again.
+    private func swallowPress(_ button: Int) {
+        var r = ButtonRecognizer(available: [])
+        r.swallow()
+        recognizers[button] = r
     }
 
     private func apply(_ outputs: [ButtonRecognizer.Output], _ button: Int) {
@@ -198,6 +212,13 @@ final class InputEngine: NSObject, @unchecked Sendable {
     private func handleScroll(_ event: CGEvent) -> Bool {
         // Trackpads and Magic Mouse send continuous events and are left alone.
         guard event.getIntegerValueField(.scrollWheelEventIsContinuous) == 0 else { return true }
+        func lines(_ whole: CGEventField, _ exact: CGEventField) -> Double {
+            let n = event.getIntegerValueField(whole)
+            return n != 0 ? Double(n) : event.getDoubleValueField(exact)
+        }
+        var dy = lines(.scrollWheelEventDeltaAxis1, .scrollWheelEventFixedPtDeltaAxis1)
+        var dx = lines(.scrollWheelEventDeltaAxis2, .scrollWheelEventFixedPtDeltaAxis2)
+        if handleWheelGesture(dx: dx, dy: dy, shift: event.flags.contains(.maskShift)) { return false }
         let s = profile.scroll
         let sign = s.reverse ? -1.0 : 1.0
 
@@ -208,12 +229,6 @@ final class InputEngine: NSObject, @unchecked Sendable {
             return true
         }
 
-        func lines(_ whole: CGEventField, _ exact: CGEventField) -> Double {
-            let n = event.getIntegerValueField(whole)
-            return n != 0 ? Double(n) : event.getDoubleValueField(exact)
-        }
-        var dy = lines(.scrollWheelEventDeltaAxis1, .scrollWheelEventFixedPtDeltaAxis1)
-        var dx = lines(.scrollWheelEventDeltaAxis2, .scrollWheelEventFixedPtDeltaAxis2)
         scrollFlags = event.flags
         // Apps only turn Shift + wheel sideways for real wheel events, so do it here.
         if scrollFlags.contains(.maskShift) {
@@ -225,6 +240,24 @@ final class InputEngine: NSObject, @unchecked Sendable {
         scroller.glide = tuned.glide
         scroller.add(dx: dx * tuned.pixelsPerLine * sign, dy: dy * tuned.pixelsPerLine * sign)
         startFrames()
+        return false
+    }
+
+    /// Turning the wheel while a button is held, or tilting it. Returns true if that was a gesture and not scrolling.
+    private func handleWheelGesture(dx: Double, dy: Double, shift: Bool) -> Bool {
+        let now = ProcessInfo.processInfo.systemUptime, way = wheelIsFlipped ? -1.0 : 1.0
+        if dy != 0 {
+            for held in Array(recognizers.keys) {
+                guard let outputs = recognizers[held]!.scrolled(dy * way, at: now) else { continue }
+                if scroller.isActive { stopScrolling() }
+                apply(outputs, held)
+                scheduleDeadline()
+                return true
+            }
+        } else if dx != 0, !shift, let action = tilt.tilted(dx * way, at: now, actions: profile.tilts) {
+            if let action { onAction?(action, 2, dx * way > 0 ? .tiltLeft : .tiltRight) }
+            return true
+        }
         return false
     }
 

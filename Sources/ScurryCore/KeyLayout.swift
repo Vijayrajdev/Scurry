@@ -60,7 +60,7 @@ public struct Shortcut: Hashable, Sendable {
 }
 
 extension SystemAction {
-    /// nil for media keys, which aren't shortcuts, and for Back and Forward, which depend on the app.
+    /// nil for actions that aren't done with a shortcut, and for Back and Forward, which depend on the app.
     public var shortcut: Shortcut? {
         typealias M = KeyModifier
         return switch self {
@@ -80,7 +80,20 @@ extension SystemAction {
         case .closeTab: Shortcut(.character("w"), M.command)
         case .reopenTab: Shortcut(.character("t"), M.command, M.shift)
         case .lockScreen: Shortcut(.character("q"), M.command, M.control)
-        case .back, .forward, .playPause, .nextTrack, .previousTrack, .volumeUp, .volumeDown, .mute: nil
+        case .zoomIn: Shortcut(.character("+"), M.command)
+        case .zoomOut: Shortcut(.character("-"), M.command)
+        case .zoomReset: Shortcut(.character("0"), M.command)
+        case .cut: Shortcut(.character("x"), M.command)
+        case .redo: Shortcut(.character("z"), M.command, M.shift)
+        case .selectAll: Shortcut(.character("a"), M.command)
+        case .reload: Shortcut(.character("r"), M.command)
+        case .lookUp: Shortcut(.character("d"), M.command, M.control)
+        case .emoji: Shortcut(.position(49), M.command, M.control)
+        case .nextTab: Shortcut(.position(48), M.control)
+        case .previousTab: Shortcut(.position(48), M.control, M.shift)
+        case .back, .forward, .playPause, .nextTrack, .previousTrack, .volumeUp, .volumeDown, .mute,
+             .closeWindow, .minimize, .hideApp, .quitApp, .previousApp, .appLauncher,
+             .middleClick, .button4Click, .button5Click, .brightnessUp, .brightnessDown, .sleepDisplay: nil
         }
     }
 }

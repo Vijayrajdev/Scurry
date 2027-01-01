@@ -19,6 +19,7 @@ public enum SystemShortcuts {
         case .spaceRight: 81
         case .screenshot: 30
         case .screenshotToolbar: 184
+        case .lookUp: 70
         default: nil
         }
     }

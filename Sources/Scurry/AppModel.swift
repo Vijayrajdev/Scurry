@@ -90,7 +90,9 @@ import os
         }
     }
 
-    private func pushProfile() { engine.setProfile(config.resolved(for: frontmost)) }
+    private func pushProfile() {
+        engine.setProfile(config.resolved(for: frontmost), flipped: UserDefaults.standard.object(forKey: "com.apple.swipescrolldirection") as? Bool ?? true)
+    }
 
     /// Leaves the Mac as it was found.
     func restorePointer() { pointer.apply(nil) }

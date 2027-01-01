@@ -56,6 +56,15 @@ struct ButtonsPage: View {
                             GridRow { drag(.windows, actions, profile); drag(.media, actions, profile) }
                         }
                     }
+                    HStack {
+                        Text("Hold and scroll").face(.title3.bold())
+                        Spacer()
+                        let wheel = WheelSet.matching(actions)
+                        if wheel == nil { Text("Custom").foregroundStyle(Color.secondaryText) }
+                        Picker("Hold and scroll", selection: Binding(get: { wheel }, set: { if let w = $0 { choose(w, profile) } })) {
+                            ForEach(WheelSet.allCases, id: \.self) { Text($0.title).tag(WheelSet?.some($0)) }
+                        }.pickerStyle(.segmented).labelsHidden().fixedSize()
+                    }
                 }.reveal(3)
             }
             VStack(alignment: .leading, spacing: 14) {
@@ -65,13 +74,19 @@ struct ButtonsPage: View {
                         Text("More options").face(.headline)
                         Spacer()
                     }.contentShape(Rectangle())
-                }.buttonStyle(.plain).accessibilityHint("Double-click, hold and separate drag directions")
+                }.buttonStyle(.plain).accessibilityHint("Double-click, hold, two buttons together, separate directions and sensitivity")
                 if showsMore {
                     Grid(horizontalSpacing: 14, verticalSpacing: 14) {
                         GridRow { row(.doubleClick, actions, profile, titled: true); row(.hold, actions, profile, titled: true) }
                         GridRow { row(.dragLeft, actions, profile, titled: true); row(.dragRight, actions, profile, titled: true) }
                         GridRow { row(.dragUp, actions, profile, titled: true); row(.dragDown, actions, profile, titled: true) }
+                        GridRow { row(.scrollUp, actions, profile, titled: true); row(.scrollDown, actions, profile, titled: true) }
+                        if model.config.hasSideButtons {
+                            GridRow { ForEach([2, 3, 4].filter { $0 != selected }.prefix(2), id: \.self) { n in row(Trigger.with(n)!, actions, profile, titled: true) } }
+                        }
+                        if selected == 2 { GridRow { row(.tiltLeft, actions, profile, titled: true); row(.tiltRight, actions, profile, titled: true) } }
                     }.transition(.move(edge: .top).combined(with: .opacity))
+                    if isDefault { GestureFeel().transition(.opacity) }
                     if !isDefault, profile.wrappedValue.mappings.contains(where: { $0.button == selected }) {
                         Button("Use the All apps settings for this button", systemImage: "arrow.uturn.backward") {
                             withAnimation(.smooth) { profile.wrappedValue.mappings.removeAll { $0.button == selected } }
@@ -115,6 +130,11 @@ struct ButtonsPage: View {
         set(Dictionary(uniqueKeysWithValues: Trigger.drags.map { ($0, choice.actions[$0] ?? empty) }), profile)
     }
 
+    private func choose(_ choice: WheelSet, _ profile: Binding<Profile>) {
+        let empty: Action? = profile.wrappedValue.bundleID == nil ? nil : .disabled
+        set(Dictionary(uniqueKeysWithValues: Trigger.wheel.map { ($0, choice.actions[$0] ?? empty) }), profile)
+    }
+
     private func row(_ t: Trigger, _ actions: [Trigger: Action], _ profile: Binding<Profile>, titled: Bool = false) -> some View {
         let own = profile.wrappedValue.mappings.last { $0.button == selected && $0.trigger == t }?.action
         let shown = actions[t]
@@ -134,6 +154,17 @@ struct ButtonsPage: View {
             .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         }
         .accessibilityLabel("\(buttonName(selected)), \(t.title): \(shown?.title ?? "not set")")
+    }
+}
+
+extension WheelSet {
+    var title: String {
+        switch self {
+        case .off: "Off"
+        case .volume: "Volume"
+        case .zoom: "Zoom"
+        case .tabs: "Tabs"
+        }
     }
 }
 

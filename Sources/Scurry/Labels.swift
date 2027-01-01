@@ -18,6 +18,13 @@ extension Trigger {
         case .dragRight: "Hold + drag right"
         case .dragUp: "Hold + drag up"
         case .dragDown: "Hold + drag down"
+        case .scrollUp: "Hold + scroll up"
+        case .scrollDown: "Hold + scroll down"
+        case .withMiddle: "Hold + press the wheel"
+        case .withButton4: "Hold + press Button 4"
+        case .withButton5: "Hold + press Button 5"
+        case .tiltLeft: "Tilt the wheel left"
+        case .tiltRight: "Tilt the wheel right"
         }
     }
     var symbol: String {
@@ -29,14 +36,22 @@ extension Trigger {
         case .dragRight: "arrow.right"
         case .dragUp: "arrow.up"
         case .dragDown: "arrow.down"
+        case .scrollUp: "arrow.up.circle"
+        case .scrollDown: "arrow.down.circle"
+        case .withMiddle, .withButton4, .withButton5: "plus.circle"
+        case .tiltLeft: "arrow.left.to.line"
+        case .tiltRight: "arrow.right.to.line"
         }
     }
 }
 
 extension SystemAction {
     static let groups: [(String, [SystemAction])] = [
-        ("Navigation", [.back, .forward, .missionControl, .appExpose, .spaceLeft, .spaceRight, .showDesktop, .spotlight]),
-        ("Editing and tabs", [.copy, .paste, .undo, .newTab, .closeTab, .reopenTab, .screenshot, .screenshotToolbar, .lockScreen]),
+        ("Navigation", [.back, .forward, .missionControl, .appExpose, .spaceLeft, .spaceRight, .showDesktop, .spotlight, .appLauncher, .previousApp]),
+        ("Editing", [.copy, .paste, .cut, .undo, .redo, .selectAll, .emoji, .lookUp]),
+        ("Tabs and zoom", [.nextTab, .previousTab, .newTab, .closeTab, .reopenTab, .reload, .zoomIn, .zoomOut, .zoomReset]),
+        ("Apps and screen", [.closeWindow, .minimize, .hideApp, .quitApp, .screenshot, .screenshotToolbar, .brightnessUp, .brightnessDown, .sleepDisplay, .lockScreen]),
+        ("Mouse clicks", [.middleClick, .button4Click, .button5Click]),
         ("Media", [.playPause, .nextTrack, .previousTrack, .volumeUp, .volumeDown, .mute]),
     ]
     var title: String {
@@ -64,6 +79,29 @@ extension SystemAction {
         case .volumeUp: "Volume up"
         case .volumeDown: "Volume down"
         case .mute: "Mute"
+        case .zoomIn: "Zoom in"
+        case .zoomOut: "Zoom out"
+        case .zoomReset: "Actual size"
+        case .cut: "Cut"
+        case .redo: "Redo"
+        case .selectAll: "Select all"
+        case .emoji: "Emoji and symbols"
+        case .lookUp: "Look up the word"
+        case .nextTab: "Next tab"
+        case .previousTab: "Previous tab"
+        case .reload: "Reload"
+        case .closeWindow: "Close window"
+        case .minimize: "Minimise window"
+        case .hideApp: "Hide app"
+        case .quitApp: "Quit app"
+        case .previousApp: "Previous app"
+        case .appLauncher: if #available(macOS 26, *) { "Apps" } else { "Launchpad" }
+        case .middleClick: "Middle click"
+        case .button4Click: "Button 4 click"
+        case .button5Click: "Button 5 click"
+        case .brightnessUp: "Brightness up"
+        case .brightnessDown: "Brightness down"
+        case .sleepDisplay: "Turn the display off"
         }
     }
 }
@@ -139,6 +177,27 @@ extension Action {
             case .volumeUp: "speaker.wave.3"
             case .volumeDown: "speaker.wave.1"
             case .mute: "speaker.slash"
+            case .zoomIn: "plus.magnifyingglass"
+            case .zoomOut: "minus.magnifyingglass"
+            case .zoomReset: "1.magnifyingglass"
+            case .cut: "scissors"
+            case .redo: "arrow.uturn.forward"
+            case .selectAll: "checklist.checked"
+            case .emoji: "face.smiling"
+            case .lookUp: "character.book.closed"
+            case .nextTab: "arrow.right.to.line"
+            case .previousTab: "arrow.left.to.line"
+            case .reload: "arrow.clockwise"
+            case .closeWindow: "xmark.rectangle"
+            case .minimize: "minus.rectangle"
+            case .hideApp: "eye.slash"
+            case .quitApp: "power"
+            case .previousApp: "arrow.left.arrow.right.square"
+            case .appLauncher: "square.grid.3x3"
+            case .middleClick, .button4Click, .button5Click: "computermouse"
+            case .brightnessUp: "sun.max"
+            case .brightnessDown: "sun.min"
+            case .sleepDisplay: "moon.zzz"
             }
         }
     }

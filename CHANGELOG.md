@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.2.0 (1 January 2027)
+
+**New**
+- **Hold and scroll.** Hold a mouse button and turn the wheel to change the volume, zoom or switch tabs.
+- **Volume and zoom follow your drag.** Keep dragging to keep going, and drag back to reverse.
+- **Two buttons together**, and tilting the wheel, can have actions of their own.
+- **Sensitivity.** Choose how far to drag, how long to hold and how fast to double-click, and try it safely on the Buttons page.
+- **23 more actions**, including zoom, next and previous tab, close window, previous app, emoji and turning the display off.
+
 ## 2.1.0 (1 January 2027)
 
 **New**

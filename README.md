@@ -27,7 +27,7 @@
 ## What you get
 
 - **Smooth scrolling**, with Trackpad, Reading, Precise and Fast presets.
-- **Buttons and gestures.** Hold a mouse button and drag to go back and forward, switch desktops, snap windows or control media. It works even if your mouse only has a middle button.
+- **Buttons and gestures.** Hold a mouse button and drag to go back and forward, switch desktops, snap windows or control media. Hold it and turn the wheel to change the volume, zoom or switch tabs. It works even if your mouse only has a middle button.
 - **Pointer speed** up to five times the fastest macOS setting.
 - **Macros**, and different settings for each app.
 
