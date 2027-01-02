@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <b>Your mouse, keyboard and monitor, at home on a Mac.</b><br>
+  <b>Your mouse, trackpad, keyboard and monitor, at home on a Mac.</b><br>
   Smooth scrolling and gestures, brightness for your monitors, a Mac layout for any keyboard and more for your trackpad, from one small app.
 </p>
 
