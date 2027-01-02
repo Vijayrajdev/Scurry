@@ -640,7 +640,9 @@ final class DeskView: SCNView {
         }
     }
     /// A photo studio: one wide light above, one at each side.
-    static var studio: NSImage { once("studio") { draw(1024, 512) { c in
+    static var studio: NSImage { once("studio") { draw(256, 128) { c in
+        // Soft light needs few pixels, and macOS makes several larger pictures from this one.
+        c.scaleBy(x: 0.25, y: 0.25)
         fade(c, rgb(0.20, 0.16, 0.26), rgb(0.80, 0.77, 0.86), .zero, CGPoint(x: 0, y: 512))
         func lamp(_ r: CGRect, _ v: CGFloat) { c.setShadow(offset: .zero, blur: 40, color: rgb(1, 1, 1, v)); c.setFillColor(rgb(1, 1, 1, v)); c.addPath(CGPath(roundedRect: r, cornerWidth: 20, cornerHeight: 20, transform: nil)); c.fillPath() }
         lamp(CGRect(x: 180, y: 400, width: 660, height: 80), 1); lamp(CGRect(x: 90, y: 230, width: 80, height: 170), 0.9); lamp(CGRect(x: 850, y: 230, width: 70, height: 170), 0.7)

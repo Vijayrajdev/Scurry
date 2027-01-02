@@ -5,16 +5,16 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <title>Scurry</title>
     <item>
       <title>Scurry 4.0.0</title>
-      <pubDate>Sat, 02 Jan 2027 11:53:28 +0000</pubDate>
+      <pubDate>Sat, 02 Jan 2027 11:57:27 +0000</pubDate>
       <sparkle:version>19</sparkle:version>
       <sparkle:shortVersionString>4.0.0</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
       <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
       <sparkle:fullReleaseNotesLink>https://github.com/Vijayrajdev/Scurry/releases/tag/v4.0.0</sparkle:fullReleaseNotesLink>
-      <enclosure url="https://github.com/Vijayrajdev/Scurry/releases/download/v4.0.0/Scurry.zip" length="5009344" type="application/octet-stream" sparkle:edSignature="CNgSXY0XAKYHlERCvyTbDZmolZkpkLqf/UGzEn1HcnBzNbZZB49Dwsy0C8BrRQRhGZSYEM5ym6y5vcoT1aNGDA=="></enclosure>
+      <enclosure url="https://github.com/Vijayrajdev/Scurry/releases/download/v4.0.0/Scurry.zip" length="5009111" type="application/octet-stream" sparkle:edSignature="78qbcDuRR8VD1VJCwSQVZgJkLasm8vcQNe9YGQjh24RSboCqh3t7T8ThHw7v4UGirRmErklCIKeYUASYDZRWDQ=="></enclosure>
     </item>
   </channel>
 </rss><!-- sparkle-signatures:
-edSignature: hAsSJMX/y9xa/A23VZQUDisOeflyyMljbajBuJySAzbTOnlYnnETu8wHl6PBLy7dVDyr7mKcuABoYyEsnD3RBw==
+edSignature: P4hjOaQhs5qPGWWmLX7+NZIdyIJ2y2bK0OSC3wNAeUYCM5VXrUOLV1x+kWLC2y8XYWI5Tym2JLr4m8t6hv7KAA==
 length: 1203
 -->

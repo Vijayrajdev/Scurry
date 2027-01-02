@@ -237,7 +237,7 @@ struct AppsPage: View {
 
 struct AuthorPage: View {
     @Environment(\.uiScale) private var scale
-    private static let photo = Bundle.main.url(forResource: "Author", withExtension: "jpg").flatMap(NSImage.init(contentsOf:))
+    private static var photo: NSImage? { Bundle.main.url(forResource: "Author", withExtension: "jpg").map { url in DeskModel.once("photo") { NSImage(contentsOf: url) ?? NSImage() } } }
 
     var body: some View {
         GeometryReader { g in
