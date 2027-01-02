@@ -6,7 +6,7 @@
 | Build the app | `scripts/build-app.sh` |
 | Build a zip for a release | `scripts/build-app.sh --zip` |
 | Run the tests | `swift test` |
-| Redraw the banner | `swift scripts/make-banner.swift` |
+| Redraw the icon | `swift scripts/make-icon.swift Resources/AppIcon.icns site/icon.png` |
 | Redraw the diagrams | `swift scripts/make-diagrams.swift` |
 
 To have feedback emails addressed to you, put your email address in `~/.scurry-keys/contact.txt` before building. It's added to the app when you build it, and it's never in the source. Anyone who downloads the app can see it.

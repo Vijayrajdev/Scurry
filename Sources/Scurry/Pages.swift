@@ -2,92 +2,6 @@ import AppKit
 import ScurryCore
 import SwiftUI
 
-struct HomePage: View {
-    @EnvironmentObject var model: AppModel
-    @Binding var page: Page
-    @Binding var selectedButton: Int
-    @Environment(\.uiScale) private var scale
-
-    var body: some View {
-        PageStack(spacing: 28) {
-            DepthsHero { n in selectedButton = n; go(.buttons) }
-            Beside(alignment: .center, spacing: scale.isCompact ? 14 : 24) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Label(model.status.title, systemImage: model.status.symbol).face(.system(size: 24, weight: .bold))
-                        .contentTransition(.symbolEffect(.replace))
-                    Text(explanation).foregroundStyle(Color.secondaryText).fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer(minLength: 0)
-                mainButton
-            }.animation(.smooth, value: model.status)
-            UpdateCard(updates: model.updates)
-            if !model.otherMouseApps.isEmpty {
-                let names = model.otherMouseApps.formatted(.list(type: .and))
-                HStack(spacing: 14) {
-                    Image(systemName: "exclamationmark.triangle.fill").face(.system(size: 20, weight: .bold)).foregroundStyle(.yellow).accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("\(names) \(model.otherMouseApps.count == 1 ? "is" : "are") running too").face(.headline)
-                        Text("Two apps changing the same mouse can make scrolling jumpy and buttons act twice. Quit one, or turn off what they share.").foregroundStyle(Color.secondaryText).fixedSize(horizontal: false, vertical: true)
-                    }
-                }.card()
-            }
-            HStack(spacing: 0) {
-                figure("\(model.config.defaultProfile.mappings.filter { ($0.button == 2 || model.config.hasSideButtons) && $0.action != .disabled }.count)", "gestures", .buttons)
-                rule
-                figure(scrollSettings.smooth ? "Smooth" : "Standard", scrollSettings.reverse ? "scrolling, reversed" : "scrolling", .scrolling)
-                rule
-                figure("\(model.config.appProfiles.count)", "apps with own settings", .apps)
-            }
-            Beside(alignment: .center, spacing: scale.isCompact ? 14 : 36 * scale.layout) {
-                Toggle("Open Scurry at login", isOn: Binding(get: { model.launchesAtLogin }, set: model.setLaunchAtLogin))
-                Toggle("Show icon in the menu bar", isOn: $model.showsMenuBarIcon)
-                    .help("If you hide it, open Scurry again from Applications or Spotlight to get back here.")
-                HStack {
-                    Text("Text size").accessibilityHidden(true)
-                    Spacer(minLength: 12)
-                    Picker("Text size", selection: $model.textSize) { ForEach(TextSize.allCases, id: \.self) { Text($0.title).tag($0) } }
-                        .labelsHidden().fixedSize().help("Makes the words and controls in Scurry's own windows larger.")
-                }
-            }.toggleStyle(TrailingSwitchStyle())
-        }
-    }
-
-    private var rule: some View { Rectangle().fill(.white.opacity(0.22)).sized(width: 1, height: 74).padding(.trailing, 22) }
-    private var scrollSettings: ScrollSettings { model.config.defaultProfile.scroll ?? ScrollSettings() }
-
-    private func figure(_ value: String, _ label: String, _ target: Page) -> some View {
-        Button { go(target) } label: {
-            VStack(alignment: .leading, spacing: 0) {
-                Text(value).textCase(.uppercase).face(.poster(66)).lineLimit(1).minimumScaleFactor(0.5).sized(height: 58)
-                HStack(spacing: 5) { Text(label); Image(systemName: "arrow.right").face(.caption.weight(.bold)).accessibilityHidden(true) }
-                    .foregroundStyle(Color.secondaryText)
-            }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-        }.buttonStyle(TileButtonStyle())
-    }
-
-    private func go(_ p: Page) { withAnimation(.spring(duration: 0.4, bounce: 0.28)) { page = p } }
-
-    @ViewBuilder private var mainButton: some View {
-        switch model.status {
-        case .needsPermission: Button("Open Accessibility settings") { model.requestPermission() }.buttonStyle(PillButtonStyle(prominent: true))
-        case .active, .paused:
-            Button(model.isPaused ? "Resume" : "Pause", systemImage: model.isPaused ? "play.fill" : "pause.fill") {
-                withAnimation(.smooth) { model.isPaused.toggle() }
-            }.buttonStyle(PillButtonStyle(prominent: true))
-        case .failed: EmptyView()
-        }
-    }
-
-    private var explanation: String {
-        switch model.status {
-        case .active: "Your buttons, gestures and smooth scrolling are working."
-        case .paused: "Your mouse is behaving as it would without Scurry."
-        case .needsPermission: "macOS needs your permission before Scurry can change what your mouse does."
-        case .failed: "Turn Scurry off and on again in System Settings, under Privacy & Security, Accessibility."
-        }
-    }
-}
-
 struct ScrollingPage: View {
     @EnvironmentObject var model: AppModel
     @Binding var profileID: UUID?
@@ -133,7 +47,7 @@ struct ScrollingPage: View {
                 }.reveal(2)
                 VStack(alignment: .leading, spacing: 18) {
                     HStack {
-                        Text("Fine-tune").face(.title3.bold())
+                        Text("Fine-tune").face(.system(size: 15, weight: .semibold))
                         Spacer()
                         Text(current == nil ? "Custom" : current!.title).foregroundStyle(Color.secondaryText).contentTransition(.opacity)
                     }
@@ -209,13 +123,13 @@ struct TryScrolling: View {
             VStack(spacing: 8) {
                 Text(title).face(.headline).sized(height: 44)
                 ForEach(1..<61) { i in
-                    HStack { Text("\(i)").face(.poster(26)); Spacer(); Capsule().fill(.white.opacity(0.35)).frame(width: CGFloat(40 + i * 37 % 90) * scale.layout, height: 6) }
+                    HStack { Text("\(i)").face(.system(size: 17, weight: .semibold)).monospacedDigit(); Spacer(); Capsule().fill(.ink.opacity(0.35)).frame(width: CGFloat(40 + i * 37 % 90) * scale.layout, height: 6) }
                         .padding(.horizontal, 14).sized(height: 42)
                         .background(Theme.accent.opacity(0.18 + 0.5 * Double(i % 6) / 6), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
             }.padding(12)
         }
-        .sized(height: height).background(.black.opacity(0.22)).clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .sized(height: height).background(Theme.well).clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 }
 
@@ -223,13 +137,35 @@ struct AppsPage: View {
     @EnvironmentObject var model: AppModel
     @Binding var page: Page
     @Binding var profileID: UUID?
+    private func offSwitch(_ p: Profile) -> some View {
+        Toggle("Turn Scurry off in this app", isOn: Binding(get: { p.isOff }, set: { model.profile(p.id).wrappedValue.isOff = $0 }))
+            .toggleStyle(.switch).controlSize(.small).accessibilityLabel("Turn Scurry off in \(p.name)")
+    }
+    @ViewBuilder private func choices(_ p: Profile) -> some View {
+        if !model.displays.monitors.isEmpty || p.brightness != nil {
+            Picker("Monitor brightness in \(p.name)", selection: Binding(get: { p.brightness }, set: { v in if let i = model.config.appProfiles.firstIndex(where: { $0.id == p.id }) { model.config.appProfiles[i].brightness = v } })) {
+                Text("Usual brightness").tag(Double?.none)
+                ForEach([0.1, 0.25, 0.4, 0.5, 0.6, 0.75, 0.9, 1], id: \.self) { Text("Brightness \($0.formatted(.percent.precision(.fractionLength(0))))").tag(Double?.some($0)) }
+                if let b = p.brightness, ![0.1, 0.25, 0.4, 0.5, 0.6, 0.75, 0.9, 1].contains(b) { Text("Brightness \(b.formatted(.percent.precision(.fractionLength(0))))").tag(Double?.some(b)) }
+            }.labelsHidden().fixedSize().quiet().help("How bright your monitors are while \(p.name) is in front")
+        }
+        Group {
+            Button("Buttons") { profileID = p.id; withAnimation(.smooth) { page = .buttons } }
+            Button("Scrolling") { profileID = p.id; withAnimation(.smooth) { page = .scrolling } }
+        }.quiet().disabled(p.isOff)
+        Button("Remove \(p.name)", systemImage: "trash") {
+            if profileID == p.id { profileID = nil }
+            withAnimation(.smooth) { if let id = p.bundleID { model.config.removeApp(id) } }
+        }.labelStyle(.iconOnly).quiet()
+    }
     var body: some View {
         PageStack {
             PageHeader(title: "Apps", subtitle: "Give an app its own buttons or scrolling. Anything you don't change follows All apps.")
             Button("Add an app", systemImage: "plus", action: addApp).buttonStyle(PillButtonStyle(prominent: true))
-            Group {
-                VStack(spacing: 10) {
+            if !model.config.appProfiles.isEmpty {
+                VStack(spacing: 14) {
                     ForEach(model.config.appProfiles) { p in
+                        if p.id != model.config.appProfiles.first?.id { Divider() }
                         Beside(alignment: .center, spacing: 12) {
                             HStack(spacing: 12) {
                             icon(p).resizable().sized(width: 34, height: 34).accessibilityHidden(true)
@@ -240,25 +176,18 @@ struct AppsPage: View {
                             }
                             Spacer(minLength: 0)
                             }
-                            HStack(spacing: 12) {
-                            Toggle("Turn Scurry off in this app", isOn: Binding(get: { p.isOff }, set: { model.profile(p.id).wrappedValue.isOff = $0 }))
-                                .toggleStyle(.switch).controlSize(.small).accessibilityLabel("Turn Scurry off in \(p.name)")
-                            Group {
-                                Button("Buttons") { profileID = p.id; withAnimation(.smooth) { page = .buttons } }
-                                Button("Scrolling") { profileID = p.id; withAnimation(.smooth) { page = .scrolling } }
-                            }.disabled(p.isOff)
-                            Button("Remove \(p.name)", systemImage: "trash") {
-                                if profileID == p.id { profileID = nil }
-                                withAnimation(.smooth) { if let id = p.bundleID { model.config.removeApp(id) } }
-                            }.labelStyle(.iconOnly)
-                            }
-                        }.card().reveal(1)
+                            // One line if it fits, otherwise the switch goes above.
+                            ViewThatFits(in: .horizontal) {
+                                HStack(spacing: 12) { offSwitch(p).fixedSize(); choices(p) }
+                                VStack(alignment: .leading, spacing: 10) { offSwitch(p); HStack(spacing: 12) { choices(p) } }
+                            }.layoutPriority(1)
+                        }
                     }
-                }
+                }.card()
             }
             if model.config.appProfiles.isEmpty { Text("No app settings yet.").foregroundStyle(Color.secondaryText) }
             VStack(alignment: .leading, spacing: 12) {
-                Text("Apps that scroll by themselves").face(.title3.bold())
+                Text("Apps that scroll by themselves").face(.system(size: 15, weight: .semibold))
                 Text("Remote desktops, virtual machines and games have their own scrolling, so Scurry doesn't smooth it a second time. Everything else still works there.").foregroundStyle(Color.secondaryText).fixedSize(horizontal: false, vertical: true)
                 let apps = model.selfScrolling.filter { id, _ in !model.config.appProfiles.contains { $0.bundleID == id && $0.scroll != nil } }.sorted { $0.value < $1.value }
                 if apps.isEmpty { Text("None are open now.") }
@@ -309,50 +238,37 @@ struct AuthorPage: View {
     @Environment(\.uiScale) private var scale
     private static let photo = Bundle.main.url(forResource: "Author", withExtension: "jpg").flatMap(NSImage.init(contentsOf:))
 
-    @ViewBuilder private var portrait: some View {
-        if let photo = Self.photo { Image(nsImage: photo).resizable().scaledToFill() }
-        else { Text("VR").face(.system(size: 38, weight: .heavy)) }
-    }
-
     var body: some View {
-        PageStack {
-            HStack(alignment: .center, spacing: 36) {
-                VStack(alignment: .leading, spacing: (scale.isCompact ? -24 : -34) * scale.layout) {
-                    Text("VIJAY"); Text("RAJ")
-                }
-                .face(.poster(scale.isCompact ? 150 : 210)).lineLimit(1).minimumScaleFactor(0.5)
-                .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
-                Spacer(minLength: 0)
-                CoinSpin {
-                    portrait.sized(width: scale.isCompact ? 210 : 270, height: scale.isCompact ? 210 : 270).background(Theme.base).clipShape(Circle())
-                        .overlay(Circle().strokeBorder(Theme.accent, lineWidth: 5))
-                }.accessibilityHidden(true)
-            }
-            .sized(height: scale.isCompact ? 300 : 400)
-            Beside(alignment: .center, spacing: 12) {
-                Text("Sr. Data Engineer and full-stack developer from Chennai").face(.title3)
-                Spacer(minLength: 0)
-                HStack(spacing: 10) {
-                Link(destination: Links.website) { Label("Website", systemImage: "globe") }.buttonStyle(PillButtonStyle(prominent: true))
-                Link(destination: Links.linkedIn) { Label("LinkedIn", systemImage: "arrow.up.right") }.buttonStyle(PillButtonStyle())
-                Link(destination: Links.github) { Label("GitHub", systemImage: "arrow.up.right") }.buttonStyle(PillButtonStyle())
-                }
-            }
-
-            Beside(spacing: 14) {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("About Scurry").face(.headline)
-                    Text("Makes an ordinary mouse feel at home on a Mac. It ignores your typing and main clicks. See Privacy for everything it uses.").fixedSize(horizontal: false, vertical: true)
-                    Text("Version \(UpdateChecker.current)")
-                        .foregroundStyle(Color.secondaryText)
-                }.card().reveal(1)
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Licence").face(.headline)
-                    Text("Free and open source, under the MIT licence. You can use, change and share it.")
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text(Links.copyright).foregroundStyle(Color.secondaryText)
-                }.card().reveal(2)
-            }
+        GeometryReader { g in
+            let k = scale.layout, side = (scale.isCompact ? 28 : 40) * k, whole = min(g.size.width, 940 * k), left = (g.size.width - whole) / 2 + side
+            let words = (whole - 2 * side) * (scale.isCompact ? 0.54 : 0.5), hanging = whole - 2 * side - words
+            ZStack(alignment: .leading) {
+                BadgeScene(photo: Self.photo, middle: left + words + hanging / 2 + 14 * k, width: hanging - 20 * k).ignoresSafeArea()
+                VStack(alignment: .leading, spacing: 20 * k) {
+                    VStack(alignment: .leading, spacing: 10 * k) {
+                        Text("The person behind Scurry").face(.system(size: 14, weight: .semibold)).foregroundStyle(Color.secondaryText)
+                        name(wide: words)
+                        Text("Sr. Data Engineer and full-stack developer from Chennai").face(.system(size: 17, weight: .medium)).fixedSize(horizontal: false, vertical: true)
+                    }
+                    HStack(spacing: 10) {
+                        Link("Website", destination: Links.website).buttonStyle(PillButtonStyle(prominent: true))
+                        Link("LinkedIn", destination: Links.linkedIn).buttonStyle(PillButtonStyle())
+                        Link("GitHub", destination: Links.github).buttonStyle(PillButtonStyle())
+                    }
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Scurry makes an ordinary mouse, keyboard and monitor feel at home on a Mac. It's free, and anyone can read its code.").fixedSize(horizontal: false, vertical: true)
+                        Text("Version \(UpdateChecker.current). \(Links.copyright)").face(.callout).foregroundStyle(Color.secondaryText).fixedSize(horizontal: false, vertical: true)
+                    }
+                }.frame(width: words, alignment: .leading).padding(.leading, left)
+            }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         }
+    }
+    /// The same solid letters as Scurry's name on the home page.
+    private func name(wide: CGFloat) -> some View {
+        let size = min(wide * 0.31, 130 * scale.layout), text = Text("VIJAY RAJ").font(.system(size: size, weight: .black).width(.compressed)).lineLimit(1).fixedSize()
+        return ZStack {
+            ForEach(1..<6, id: \.self) { i in text.foregroundStyle(Theme.fill).offset(x: -Double(i) * size * 0.007, y: -Double(i) * size * 0.011) }.accessibilityHidden(true)
+            text.foregroundStyle(.ink).accessibilityAddTraits(.isHeader)
+        }.padding(.vertical, -size * 0.1)
     }
 }

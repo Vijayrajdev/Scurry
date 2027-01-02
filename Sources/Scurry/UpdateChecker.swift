@@ -102,14 +102,14 @@ struct UpdateCard: View {
     }
 }
 
-/// On the Support page.
+/// On the General page.
 struct VersionCard: View {
     @ObservedObject var updates: UpdateChecker
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Scurry \(UpdateChecker.current)").face(.title3.bold())
+                    Text("Scurry \(UpdateChecker.current)").face(.system(size: 15, weight: .semibold))
                     Text(status).foregroundStyle(Color.secondaryText).contentTransition(.opacity)
                 }
                 Spacer(minLength: 12)
@@ -145,7 +145,7 @@ struct VersionLabel: View {
     var body: some View {
         if let v = updates.newer {
             Link(destination: Links.download) {
-                Label("Get \(v.description)", systemImage: "arrow.down.circle.fill").fontWeight(.bold).foregroundStyle(.white)
+                Label("Get \(v.description)", systemImage: "arrow.down.circle.fill").fontWeight(.semibold).foregroundStyle(.white)
                     .padding(.horizontal, 10).padding(.vertical, 4).background(Theme.fill, in: Capsule()).contentShape(Capsule())
             }.buttonStyle(.plain).help("You have \(UpdateChecker.current). Opens Scurry's download page.")
         } else {

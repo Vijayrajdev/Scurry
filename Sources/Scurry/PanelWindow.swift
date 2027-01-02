@@ -10,22 +10,30 @@ final class PanelWindow: NSPanel {
     private var outsideClicks: Any?
     private static var animates: Bool { !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
 
-    init<Content: View>(size: NSSize, content: Content, onClose: @escaping () -> Void) {
+    init<Content: View>(width: CGFloat, content: Content, onClose: @escaping () -> Void) {
         self.onClose = onClose
-        super.init(contentRect: NSRect(x: 0, y: 0, width: size.width + Self.shadowRoom * 2, height: size.height + Self.shadowRoom * 2), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        super.init(contentRect: NSRect(x: 0, y: 0, width: width + Self.shadowRoom * 2, height: 400), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         isReleasedWhenClosed = false
         isOpaque = false; backgroundColor = .clear; hasShadow = false
-        appearance = NSAppearance(named: .darkAqua)
         level = .popUpMenu; hidesOnDeactivate = false; animationBehavior = .none
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
-        let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
-        let host = NSHostingView(rootView: content.frame(width: size.width, height: size.height).clipShape(shape)
-            .background { shape.inset(by: 1).fill(Theme.base).shadow(color: .black.opacity(0.45), radius: 12, y: 5) }
-            .padding(Self.shadowRoom))
+        let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
+        let host = NSHostingView(rootView: content.fixedSize(horizontal: false, vertical: true)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height.rounded(.up) } action: { [weak self] h in self?.fit(h) }
+            .modifier(PanelGlass(shape: shape))
+            .padding(Self.shadowRoom).frame(maxHeight: .infinity, alignment: .top))
         host.sizingOptions = []; host.safeAreaRegions = []
+        setContentSize(NSSize(width: width + Self.shadowRoom * 2, height: NSHostingView(rootView: content.fixedSize(horizontal: false, vertical: true)).fittingSize.height + Self.shadowRoom * 2))
         contentView = host
     }
     override var canBecomeKey: Bool { true }
+
+    /// Grows and shrinks with its content, and keeps its top edge under the menu bar.
+    private func fit(_ height: CGFloat) {
+        let h = height + Self.shadowRoom * 2
+        guard abs(h - frame.height) > 0.5 else { return }
+        setFrame(NSRect(x: frame.minX, y: frame.maxY - h, width: frame.width, height: h), display: true)
+    }
 
     /// Opens centred under the menu bar icon, moved sideways if it would leave the screen.
     func show(under button: NSStatusBarButton) {
@@ -56,4 +64,17 @@ final class PanelWindow: NSPanel {
     override func resignKey() { super.resignKey(); dismiss() }
     override func cancelOperation(_ sender: Any?) { dismiss() }
     override func performClose(_ sender: Any?) { dismiss() }
+}
+
+/// Liquid Glass with Scurry's colour in it, so words stay easy to read over anything.
+private struct PanelGlass: ViewModifier {
+    var shape: RoundedRectangle
+    @Environment(\.accessibilityReduceTransparency) private var isOpaque
+    func body(content: Content) -> some View {
+        if #available(macOS 26, *), !isOpaque {
+            content.background { Backdrop(reach: 0.9).opacity(0.6).clipShape(shape) }.glassEffect(.regular.tint(Theme.base.opacity(0.5)), in: shape)
+        } else {
+            content.background { Backdrop(reach: 0.9).clipShape(shape).shadow(color: .black.opacity(0.35), radius: 12, y: 5) }
+        }
+    }
 }

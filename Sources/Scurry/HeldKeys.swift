@@ -25,7 +25,7 @@ struct WheelKeysCard: View {
     @EnvironmentObject var model: AppModel
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            Text("Hold a key and scroll").face(.title3.bold())
+            Text("Hold a key and scroll").face(.system(size: 15, weight: .semibold))
             row(.zoom, "Zoom", "In the app in front, such as Safari, Preview, Maps or Figma.")
             row(.fast, "Scroll fast", "Three times as far.")
             row(.precise, "Scroll precisely", "Small steps that stop at once.")

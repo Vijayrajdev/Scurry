@@ -11,7 +11,7 @@ import os
     @Published var config: AppConfig { didSet { if config != oldValue { configChanged() } } }
     @Published private(set) var hasPermission = AXIsProcessTrusted()
     @Published private(set) var isRunning = false
-    @Published var isPaused = false { didSet { if isPaused { runner.cancelAll() }; updateMice(); refresh() } }
+    @Published var isPaused = false { didSet { if isPaused { runner.cancelAll() }; updateMice(); refresh(); displays.settingsChanged(); keyboards.settingsChanged() } }
     @Published private(set) var launchesAtLogin = SMAppService.mainApp.status == .enabled
     @Published var message: String?
     @Published var isFullScreen = false
@@ -25,7 +25,7 @@ import os
     }
 
     /// True until someone finishes or skips the first-run guide.
-    @Published var showsGuide: Bool { didSet { UserDefaults.standard.set(!showsGuide, forKey: "finishedGuide") } }
+    @Published var showsGuide: Bool { didSet { UserDefaults.standard.set(!showsGuide, forKey: "finishedGuide"); keyboards.settingsChanged() } }
 
     /// The mouse whose settings the pages show. nil is every mouse.
     @Published var editedMouse: MouseID?
@@ -36,17 +36,19 @@ import os
     /// Settings waiting for a yes before they replace the current ones.
     @Published var review: SettingsReview?
 
-    /// The 3D entrance plays once per window, not on every page change.
-    var playedEntrance = false
     /// Set to open the window on a particular page.
     @Published var requestedPage: Page?
     let engine = InputEngine()
     let updates = UpdateChecker()
+    private(set) lazy var displays = DisplayController(model: self)
+    private(set) lazy var keyboards = KeyboardController(model: self) { [runner, practice] action, button, trigger in
+        if let report = practice.withLock({ $0 }) { report(action, button, trigger) } else { runner.run(action, button: button, trigger: trigger) }
+    }
     private let runner: ActionRunner
     private let pointer = PointerSpeed()
     private let outline = SnapOutline()
     private let guide = GestureGuide()
-    private var watcher: MouseWatcher?
+    private var watcher: DeviceWatcher?
     private var ticks = 0
     private let store: ConfigStore
     private let data: SavedData
@@ -81,6 +83,7 @@ import os
         engine.onGuide = { [weak self] hint in
             DispatchQueue.main.async { MainActor.assumeIsolated { if let self { self.guide.show(hint, zoom: self.textSize.rawValue) } } }
         }
+        runner.onDisplay = { [displays] in displays.handle($0) }
         engine.attachDisplayLink()
         frontmost = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
         pushProfile()
@@ -89,7 +92,7 @@ import os
             forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] note in
             let id = (note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)?.bundleIdentifier
             // System Settings can change the pointer too, so make sure of it after switching apps.
-            MainActor.assumeIsolated { self?.frontmost = id; self?.pushProfile(); self?.updateMice() }
+            MainActor.assumeIsolated { self?.frontmost = id; self?.pushProfile(); self?.updateMice(); self?.displays.lookAtApp(); self?.keyboards.appChanged(id) }
         })
         for name in [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification] {
             observers.append(NSWorkspace.shared.notificationCenter.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
@@ -101,16 +104,16 @@ import os
             forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main) { [engine] _ in engine.refreshWindows() })
         // The button could come up while nobody is looking, so never leave the pointer held.
         for name in [NSWorkspace.willSleepNotification, NSWorkspace.screensDidSleepNotification, NSWorkspace.sessionDidResignActiveNotification] {
-            observers.append(NSWorkspace.shared.notificationCenter.addObserver(forName: name, object: nil, queue: .main) { [engine] _ in engine.forgetButtons() })
+            observers.append(NSWorkspace.shared.notificationCenter.addObserver(forName: name, object: nil, queue: .main) { [weak self, engine] _ in engine.forgetButtons(); MainActor.assumeIsolated { self?.keyboards.letGo() } })
         }
         observers.append(NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.engine.attachDisplayLink() }
         })
         for name in [NSWorkspace.didWakeNotification, NSWorkspace.sessionDidBecomeActiveNotification] {
-            observers.append(NSWorkspace.shared.notificationCenter.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.updateMice() } })
+            observers.append(NSWorkspace.shared.notificationCenter.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.updateMice(); self?.keyboards.look() } })
         }
-        watcher = MouseWatcher { [weak self] in self?.updateMice() }
+        watcher = DeviceWatcher { [weak self] in self?.updateMice() }
         // Notices a granted or revoked permission. A tap left behind
         // after permission is revoked can block input, so this check matters for safety.
         let timer = Timer(timeInterval: 2, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.tick() } }
@@ -120,6 +123,8 @@ import os
         refresh()
         updates.isReady = { [weak self] in self?.showsGuide == false }
         updates.start()
+        displays.start()
+        keyboards.start()
     }
 
     var status: Status {
@@ -130,7 +135,7 @@ import os
 
     private func refresh() {
         let trusted = AXIsProcessTrusted()
-        if trusted != hasPermission { hasPermission = trusted }
+        if trusted != hasPermission { hasPermission = trusted; displays.settingsChanged(); keyboards.settingsChanged() }
         let shouldRun = trusted && !isPaused
         guard shouldRun != isRunning else { engine.refreshWindows(); return }
         engine.setRunning(shouldRun) { [weak self] running in
@@ -142,7 +147,7 @@ import os
         refresh()
         // macOS says when a mouse comes or goes. This is only in case it ever doesn't.
         ticks += 1
-        if ticks.isMultiple(of: 30) { updateMice() }
+        if ticks.isMultiple(of: 30) { updateMice(); keyboards.look() }
     }
 
     /// Sets the pointer for every connected mouse, and lets go of its buttons if one has gone.
@@ -157,11 +162,16 @@ import os
     }
 
     /// Leaves the Mac as it was found.
-    func handBack() { engine.shutDown(); pointer.apply(nil) }
+    func handBack() { engine.shutDown(); pointer.apply(nil); displays.shutDown(); keyboards.shutDown() }
+
+    /// The monitor brightness chosen for the app in front.
+    var frontBrightness: Double? { frontmost.flatMap { id in config.appProfiles.first { $0.bundleID == id }?.brightness } }
 
     private func configChanged() {
         pushProfile()
         updateMice()
+        displays.settingsChanged()
+        keyboards.settingsChanged()
         saveTask?.cancel()
         saveTask = Task {
             try? await Task.sleep(for: .milliseconds(300))
@@ -197,6 +207,7 @@ import os
     func removeData() {
         saveTask?.cancel()
         runner.cancelAll()
+        displays.restoreTuned()
         do {
             if SMAppService.mainApp.status == .enabled { try SMAppService.mainApp.unregister() }
             try data.removeFolder()
@@ -221,16 +232,18 @@ import os
         let apps = NSWorkspace.shared.runningApplications.map { (id: $0.bundleIdentifier, name: $0.localizedName, url: $0.activationPolicy == .regular ? $0.bundleURL : nil) }
         Task {
             // Reading each app's own description is for another thread.
-            let found = await Task.detached(priority: .utility) { () -> (mouse: [String], scrolling: [String: String]) in
+            let found = await Task.detached(priority: .utility) { () -> (mouse: [String], display: [String], keyboard: [String], scrolling: [String: String]) in
                 var scrolling: [String: String] = [:]
                 for a in apps {
                     guard let id = a.id, let url = a.url else { continue }
                     let info = NSDictionary(contentsOf: url.appendingPathComponent("Contents/Info.plist"))
                     if OtherApps.scrollsByItself(id, category: info?["LSApplicationCategoryType"] as? String) { scrolling[id] = a.name ?? id }
                 }
-                return (OtherApps.mouseApps(running: apps.map { ($0.id, $0.name) }), scrolling)
+                return (OtherApps.mouseApps(running: apps.map { ($0.id, $0.name) }), OtherApps.displayApps(running: apps.map(\.name)), OtherApps.keyboardApps(running: apps.map(\.id)), scrolling)
             }.value
             if otherMouseApps != found.mouse { otherMouseApps = found.mouse }
+            displays.otherAppsChanged(found.display)
+            keyboards.otherAppsChanged(found.keyboard)
             if selfScrolling != found.scrolling { selfScrolling = found.scrolling; pushProfile() }
         }
     }
@@ -270,6 +283,11 @@ import os
         saveNow()
         store.keepVersion(always: true)
         editedMouse = nil
+        var new = new
+        var screens = new.displays; screens.keepOriginals(from: config.displays); new.displays = screens
+        let old = config.keyboard
         config = new
+        // Keys from a file could make typing hard, so they go back unless someone says yes.
+        if KeySafety.isRisky(new.keyboard.keyboards.flatMap(\.all)), new.keyboard != old { keyboards.ask(old) }
     }
 }

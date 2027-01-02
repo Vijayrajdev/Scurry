@@ -17,6 +17,7 @@ public enum SystemAction: String, Codable, CaseIterable, Sendable {
     case zoomIn, zoomOut, zoomReset, cut, redo, selectAll, emoji, lookUp
     case nextTab, previousTab, reload, closeWindow, minimize, hideApp, quitApp, previousApp, appLauncher
     case middleClick, button4Click, button5Click, brightnessUp, brightnessDown, sleepDisplay
+    case contrastUp, contrastDown, nextInput, nextPreset, blackout, faceLight
 }
 
 public struct MacroStep: Codable, Hashable, Identifiable, Sendable {
@@ -47,7 +48,7 @@ public enum Action: Codable, Hashable, Sendable {
     /// tabs does for the wheel, where one notch is one tab, but a drag would race through them.
     public func repeats(for trigger: Trigger) -> Bool {
         switch self {
-        case .system(.volumeUp), .system(.volumeDown), .system(.zoomIn), .system(.zoomOut), .system(.brightnessUp), .system(.brightnessDown): true
+        case .system(.volumeUp), .system(.volumeDown), .system(.zoomIn), .system(.zoomOut), .system(.brightnessUp), .system(.brightnessDown), .system(.contrastUp), .system(.contrastDown): true
         case .system(.nextTab), .system(.previousTab), .system(.undo), .system(.redo), .key: !Trigger.drags.contains(trigger)
         default: false
         }
@@ -170,13 +171,14 @@ public enum DragSet: String, CaseIterable, Sendable {
 
 /// Ready-made meanings for holding a button and turning the wheel.
 public enum WheelSet: String, CaseIterable, Sendable {
-    case off, volume, zoom, tabs
+    case off, volume, zoom, tabs, brightness
     public var actions: [Trigger: Action] {
         switch self {
         case .off: [:]
         case .volume: [.scrollUp: .system(.volumeUp), .scrollDown: .system(.volumeDown)]
         case .zoom: [.scrollUp: .system(.zoomIn), .scrollDown: .system(.zoomOut)]
         case .tabs: [.scrollUp: .system(.previousTab), .scrollDown: .system(.nextTab)]
+        case .brightness: [.scrollUp: .system(.brightnessUp), .scrollDown: .system(.brightnessDown)]
         }
     }
     /// nil means a custom mix.
@@ -220,6 +222,8 @@ public struct Profile: Codable, Hashable, Identifiable, Sendable {
     public var mappings: [Mapping]
     /// True turns off buttons and scrolling in this app. Optional, so older files still load.
     public var turnedOff: Bool?
+    /// How bright monitors are while this app is in front, from 0 to 1. nil leaves them alone.
+    public var brightness: Double?
     public var isOff: Bool { get { turnedOff == true } set { turnedOff = newValue ? true : nil } }
     public init(name: String, bundleID: String? = nil, scroll: ScrollSettings? = nil, mappings: [Mapping] = []) {
         self.name = name; self.bundleID = bundleID; self.scroll = scroll; self.mappings = mappings
@@ -312,6 +316,10 @@ public struct AppConfig: Codable, Equatable, Sendable {
     /// Show where a window will land, and snap it when the button comes up.
     public var snapPreview: Bool { get { previews == true } set { previews = newValue ? true : nil } }
     private var previews: Bool?
+    private var screens: DisplaySettings?
+    public var displays: DisplaySettings { get { screens ?? DisplaySettings() } set { screens = newValue == DisplaySettings() ? nil : newValue } }
+    private var keys: KeyboardConfig?
+    public var keyboard: KeyboardConfig { get { keys ?? KeyboardConfig() } set { keys = newValue == KeyboardConfig() ? nil : newValue } }
     /// Pointer acceleration. nil leaves the choice to System Settings.
     public var acceleration: Bool?
     private var ownMice: [MouseSettings]?

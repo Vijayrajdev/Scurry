@@ -40,13 +40,13 @@ import SwiftUI
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool { showWindow(); return true }
     func applicationWillTerminate(_ notification: Notification) { model?.saveNow(); model?.handBack(); model?.finishRemoving() }
 
-    /// Solid when on, outlined when paused, and a hand when something needs doing.
+    /// The S when on, a fainter one when paused, and a hand when something needs doing.
     private func updateIcon() {
-        let name = switch model.status { case .active: "computermouse.fill"; case .paused: "computermouse"; default: "hand.raised.fill" }
+        let name = switch model.status { case .active: "on"; case .paused: "paused"; default: "hand.raised.fill" }
         let newer = model.updates.newer
         let title = model.status.title + (newer.map { ". Version \($0) is available" } ?? "")
         guard let b = statusItem.button, b.image?.name() != name || b.toolTip != title else { return }
-        let symbol = NSImage(systemSymbolName: name, accessibilityDescription: nil)
+        let symbol = name == "hand.raised.fill" ? NSImage(systemSymbolName: name, accessibilityDescription: nil) : ScurryMark.menuBar(isOn: name == "on")
         let image = newer == nil ? symbol : symbol.map(Self.dotted)
         image?.accessibilityDescription = "Scurry, \(title)"
         image?.setName(name)
@@ -81,15 +81,14 @@ import SwiftUI
         // The click that dismissed the panel also lands here.
         guard Date().timeIntervalSince(panelClosed) > 0.25 else { return }
         let zoom = model.textSize.rawValue
-        let content = MenuPanel { [weak self] page in
+        let content = MenuPanel(displays: model.displays, keyboards: model.keyboards) { [weak self] page in
             self?.panel?.dismiss()
             if let page { self?.model.requestedPage = page }
             self?.showWindow()
         }.environmentObject(model).environment(\.uiScale, UIScale(zoom: zoom))
-        let p = PanelWindow(size: NSSize(width: MenuPanel.size.width * zoom, height: MenuPanel.size.height * zoom), content: content) { [weak self] in
+        let p = PanelWindow(width: MenuPanel.width * zoom, content: content) { [weak self] in
             guard let self else { return }
             panel = nil; panelClosed = Date()
-            if window == nil { model.playedEntrance = false }
         }
         panel = p
         p.show(under: button)
@@ -104,7 +103,8 @@ import SwiftUI
         if model.status == .active || model.status == .paused {
             add(menu, model.isPaused ? "Resume" : "Pause", #selector(togglePause), "")
         }
-        add(menu, "Settings…", #selector(showWindow), ",")
+        add(menu, "Open Scurry…", #selector(showWindow), "")
+        add(menu, "Settings…", #selector(showGeneral), ",")
         add(menu, "Send Feedback…", #selector(showSupport), "")
         menu.addItem(.separator())
         menu.addItem(withTitle: "Quit Scurry", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
@@ -113,6 +113,13 @@ import SwiftUI
     private func add(_ menu: NSMenu, _ title: String, _ action: Selector, _ key: String) {
         let item = NSMenuItem(title: title, action: action, keyEquivalent: key); item.target = self; menu.addItem(item)
     }
+
+    private func addPage(_ menu: NSMenu, _ p: Page) {
+        let item = menu.addItem(withTitle: p.rawValue, action: #selector(showPage(_:)), keyEquivalent: p.number.map(String.init) ?? "")
+        item.target = self; item.representedObject = p.rawValue
+    }
+
+    @objc private func showGeneral() { model.requestedPage = .general; showWindow() }
 
     @objc private func togglePause() { model.isPaused.toggle() }
 
@@ -124,24 +131,24 @@ import SwiftUI
 
     @objc private func showWindow() {
         if window == nil {
-            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1120, height: 805),
+            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1040, height: 740),
                              styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
             w.title = "Scurry"
             w.titleVisibility = .hidden
             w.titlebarAppearsTransparent = true
-            w.titlebarSeparatorStyle = .none
+            w.toolbarStyle = .unified
             w.isReleasedWhenClosed = false
-            w.appearance = NSAppearance(named: .darkAqua)
             w.backgroundColor = NSColor(Theme.base)
             w.contentMinSize = model.textSize.smallestWindow
             let host = NSHostingView(rootView: RootView().environmentObject(model))
             // The window decides its own size.
             host.sizingOptions = []
+            host.sceneBridgingOptions = [.toolbars]
             w.contentView = host
             w.delegate = self
             // Smaller Macs, and large text, don't always have room for the usual size.
             if let room = NSScreen.main?.visibleFrame.size {
-                w.setContentSize(NSSize(width: max(min(1120, room.width - 40), w.contentMinSize.width), height: max(min(805, room.height - 40), w.contentMinSize.height)))
+                w.setContentSize(NSSize(width: max(min(1040, room.width - 40), w.contentMinSize.width), height: max(min(740, room.height - 40), w.contentMinSize.height)))
             }
             w.center()
             window = w
@@ -161,7 +168,7 @@ import SwiftUI
     }
 
     @objc private func showPage(_ item: NSMenuItem) {
-        guard !model.showsGuide, let page = Page.allCases.first(where: { $0.number == item.tag }) else { return }
+        guard !model.showsGuide, let page = item.representedObject.flatMap({ $0 as? String }).flatMap(Page.init) else { return }
         model.requestedPage = page
         showWindow()
     }
@@ -180,8 +187,8 @@ import SwiftUI
         model.engine.trySettings(nil)
         model.practise(nil)
         window = nil
+        DeskView.kept = nil
         model.isFullScreen = false
-        model.playedEntrance = false
         NSApp.setActivationPolicy(.accessory)
     }
 
@@ -192,17 +199,18 @@ import SwiftUI
             for (t, a, k) in items { menu.addItem(withTitle: t, action: a, keyEquivalent: k) }
             item.submenu = menu; main.addItem(item)
         }
-        submenu("Scurry", [("Settings…", #selector(showWindow), ","), ("Setup Guide…", #selector(showGuide), ""), ("Hide Scurry", #selector(NSApplication.hide(_:)), "h"), ("Quit Scurry", #selector(NSApplication.terminate(_:)), "q")])
+        submenu("Scurry", [("Settings…", #selector(showGeneral), ","), ("Pause or Resume", #selector(togglePause), "p"), ("Setup Guide…", #selector(showGuide), ""), ("Send Feedback…", #selector(showSupport), ""), ("Hide Scurry", #selector(NSApplication.hide(_:)), "h"), ("Quit Scurry", #selector(NSApplication.terminate(_:)), "q")])
         submenu("Edit", [("Undo", Selector(("undo:")), "z"), ("Cut", #selector(NSText.cut(_:)), "x"), ("Copy", #selector(NSText.copy(_:)), "c"),
                          ("Paste", #selector(NSText.paste(_:)), "v"), ("Select All", #selector(NSText.selectAll(_:)), "a")])
         submenu("View", [("Enter or Exit Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f")])
         if let view = main.items.last?.submenu {
             view.items.first?.keyEquivalentModifierMask = [.command, .control]
             view.addItem(.separator())
-            for p in Page.main + Page.more {
-                let item = view.addItem(withTitle: p.rawValue, action: #selector(showPage(_:)), keyEquivalent: "\(p.number)")
-                item.target = self; item.tag = p.number
+            for a in Page.Area.allCases {
+                for p in a.pages { addPage(view, p) }
+                view.addItem(.separator())
             }
+            for p in Page.footer where p != .general { addPage(view, p) }
         }
         submenu("Window", [("Close", #selector(NSWindow.performClose(_:)), "w"), ("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m")])
         return main

@@ -8,6 +8,8 @@ APP=dist/Scurry.app
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$(swift build -c release --show-bin-path)/Scurry" "$APP/Contents/MacOS/"
+# Debug records name the folders on the computer that built it.
+strip -S "$APP/Contents/MacOS/Scurry"
 cp Resources/Info.plist "$APP/Contents/"
 CONTACT="${SCURRY_CONTACT:-$(cat "$KEYS/contact.txt" 2>/dev/null || true)}"
 # Contact address for the app's feedback button. Kept out of the source, in ~/.scurry-keys/contact.txt.

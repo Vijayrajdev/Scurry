@@ -1,10 +1,10 @@
 cask "scurry" do
-  version "2.6.0"
-  sha256 "942c9b620a242fbbe6e7e49a302cc07242a788df2293563d0ef9c1db14c9c2bb"
+  version "3.0.0"
+  sha256 "264ddbb0809636b2bc35820ec4063f58fa2cbfd4b419e074b61a8a0666cbf2b3"
 
   url "https://github.com/Vijayrajdev/Scurry/releases/download/v#{version}/Scurry.zip"
   name "Scurry"
-  desc "Smooth scrolling, gestures and window snapping for any mouse"
+  desc "Smooth scrolling, monitor controls and keyboard changes"
   homepage "https://vijayrajdev.github.io/Scurry/"
 
   livecheck do

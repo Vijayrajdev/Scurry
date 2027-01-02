@@ -11,7 +11,7 @@ struct GestureFeel: View {
             Beside(alignment: .center, spacing: 26) {
                 VStack(alignment: .leading, spacing: 16) {
                     HStack {
-                        Text("Sensitivity").face(.title3.bold())
+                        Text("Sensitivity").face(.system(size: 15, weight: .semibold))
                         Spacer()
                         if model.config.gestures != nil { Button("Use the usual feel") { withAnimation(.smooth) { model.config.gestures = nil } }.buttonStyle(.plain).foregroundStyle(Color.secondaryText) }
                     }
@@ -40,7 +40,7 @@ struct PracticePad: View {
     @Local var lastReport = Date.distantPast
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
         VStack(spacing: 10) {
             Image(systemName: last?.action.symbol ?? "hand.draw.fill").face(.system(size: 26, weight: .bold)).contentTransition(.symbolEffect(.replace)).sized(height: 34)
             Text(last.map { $0.trigger.title + (count > 1 ? ", \(count) times" : "") } ?? "Try a gesture here").face(.headline).contentTransition(.numericText())
@@ -48,8 +48,8 @@ struct PracticePad: View {
                 .face(.callout).foregroundStyle(Color.secondaryText)
         }
         .multilineTextAlignment(.center).padding(16).frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(inside ? AnyShapeStyle(Theme.accent.opacity(0.35)) : AnyShapeStyle(.black.opacity(0.22)), in: shape)
-        .overlay(shape.strokeBorder(.white.opacity(inside ? 0.5 : 0.16)))
+        .background(inside ? AnyShapeStyle(Theme.accent.opacity(0.14)) : AnyShapeStyle(Theme.well), in: shape)
+        .overlay(shape.strokeBorder(inside ? Theme.accent : Theme.line))
         .contentShape(shape)
         .onHover { over in withAnimation(.smooth(duration: 0.2)) { inside = over }; if over { start() } else { stopSoon() } }
         .onDisappear { model.practise(nil) }

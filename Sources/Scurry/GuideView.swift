@@ -1,21 +1,25 @@
 import ScurryCore
 import SwiftUI
 
-/// Four short steps the first time Scurry opens. It fills the window, so there's one thing to do at a time.
+/// Six short steps the first time Scurry opens. It fills the window, so there's one thing to do at a time.
 struct GuideView: View {
     enum Step: Int, CaseIterable {
-        case allow, press, feel, drag
+        case allow, press, feel, drag, keys, displays
         var word: String {
             switch self {
             case .allow: "Allow"
             case .press: "Press"
             case .feel: "Scroll"
             case .drag: "Drag"
+            case .keys: "Keyboard"
+            case .displays: "Displays"
             }
         }
     }
 
     @EnvironmentObject var model: AppModel
+    @ObservedObject var keyboards: KeyboardController
+    @ObservedObject var displays: DisplayController
     @Local var step = Step.allow
     /// Mouse buttons pressed so far in this step.
     @Local var found: Set<Int> = []
@@ -30,11 +34,9 @@ struct GuideView: View {
     var body: some View {
         let k = scale.layout
         VStack(spacing: 0) {
-            progress.padding(.top, model.isFullScreen ? 24 : 40)
+            progress.padding(.top, 24)
             HStack(alignment: .center, spacing: (scale.isCompact ? 20 : 40) * k) {
                 VStack(alignment: .leading, spacing: (scale.isCompact ? 12 : 18) * k) {
-                    Text(step.word).textCase(.uppercase).face(.poster(scale.isCompact ? 104 : 190)).lineLimit(1).minimumScaleFactor(0.6).sized(height: scale.isCompact ? 86 : 158)
-                        .accessibilityAddTraits(.isHeader)
                     words
                 }.frame(maxWidth: .infinity, alignment: .leading)
                 picture.sized(width: scale.isCompact ? 250 : 380)
@@ -50,7 +52,11 @@ struct GuideView: View {
             // Long enough to see that it worked.
             Task { try? await Task.sleep(for: .seconds(1)); if step == .allow { go(.press) } }
         }
-        .onChange(of: step) { _, s in listen(s) }
+        .onChange(of: step) { _, s in
+            listen(s)
+            if s == .keys { keyboards.look() }
+            if s == .displays { displays.look(.glance) }
+        }
         .onDisappear { listen(nil) }
     }
 
@@ -98,7 +104,7 @@ struct GuideView: View {
             text("Let Scurry change what your mouse does", model.hasPermission
                  ? "Scurry has the permission it needs."
                  : "macOS asks for this with any app that works with your mouse. Open the settings and turn on Scurry in the list. This page moves on by itself.")
-            if model.hasPermission { Label("Allowed", systemImage: "checkmark.circle.fill").face(.title3.bold()) }
+            if model.hasPermission { Label("Allowed", systemImage: "checkmark.circle.fill").face(.system(size: 15, weight: .semibold)) }
             else { Button("Open Accessibility settings", systemImage: "hand.raised.fill") { model.requestPermission() }.buttonStyle(PillButtonStyle(prominent: true)) }
             Text("Scurry ignores your typing and your left and right clicks, and never sends anything about you.").foregroundStyle(Color.secondaryText).fixedSize(horizontal: false, vertical: true)
         case .press:
@@ -107,7 +113,7 @@ struct GuideView: View {
                 ForEach(Set([2] + (model.config.hasSideButtons ? [3, 4] : []) + found).sorted(), id: \.self) { n in
                     Label(buttonName(n), systemImage: found.contains(n) ? "checkmark" : "circle.dashed").contentTransition(.symbolEffect(.replace))
                         .face(.system(size: 14, weight: .bold)).fixedSize().padding(.horizontal, 14).padding(.vertical, 9)
-                        .background(found.contains(n) ? Theme.fill : .white.opacity(0.1), in: Capsule())
+                        .foregroundStyle(found.contains(n) ? .white : .ink).background(found.contains(n) ? Theme.fill : Theme.raised, in: Capsule())
                         .accessibilityLabel("\(buttonName(n)), \(found.contains(n) ? "found" : "not pressed yet")")
                 }
             }
@@ -132,20 +138,58 @@ struct GuideView: View {
                 text("Hold a button and drag", "You don't have any gestures yet. Add some on the Buttons page.")
             }
             HStack(spacing: 12) {
-                Image(systemName: tried?.action.symbol ?? "hand.draw.fill").face(.system(size: 18, weight: .bold)).contentTransition(.symbolEffect(.replace))
-                    .sized(width: 44, height: 44).background(tried == nil ? .white.opacity(0.12) : Theme.accent, in: Circle())
+                Image(systemName: tried?.action.symbol ?? "hand.draw.fill").face(.system(size: 18, weight: .bold)).contentTransition(.symbolEffect(.replace)).foregroundStyle(tried == nil ? .ink : .white)
+                    .sized(width: 44, height: 44).background(tried == nil ? Theme.raised : Theme.fill, in: Circle())
                 VStack(alignment: .leading, spacing: 2) {
                     Text(tried?.action.title ?? (model.status == .active ? "Waiting for you to try" : "Scurry isn't on yet")).face(.system(size: 15, weight: .bold))
                     Text(tried.map { "You did: \($0.trigger.title.lowercased())" } ?? (model.status == .active ? "You can also skip this." : "Go back to the first step to allow it.")).foregroundStyle(Color.secondaryText)
                 }
             }.accessibilityElement(children: .combine)
-            Toggle("Open Scurry at login", isOn: Binding(get: { model.launchesAtLogin }, set: model.setLaunchAtLogin)).toggleStyle(TrailingSwitchStyle()).sized(width: 300)
+        case .keys:
+            if let k = keyboard {
+                text("Make your keyboard feel like a Mac's", "Turn on what you'd like for \(k.name). You can change any other key later.")
+                VStack(alignment: .leading, spacing: 14) {
+                    option("Put Command beside the space bar", "Alt and the Windows key trade places.", setting(k, \.swapsAlt))
+                    option("Use F1 to F12 as on a MacBook", "Brightness, Spotlight, playback and volume.", setting(k, \.mediaRow))
+                }.toggleStyle(TrailingSwitchStyle())
+                Text("macOS changes the keys itself, so Scurry never sees what you type.").foregroundStyle(Color.secondaryText).fixedSize(horizontal: false, vertical: true)
+            } else {
+                text("Make any keyboard feel like a Mac's", "Connect a Windows keyboard and its choices appear here. Or carry on, and find them later on the Keyboard page.")
+            }
+        case .displays:
+            if let s = firstMonitor {
+                text("Change your monitor from here", "Move the slider and watch \(s.name).")
+                ForEach(displays.monitors.filter { $0.levels.brightness != nil }.prefix(2)) { m in
+                    HStack(spacing: 12) {
+                        Image(systemName: "sun.max.fill").face(.system(size: 15, weight: .bold)).accessibilityHidden(true)
+                        if displays.monitors.count > 1 { Text(m.name).lineLimit(1).sized(width: 110) }
+                        Slider(value: Binding(get: { m.levels.brightness ?? 1 }, set: { displays.setBrightness($0, m) }), in: 0...1).accessibilityLabel("Brightness of \(m.name)").accessibilityValue((m.levels.brightness ?? 1).percent)
+                        Text((m.levels.brightness ?? 1).percent).monospacedDigit().fixedSize().frame(maxWidth: .infinity, alignment: .trailing).sized(width: 46).accessibilityHidden(true)
+                    }
+                }
+                if s.control == .software { Text("It didn't answer, so Scurry darkens its picture instead.").foregroundStyle(Color.secondaryText).fixedSize(horizontal: false, vertical: true) }
+            } else {
+                text("Change any monitor from here", "Connect one and its brightness appears here. Or carry on, and find it later on the Displays page.")
+            }
+            VStack(alignment: .leading, spacing: 14) {
+                option("Use the Mac's brightness and volume keys", "For your monitors too. Scurry sees only these special keys.", $model.config.displays.usesKeys)
+                Toggle("Open Scurry at login", isOn: Binding(get: { model.launchesAtLogin }, set: model.setLaunchAtLogin))
+            }.toggleStyle(TrailingSwitchStyle())
         }
+    }
+
+    /// The first keyboard made for Windows. Apple's own are already laid out this way.
+    private var keyboard: ConnectedKeyboard? { keyboards.keyboards.first { !$0.keyboard.isBuiltIn && ![0x05AC, 0x004C].contains($0.keyboard.vendor) } }
+    private var firstMonitor: Screen? { displays.monitors.first { $0.levels.brightness != nil } }
+    private func setting(_ k: ConnectedKeyboard, _ path: WritableKeyPath<KeyboardSettings, Bool>) -> Binding<Bool> {
+        Binding(get: { model.config.keyboard[k.keyboard, k.name][keyPath: path] }, set: { v in
+            withAnimation(.spring(duration: 0.45, bounce: 0.2)) { if let problem = keyboards.change(k, { $0[keyPath: path] = v }) { model.message = problem } }
+        })
     }
 
     private func text(_ title: String, _ detail: String) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(title).face(.system(size: 24, weight: .bold)).fixedSize(horizontal: false, vertical: true)
+            Text(title).face(.poster(46)).accessibilityAddTraits(.isHeader).fixedSize(horizontal: false, vertical: true)
             Text(detail).face(.title3).foregroundStyle(Color.secondaryText).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -167,6 +211,10 @@ struct GuideView: View {
         case .drag:
             let b = gestureButton ?? 2
             MouseStage(button: b, actions: model.config.defaultProfile.actions(for: b), onSelect: { _ in }).sized(height: height)
+        case .keys:
+            let now = keyboard.map { model.config.keyboard[$0.keyboard, $0.name] }
+            CornerKeys(isSwapped: now?.swapsAlt ?? true, hasMedia: now?.mediaRow ?? true).sized(height: height)
+        case .displays: MonitorArt(level: firstMonitor?.levels.brightness ?? 0.8).sized(height: height)
         }
     }
 
@@ -175,7 +223,7 @@ struct GuideView: View {
     private var progress: some View {
         HStack(spacing: 8) {
             ForEach(Step.allCases, id: \.self) { s in
-                Capsule().fill(s.rawValue <= step.rawValue ? Theme.accent : .white.opacity(0.2)).sized(width: s == step ? 56 : 28, height: 6)
+                Capsule().fill(s.rawValue <= step.rawValue ? Theme.accent : .ink.opacity(0.2)).sized(width: s == step ? 56 : 28, height: 6)
             }
         }
         .accessibilityElement(children: .ignore).accessibilityLabel("Step \(step.rawValue + 1) of \(Step.allCases.count)")
@@ -192,6 +240,52 @@ struct GuideView: View {
             } else {
                 Button("Start using Scurry", action: finish).buttonStyle(PillButtonStyle(prominent: true)).keyboardShortcut(.defaultAction)
             }
-        }.padding(.horizontal, 40 * scale.layout).padding(.bottom, 26 * scale.layout).padding(.top, 10)
+        }.frame(maxWidth: 1000 * scale.layout).padding(.horizontal, (scale.isCompact ? 26 : 48) * scale.layout).padding(.bottom, 26 * scale.layout).padding(.top, 10)
+    }
+}
+
+/// The keys a Windows keyboard has in a different place, large enough to see them move.
+private struct CornerKeys: View {
+    var isSwapped: Bool, hasMedia: Bool
+    @Namespace private var keys
+    @Environment(\.uiScale) private var scale
+    var body: some View {
+        let u = (scale.isCompact ? 54.0 : 82.0) * scale.layout, gap = 9 * scale.layout
+        VStack(alignment: .leading, spacing: gap) {
+            HStack(spacing: gap) {
+                ForEach(Array(["sun.min.fill", "sun.max.fill", "rectangle.3.group.fill", "magnifyingglass"].enumerated()), id: \.offset) { i, symbol in
+                    cap(u, u * 0.72, isOn: hasMedia) { if hasMedia { Image(systemName: symbol).transition(.opacity) } else { Text("F\(i + 1)").transition(.opacity) } }
+                }
+            }
+            HStack(spacing: gap) {
+                cap(u, u, isOn: false) { Text("⌃") }
+                ForEach(isSwapped ? ["⌥", "⌘"] : ["⌘", "⌥"], id: \.self) { k in cap(u, u, isOn: isSwapped) { Text(k) }.matchedGeometryEffect(id: k, in: keys) }
+                cap(u, u, isOn: false) { Text("space").face(.system(size: 13, weight: .medium)) }
+            }
+        }
+        .frame(maxWidth: .infinity).accessibilityElement(children: .ignore).accessibilityLabel(isSwapped ? "Command is beside the space bar" : "Option is beside the space bar")
+    }
+    private func cap(_ w: CGFloat, _ h: CGFloat, isOn: Bool, @ViewBuilder _ label: () -> some View) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 14 * scale.layout, style: .continuous)
+        return label().face(.system(size: 22, weight: .semibold)).foregroundStyle(isOn ? .white : .ink).frame(width: w, height: h)
+            .background(isOn ? Theme.fill : Theme.raised, in: shape).overlay(shape.strokeBorder(Theme.line))
+    }
+}
+
+/// A monitor as bright as the slider says.
+private struct MonitorArt: View {
+    var level: Double
+    @Environment(\.uiScale) private var scale
+    private static let picture = DeskModel.silk(960, 600)
+    var body: some View {
+        let k = scale.layout, w = (scale.isCompact ? 244.0 : 370.0) * k, shape = RoundedRectangle(cornerRadius: 18 * k, style: .continuous)
+        VStack(spacing: 0) {
+            Image(nsImage: Self.picture).resizable().frame(width: w, height: w * 0.6).overlay(Color.black.opacity(0.75 * (1 - level)))
+                .overlay { Text(level.percent).monospacedDigit().face(.poster(64)).foregroundStyle(.white) }
+                .clipShape(shape).overlay(shape.strokeBorder(Color(.sRGB, red: 0.06, green: 0.01, blue: 0.12), lineWidth: 8 * k))
+            Rectangle().fill(Theme.raised).frame(width: w * 0.2, height: w * 0.09)
+            Capsule().fill(Theme.raised).frame(width: w * 0.42, height: 8 * k)
+        }
+        .frame(maxWidth: .infinity).accessibilityHidden(true)
     }
 }

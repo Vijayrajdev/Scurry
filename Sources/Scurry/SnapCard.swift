@@ -6,7 +6,7 @@ struct SnapCard: View {
     @EnvironmentObject var model: AppModel
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            Text("Window snapping").face(.title3.bold())
+            Text("Window snapping").face(.system(size: 15, weight: .semibold))
             option("Snap the window under the pointer", "Otherwise, Scurry snaps the window in front.", $model.config.snapsUnderPointer)
             option("Show where the window will land", "Drag to see an outline, and let go to snap. Drag back to cancel.", $model.config.snapPreview)
             option("Change size when you snap again", "Repeat a half to get two thirds, then one third.", $model.config.snapCycles)

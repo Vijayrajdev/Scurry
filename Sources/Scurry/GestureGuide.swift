@@ -30,7 +30,6 @@ struct GestureHint: Equatable, Sendable {
         }
         let p = NSPanel(contentRect: CGRect(origin: origin, size: size), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         p.isOpaque = false; p.backgroundColor = .clear; p.hasShadow = false
-        p.appearance = NSAppearance(named: .darkAqua)
         p.ignoresMouseEvents = true; p.level = .statusBar; p.hidesOnDeactivate = false
         p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient, .ignoresCycle]
         p.contentView = host
@@ -97,32 +96,32 @@ private struct GuideCard: View {
                             Image(systemName: o.action.symbol).face(.system(size: 13, weight: .bold)).sized(width: 20)
                         }
                     }
-                }.padding(14 * k).background(.white.opacity(0.1), in: RoundedRectangle(cornerRadius: 16 * k, style: .continuous))
+                }.padding(14 * k).background(Theme.raised, in: RoundedRectangle(cornerRadius: 16 * k, style: .continuous))
             }
             Text("Let go to cancel").face(.callout).foregroundStyle(Color.secondaryText)
         }
-        .face(.body).foregroundStyle(.white).sized(width: 370).padding(18 * k)
+        .face(.body).foregroundStyle(.ink).sized(width: 370).padding(18 * k)
         .background {
             ZStack {
                 Theme.base
                 RadialGradient(colors: [Theme.accent.opacity(0.35), .clear], center: .topTrailing, startRadius: 0, endRadius: 300 * k)
             }.clipShape(shape).shadow(color: .black.opacity(0.4), radius: 14, y: 6)
         }
-        .overlay(shape.strokeBorder(.white.opacity(Theme.strong ? 0.8 : 0.2)))
+        .overlay(shape.strokeBorder(Theme.line))
         .padding(28)
         .fixedSize()
     }
 
     private func name(_ hint: GestureHint) -> some View {
-        Text(buttonName(hint.button)).textCase(.uppercase).face(.poster(22)).fixedSize()
-            .padding(.horizontal, 16 * scale.layout).padding(.vertical, 8 * scale.layout).background(.white.opacity(0.16), in: Capsule()).background(Theme.base, in: Capsule())
+        Text(buttonName(hint.button)).face(.system(size: 15, weight: .bold)).fixedSize()
+            .padding(.horizontal, 16 * scale.layout).padding(.vertical, 8 * scale.layout).background(Theme.raised, in: Capsule()).background(Theme.base, in: Capsule())
     }
     private func direction(_ action: Action, isOn: Bool, wordsFirst: Bool) -> some View {
         let words = Text(action.title).face(.system(size: 12, weight: .semibold)).lineLimit(2).multilineTextAlignment(.center)
         return VStack(spacing: 5 * scale.layout) {
             if wordsFirst { words.frame(maxHeight: .infinity, alignment: .bottom) }
-            Image(systemName: action.symbol).face(.system(size: 18, weight: .bold)).sized(width: 46, height: 46)
-                .background { Circle().fill(Theme.base); Circle().fill(isOn ? Theme.fill : .white.opacity(0.18)) }
+            Image(systemName: action.symbol).face(.system(size: 18, weight: .bold)).foregroundStyle(isOn ? AnyShapeStyle(.white) : AnyShapeStyle(.ink)).sized(width: 46, height: 46)
+                .background { Circle().fill(Theme.base); Circle().fill(isOn ? Theme.fill : Theme.raised) }
                 .scaleEffect(isOn && !reduceMotion ? 1.18 : 1)
             if !wordsFirst { words.frame(maxHeight: .infinity, alignment: .top) }
         }.sized(width: 118, height: 84)

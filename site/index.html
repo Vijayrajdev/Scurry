@@ -5,220 +5,342 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; media-src 'self'; base-uri 'none'; form-action 'none'">
-<title>Scurry: make an ordinary mouse feel at home on a Mac</title>
-<meta name="description" content="Smooth scrolling, gestures and window snapping for any mouse, from a small, free Mac menu bar app.">
+<title>Scurry: your mouse, keyboard and monitor, at home on a Mac</title>
+<meta name="description" content="Smooth scrolling and gestures for any mouse, brightness and volume for your monitors, and a Mac layout for any keyboard. One small, free Mac app.">
 <meta name="theme-color" content="#35006F">
 <link rel="canonical" href="https://vijayrajdev.github.io/Scurry/">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://vijayrajdev.github.io/Scurry/">
 <meta property="og:title" content="Scurry">
-<meta property="og:description" content="Makes an ordinary mouse feel at home on a Mac.">
+<meta property="og:description" content="Makes an ordinary mouse, keyboard and monitor feel at home on a Mac.">
 <meta property="og:image" content="https://vijayrajdev.github.io/Scurry/share.jpg">
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="720">
-<meta property="og:image:alt" content="Scurry: makes an ordinary mouse feel at home on a Mac">
+<meta property="og:image:alt" content="A desk with a monitor, a MacBook, a keyboard and a mouse under the word Scurry, half in purple and half in white">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="icon.png">
 <style>
-:root{color-scheme:dark;--base:#35006F;--deep:#1E0045;--accent:#F000D8;--button:#D100BC;--soft:#ffffffd6;--line:#ffffff2e;--gap:clamp(88px,13vw,168px)}
+@property --bg{syntax:"<color>";inherits:true;initial-value:#fff}
+@property --glow{syntax:"<color>";inherits:true;initial-value:#fff0}
+@property --glow2{syntax:"<color>";inherits:true;initial-value:#fff0}
+@property --at{syntax:"<percentage>";inherits:true;initial-value:50%}
+:root{--accent:#F000D8;--button:#CF00BA;--gap:clamp(72px,9vw,128px);--col:clamp(32px,5vw,72px)}
+/* The two tones. Both shows them in turn. Dark and Light use one for the whole page. */
+.white,body:has(#light:checked) .purple{color-scheme:light;--bg:#fff;--ink:#35006F;--soft:#5E3A8C;--line:#35006f24;--well:#F5F0FA;--num:#CF00BA;--cast:#35006f33;--edge:#35006f1a;--glow:#f000d824;--glow2:#8a2be21c;--l:block;--d:none}
+.purple,body:has(#dark:checked) .white{color-scheme:dark;--bg:#35006F;--ink:#fff;--soft:#ffffffd6;--line:#ffffff2e;--well:#ffffff14;--num:#FF8CF2;--cast:#13002c99;--edge:#ffffff2e;--glow:#f000d88c;--glow2:#f000d866;--l:none;--d:block}
+.white,.purple{color:var(--ink);background:var(--bg)}
 *{box-sizing:border-box;margin:0}
-html{scroll-behavior:smooth;scroll-padding-top:32px;-webkit-text-size-adjust:100%}
-body{color:#fff;background:var(--base);font:18px/1.55 -apple-system,BlinkMacSystemFont,system-ui,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+html:has(#light:checked){background:#fff}
+html{scroll-behavior:smooth;scroll-padding-top:96px;-webkit-text-size-adjust:100%;background:#35006F}
+body{font:18px/1.55 -apple-system,BlinkMacSystemFont,system-ui,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip}
 img{display:block;max-width:100%;height:auto}
 a{color:inherit;text-underline-offset:4px}
-:focus-visible{outline:3px solid #fff;outline-offset:4px;border-radius:8px}
+:focus-visible{outline:3px solid var(--ink);outline-offset:4px;border-radius:8px}
 .wrap{width:min(1180px,100% - 48px);margin-inline:auto}
 h1,h2{font-weight:900;font-stretch:50%;letter-spacing:-.012em;line-height:.98;text-wrap:balance}
-h2{font-size:clamp(40px,6.2vw,76px)}
-p{color:var(--soft);text-wrap:pretty;max-width:46ch}
-.b{display:inline-block;font:600 18px/1 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;color:#fff;padding:18px 30px;border-radius:99px;border:1px solid var(--line);background:#ffffff1c;text-decoration:none;cursor:pointer;transition:background .2s,transform .2s}
-.b.main{background:var(--button);border-color:#ffffff70}
-.b:hover{background:#ffffff33}.b.main:hover{background:#B800A6}.b:active{transform:scale(.97)}
+h1{font-size:clamp(40px,5.6vw,72px)}
+h2{font-size:clamp(44px,6.6vw,84px)}
+h3{font-size:clamp(24px,2.5vw,30px);line-height:1.2;letter-spacing:-.01em;text-wrap:balance}
+p{color:var(--soft);text-wrap:pretty;max-width:52ch}
+strong{color:var(--ink);font-weight:600}
+.band{padding-block:var(--gap)}
+/* Purple melts into magenta, and white into pink, from opposite corners. */
+.white,.purple{--shade:0 30px 70px var(--cast),0 0 0 1px var(--edge);transition:--bg .6s,--glow .6s,--glow2 .6s;background:radial-gradient(min(1250px,105vw) 900px at 100% 0,var(--glow),transparent 72%),radial-gradient(min(950px,90vw) 760px at 0 100%,var(--glow2),transparent 70%),var(--bg)}
+#top{background:radial-gradient(min(1000px,100vw) 620px at 0 100%,var(--glow2),transparent 70%),var(--bg)}
+img.l{display:var(--l)}img.d{display:var(--d)}
+.b{display:inline-block;font:600 18px/1 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;color:var(--ink);padding:18px 30px;border-radius:99px;background:var(--well);box-shadow:inset 0 0 0 1px var(--line);text-decoration:none;transition:background .2s,transform .2s}
+.b.main{color:#fff;background:var(--button);box-shadow:none}
+.b:hover{background:var(--line)}.b.main:hover{background:#B800A6}.b:active{transform:scale(.97)}
 
-.top{position:relative;background:radial-gradient(90% 75% at 100% 0,#f000d88c,transparent 70%),radial-gradient(45% 45% at 0 62%,#f000d840,transparent 70%)}
-nav{display:flex;align-items:center;gap:32px;padding-block:22px;font-size:16px}
-nav a{text-decoration:none;font-weight:600;padding-block:8px}
-nav a:hover{text-decoration:underline}
-nav a:first-child{margin-right:auto;display:flex;align-items:center;gap:10px}
-.art{width:min(1280px,100%);margin-inline:auto}
-.lead{display:grid;grid-template-columns:1.25fr 1fr;gap:32px 64px;align-items:end;padding:24px 0 clamp(32px,4vw,56px)}
-h1{font-size:clamp(34px,4.6vw,58px);line-height:1.02}
-.lead p{font-size:16px}
-.lead .b{margin:0 8px 8px 0}
+/* A floating bar, like the one in the app. */
+nav{width:max-content;max-width:calc(100% - 24px);position:fixed;z-index:9;top:14px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:2px;padding:5px;border-radius:99px;color:#fff;background:#35006fd9;-webkit-backdrop-filter:blur(20px) saturate(1.6);backdrop-filter:blur(20px) saturate(1.6);box-shadow:inset 0 0 0 1px #ffffff38,0 8px 30px #1e004540;font-size:15px;white-space:nowrap}
+nav a{text-decoration:none;font-weight:600;padding:8px 15px;border-radius:99px;transition:background .2s}
+nav a:hover{background:#ffffff26}
+nav a:first-child{display:flex;align-items:center;gap:8px;padding-left:8px}
+nav a:last-child{background:var(--button)}nav a:last-child:hover{background:#B800A6}
+nav :focus-visible{outline-color:#fff;outline-offset:-3px;border-radius:99px}
+
+/* One room in two tones, parted by the curve in the logo. */
+.room{position:relative;aspect-ratio:2;overflow:hidden;background:#eae4f2}
+.room .tone,.room img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.tone{--at:50%;transition:--at 1s cubic-bezier(.3,.9,.25,1);clip-path:polygon(-1% 0%,calc(var(--at) + 8% + var(--w)) 0%,calc(var(--at) + 7.7% + var(--w)) 8.3%,calc(var(--at) + 6.9% + var(--w)) 16.7%,calc(var(--at) + 5.7% + var(--w)) 25%,calc(var(--at) + 4.9% + var(--w)) 29.2%,calc(var(--at) + 4% + var(--w)) 33.3%,calc(var(--at) + 3.1% + var(--w)) 37.5%,calc(var(--at) + 2.1% + var(--w)) 41.7%,calc(var(--at) + 1% + var(--w)) 45.8%,calc(var(--at) + var(--w)) 50%,calc(var(--at) - 1% + var(--w)) 54.2%,calc(var(--at) - 2.1% + var(--w)) 58.3%,calc(var(--at) - 3.1% + var(--w)) 62.5%,calc(var(--at) - 4% + var(--w)) 66.7%,calc(var(--at) - 4.9% + var(--w)) 70.8%,calc(var(--at) - 5.7% + var(--w)) 75%,calc(var(--at) - 6.9% + var(--w)) 83.3%,calc(var(--at) - 7.7% + var(--w)) 91.7%,calc(var(--at) - 8% + var(--w)) 100%,-1% 100%);--w:0%;animation:part 1.8s cubic-bezier(.3,.8,.2,1)}
+.tone.edge{--w:.3%;background:var(--accent)}
+@keyframes part{from{--at:115%}}
+body:has(#dark:checked) .tone{--at:115%}body:has(#light:checked) .tone{--at:-15%}
+.pick{display:flex;width:max-content;margin-inline:auto;padding:4px;border-radius:99px;background:var(--well);box-shadow:inset 0 0 0 1px var(--line);font-size:16px;font-weight:600}
+.pick label{padding:8px 20px;border-radius:99px;cursor:pointer;transition:background .25s,color .25s}
+.tones{display:flex;border:0;padding:0;margin:0 4px 0 2px;border-radius:99px;background:#00000038}
+.tones input{position:absolute;opacity:0;width:1px;height:1px}
+.tones label{display:grid;place-items:center;width:36px;height:34px;border-radius:99px;cursor:pointer;transition:background .25s}
+.tones svg{width:18px;height:18px;fill:none;stroke:#fff;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.tones label:hover{background:#ffffff26}.tones input:checked+label{background:#ffffff40}
+.tones input:focus-visible+label{outline:3px solid #fff;outline-offset:-3px}
+body:has(#dark:checked) .pick [for=dark],body:has(#both:checked) .pick [for=both],body:has(#light:checked) .pick [for=light]{color:#fff;background:var(--button)}
+.hide{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.lead{padding-block:28px var(--gap)}
+.lead .in{display:grid;grid-template-columns:1.3fr 1fr;gap:32px 64px;align-items:end;margin-top:clamp(36px,4.5vw,60px)}
+.lead p{font-size:16px}.lead .b{margin:0 8px 8px 0}
 .facts{display:flex;flex-wrap:wrap;gap:4px 22px;list-style:none;padding:0;margin:20px 0 10px;font-size:16px;font-weight:600}
-.facts li,.facts li:last-child{display:block;padding:0;border:0}.facts li::before{content:none}
-.film{width:100%;height:auto;aspect-ratio:16/9;display:block;border-radius:24px;background:var(--deep);box-shadow:0 30px 70px #13002c99}
-figure{margin:0}figcaption{margin-top:16px;font-size:15px;color:var(--soft)}
 
-.row{display:grid;grid-template-columns:minmax(300px,5fr) 8fr;gap:clamp(32px,5vw,72px);align-items:center;margin-top:var(--gap)}
-.row.flip{grid-template-columns:8fr minmax(300px,5fr)}.row.flip>div{order:2}
-.row p,.menu p{margin-top:20px}
-.shot{border-radius:20px;box-shadow:0 30px 70px #13002c99;width:100%}
-.menu{margin-top:var(--gap);padding-block:clamp(72px,9vw,120px) 0;background:var(--deep);overflow:hidden}
-.panels{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(8px,2vw,28px);margin-top:48px}
-.panels img{width:100%}
-.panels img:nth-child(1){transform:translateY(56px)}.panels img:nth-child(3){transform:translateY(56px)}
-.menu .wrap{padding-bottom:104px}
+.film{width:100%;height:auto;aspect-ratio:16/9;display:block;border-radius:24px;background:#1E0045;box-shadow:var(--shade)}
+figure{margin:0}figcaption{margin-top:16px;font-size:15px;color:var(--soft);max-width:80ch}
 
-.setup{margin-top:var(--gap);display:grid;grid-template-columns:5fr 8fr;gap:32px clamp(32px,5vw,72px)}
+.head{display:grid;grid-template-columns:1fr 1fr;gap:20px var(--col);align-items:end;margin-bottom:clamp(36px,5vw,64px)}
+.head p{font-size:clamp(18px,1.7vw,21px);line-height:1.5}
+.shot{width:100%;border-radius:clamp(12px,1.9vw,26px);box-shadow:var(--shade)}
+.shot.small{border-radius:clamp(10px,1.4vw,18px)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:clamp(40px,5vw,64px) var(--col);margin-top:clamp(48px,6vw,80px);align-items:center}
+.two.wide{grid-template-columns:7fr 5fr}.two.late{grid-template-columns:5fr 7fr}
+.two p,.stack p{margin-top:12px}
+.stack>*+*{margin-top:clamp(36px,4vw,52px)}
+.pop{margin-bottom:26px;filter:drop-shadow(0 18px 34px var(--cast))}
+.list{display:grid;grid-template-columns:repeat(3,1fr);gap:32px var(--col);margin-top:clamp(56px,7vw,88px);padding-top:clamp(36px,4vw,48px);border-top:1px solid var(--line)}
+.list h3{font-size:20px;line-height:1.3;letter-spacing:0}.list p{margin-top:5px;font-size:16px;line-height:1.5}
+.list.bare{margin-top:0;border:0;padding-top:0}
+.panels{display:flex;justify-content:center;align-items:start;gap:clamp(12px,2vw,24px)}
+.panels img{width:calc(50% - 12px);max-width:320px;border-radius:22px;box-shadow:var(--shade)}
+.panels img+img{margin-top:56px}
+
+.setup,.ask{display:grid;grid-template-columns:5fr 8fr;gap:32px var(--col)}
 ol{list-style:none;padding:0;counter-reset:n}
-li{counter-increment:n;display:grid;grid-template-columns:64px 1fr;padding-block:26px;border-top:1px solid var(--line)}
-li:last-child{border-bottom:1px solid var(--line)}
-li::before{content:counter(n);font-weight:900;font-stretch:50%;font-size:44px;line-height:1;color:#FF8CF2}
-li b{font-size:21px;line-height:1.3}
-li p{margin-top:4px}li p+p{margin-top:12px}li strong{color:#fff;font-weight:600}
-li p.why{margin-top:18px;font-size:16px;padding:16px 20px;border-radius:16px;background:#ffffff14;border:1px solid var(--line)}
+ol li{counter-increment:n;display:grid;grid-template-columns:64px 1fr;padding-block:26px;border-top:1px solid var(--line)}
+ol li:last-child{border-bottom:1px solid var(--line)}
+ol li::before{content:counter(n);font-weight:900;font-stretch:50%;font-size:44px;line-height:1;color:var(--num)}
+li b{font-size:21px;line-height:1.3}li p{margin-top:4px}li p+p{margin-top:12px}
+li p.why{margin-top:18px;font-size:16px;padding:16px 20px;border-radius:16px;background:var(--well)}
 .setup .b{margin-top:28px}
-.private{margin-top:var(--gap);padding:clamp(32px,6vw,72px);border-radius:32px;background:radial-gradient(80% 120% at 100% 0,#f000d866,transparent 70%),#ffffff14;border:1px solid var(--line);display:grid;grid-template-columns:5fr 7fr;gap:24px clamp(32px,5vw,72px)}
-.private p+p{margin-top:14px}
-.more{display:grid;grid-template-columns:repeat(3,1fr);gap:36px clamp(24px,4vw,56px);margin-top:48px}
-.more h3{font-size:21px;line-height:1.3}.more p{margin-top:6px;font-size:17px}
-.part{margin-top:var(--gap)}.part>p{margin-top:20px;max-width:62ch}
-.table{overflow-x:auto;margin-top:40px;border-radius:24px;border:1px solid var(--line);background:#ffffff0d}
+.part>p{margin-top:20px;max-width:62ch}
+.table{overflow-x:auto;margin-block:40px 28px;border-radius:24px;box-shadow:inset 0 0 0 1px var(--line);background:#ffffff0d}
 table{border-collapse:collapse;width:100%;font-size:16px;line-height:1.4}
-th,td{text-align:left;padding:16px 18px;border-top:1px solid var(--line);vertical-align:top}
+th,td{text-align:left;padding:16px 20px;border-top:1px solid var(--line);vertical-align:top}
 thead th{border-top:0;font-size:15px;color:var(--soft);font-weight:600}tbody th{font-weight:700;width:22%}td{width:39%}
-.us{background:#f000d82e}thead .us{color:#fff}.hide{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
-.ask{display:grid;grid-template-columns:5fr 8fr;gap:32px clamp(32px,5vw,72px)}
+.us{background:#f000d82e}thead .us{color:var(--ink)}
 details{border-top:1px solid var(--line)}details:last-child{border-bottom:1px solid var(--line)}
 summary{cursor:pointer;padding:22px 44px 22px 0;font-size:21px;font-weight:700;line-height:1.3;list-style:none;position:relative}
-summary::-webkit-details-marker{display:none}summary::after{content:"+";position:absolute;right:6px;top:14px;font-size:30px;font-weight:500;color:#FF8CF2}
+summary::-webkit-details-marker{display:none}summary::after{content:"+";position:absolute;right:6px;top:14px;font-size:30px;font-weight:500;color:var(--num)}
 details[open] summary::after{content:"\2212"}details p{padding-bottom:22px;max-width:60ch}details p+p{margin-top:-8px}
-code{font:600 .86em ui-monospace,SFMono-Regular,Menlo,monospace;background:#00000047;border-radius:8px;padding:.2em .5em;overflow-wrap:anywhere}
-.brew{display:block;padding:14px 16px;margin-top:12px;user-select:all;-webkit-user-select:all;color:#fff}
-footer{margin-top:var(--gap);padding-block:32px 48px;border-top:1px solid var(--line);font-size:16px;color:var(--soft)}
-footer .wrap{display:flex;flex-wrap:wrap;gap:12px 28px}
-footer span{margin-right:auto}
+code{font:600 .86em ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--well);color:var(--ink);border-radius:8px;padding:.2em .5em;overflow-wrap:anywhere}
+.brew{display:block;padding:14px 16px;margin-top:12px;user-select:all;-webkit-user-select:all}
+.head.last{margin-bottom:0;align-items:start}.head.last p+p{margin-top:14px}
+footer{margin-top:var(--gap);padding-top:32px;border-top:1px solid var(--line);font-size:16px;color:var(--soft)}
+footer .wrap{display:flex;flex-wrap:wrap;gap:12px 28px}footer span{margin-right:auto}
+.end{padding-bottom:48px}
 
-@media (max-width:820px){
+@media (max-width:860px){
   body{font-size:17px}
-  .lead,.row,.row.flip,.setup,.private,.ask{grid-template-columns:1fr}
-  .row.flip>div{order:0}
-  nav{gap:20px}nav a.wide{display:none}
-  .panels{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;margin-inline:-24px;padding-inline:8px;gap:0}
-  .panels img{flex:0 0 min(74vw,320px);width:auto;min-width:0;scroll-snap-align:start;transform:none!important}
-  .menu .wrap{padding-bottom:64px}
-  .more{grid-template-columns:1fr;gap:28px}
-  .film{border-radius:16px}
+  nav a{padding-inline:12px}nav a.wide{display:none}
+  .room{aspect-ratio:26/29}
+  .lead .in,.head,.two,.two.wide,.two.late,.setup,.ask{grid-template-columns:1fr}
+  .two.late>:first-child{order:2}
+  .list{grid-template-columns:1fr 1fr;gap:28px 24px}
+  .film{border-radius:14px}
+  .scroll{overflow-x:auto;margin-inline:-24px;padding:0 24px 40px;margin-bottom:-40px;scrollbar-width:none}.scroll img{width:640px;max-width:none}
   th,td{padding:14px 12px;font-size:15px}
 }
-@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.b{transition:none}}
+@media (max-width:560px){.list{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.b,.tone,.pick label,.white,.purple{transition:none}.tone{animation:none}}
 </style>
 </head>
 <body>
 
-<header class="top">
-  <nav class="wrap" aria-label="Main">
-    <a href="#top"><img src="icon.png" alt="" width="32" height="32">Scurry</a>
-    <a class="wide" href="#features">Features</a>
-    <a class="wide" href="#compare">Compare</a>
-    <a class="wide" href="#questions">Questions</a>
-    <a href="#setup">Set up</a>
-    <a href="https://github.com/Vijayrajdev/Scurry">GitHub</a>
-  </nav>
-  <img class="art" id="top" src="hero.svg" alt="Scurry" width="1280" height="560">
+<nav aria-label="Main">
+  <a href="#top"><img src="icon.png" alt="" width="26" height="26">Scurry</a>
+  <a class="wide" href="#mouse">Mouse</a>
+  <a class="wide" href="#displays">Displays</a>
+  <a class="wide" href="#keyboard">Keyboard</a>
+  <a class="wide" href="#questions">Questions</a>
+  <a class="wide" href="https://github.com/Vijayrajdev/Scurry">GitHub</a>
+  <fieldset class="tones"><legend class="hide">Colours of this page</legend>
+    <input type="radio" name="tone" id="dark" aria-label="Dark"><label for="dark" title="Dark"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16.5 12.2A7 7 0 0 1 7.8 3.5a7 7 0 1 0 8.7 8.7Z"/></svg></label>
+    <input type="radio" name="tone" id="both" aria-label="Both" checked><label for="both" title="Both"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M10 3a7 7 0 0 0 0 14c-3-3 3-5 0-7s3-4 0-7Z" fill="#fff"/></svg></label>
+    <input type="radio" name="tone" id="light" aria-label="Light"><label for="light" title="Light"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="3.4"/><path d="M10 2.2v1.6M10 16.2v1.6M2.2 10h1.6M16.2 10h1.6M4.5 4.5l1.1 1.1M14.4 14.4l1.1 1.1M15.5 4.5l-1.1 1.1M5.6 14.4l-1.1 1.1"/></svg></label>
+  </fieldset>
+  <a href="#setup">Set up</a>
+</nav>
+
+<header class="white" id="top">
+  <div class="room">
+    <picture><source media="(max-width:860px)" srcset="room-light-phone.webp"><img src="room-light.webp" width="2600" height="1300" alt="A 3D desk under the word Scurry, with a monitor, a MacBook plugged in to it, a keyboard and a mouse. One half of the room is purple and the other is white."></picture>
+    <div class="tone edge"></div>
+    <div class="tone"><picture><source media="(max-width:860px)" srcset="room-dark-phone.webp"><img src="room-dark.webp" width="2600" height="1300" alt=""></picture></div>
+  </div>
   <div class="wrap lead">
-    <h1>Makes an ordinary mouse feel at home on a Mac.</h1>
-    <div>
-      <a class="b main" href="https://github.com/Vijayrajdev/Scurry/releases/latest">Download Scurry</a>
-      <a class="b" href="#film">Watch the film</a>
-      <ul class="facts" aria-label="Download details"><li>Version 2.6.0</li><li>2 MB</li><li>Updated 1 January 2027</li></ul>
-      <p>Free and open source, under the MIT licence. Needs a Mac with Apple silicon (M1 or later) and macOS 14 or later.</p>
+    <div class="pick" aria-hidden="true"><label for="dark">Dark</label><label for="both">Both</label><label for="light">Light</label></div>
+    <div class="in">
+      <h1>Your mouse, keyboard and monitor, at home on a Mac.</h1>
+      <div>
+        <a class="b main" href="https://github.com/Vijayrajdev/Scurry/releases/latest">Download Scurry</a>
+        <a class="b" href="#film">Watch the film</a>
+        <ul class="facts" aria-label="Download details"><li>Version 3.0.0</li><li>3 MB</li><li>Updated 2 January 2027</li></ul>
+        <p>Free and open source, under the MIT licence. Needs a Mac with Apple silicon (M1 or later) and macOS 14 or later.</p>
+      </div>
     </div>
   </div>
 </header>
 
 <main>
-  <figure class="wrap" id="film" style="margin-top:clamp(24px,3vw,40px)">
-    <video class="film" autoplay controls muted loop playsinline preload="auto" poster="poster.webp" width="1280" height="720" aria-label="A 48-second film with music and no speech. Two pages scroll from the same wheel: one jumps, and the one with Scurry glides. A held mouse button snaps two windows, then shows the gesture guide and switches desktops. Turning the wheel with a button held changes the volume. Then come Scurry's Buttons page, Find your feel, the menu bar panel, settings for each app, and the Privacy page.">
-      <source src="scurry.mp4" type="video/mp4">
-      <a href="scurry.mp4">Watch the film</a>
-    </video>
-    <figcaption>48 seconds, with sound if you want it. The desktops and windows are illustrations, and the screens are from Scurry 2.6. In the first scene, Scurry's own scrolling code moves the page on the right, and both pages travel the same distance.</figcaption>
-  </figure>
+  <section class="purple band" id="film">
+    <figure class="wrap">
+      <video class="film" autoplay controls muted loop playsinline preload="metadata" poster="poster.webp" width="1280" height="720" aria-label="A 56-second film with music and no speech. Two pages scroll from the same wheel: one jumps, and the one with Scurry glides. A held mouse button snaps two windows, then shows the gesture guide and switches desktops. Turning the wheel with a button held changes the volume. Then come Scurry's pages for buttons, monitors and keyboards, Find your feel, the menu bar panel, settings for each app and the Privacy page. It ends on a desk that is half purple and half white.">
+        <source src="scurry.mp4" type="video/mp4">
+        <a href="scurry.mp4">Watch the film</a>
+      </video>
+      <figcaption>56 seconds, with sound if you want it. The desktops and documents are illustrations, and the screens are from Scurry 3.0. In the first scene, Scurry's own scrolling code moves the page on the right, and both pages travel the same distance.</figcaption>
+    </figure>
+  </section>
 
-  <div class="wrap" id="features">
-    <section class="row">
+  <section class="white band" id="mouse"><div class="wrap">
+    <div class="head">
+      <h2>Any mouse, smooth as a trackpad</h2>
+      <p>Hold a button and drag to switch desktops, go back a page, snap a window or change the song. The pointer stays still while you do, and a middle button is all you need.</p>
+    </div>
+    <img class="l shot" src="buttons-light.webp" width="1800" height="1281" loading="lazy" alt="Scurry's Buttons page, where you choose what clicking, dragging and scrolling do for each button"><img class="d shot" src="buttons-dark.webp" width="1800" height="1281" loading="lazy" alt="Scurry's Buttons page, where you choose what clicking, dragging and scrolling do for each button">
+    <div class="two">
       <div>
-        <h2>Scrolling that glides</h2>
-        <p>Every notch of the wheel becomes smooth motion, timed to your display. Turn slowly to read a line at a time, or flick to cross a long page. Pages stretch at the edges, as they do with a Magic Mouse.</p>
+        <img class="l shot small" src="scrolling-light.webp" width="1800" height="1281" loading="lazy" alt="The Scrolling page, with Trackpad, Reading, Precise and Fast"><img class="d shot small" src="scrolling-dark.webp" width="1800" height="1281" loading="lazy" alt="The Scrolling page, with Trackpad, Reading, Precise and Fast">
+        <h3 style="margin-top:28px">Scrolling that glides</h3>
+        <p>Every notch of the wheel becomes smooth motion, timed to your display. Turn slowly to read a line at a time, or flick to cross a long page.</p>
       </div>
-      <img class="shot" src="scrolling.webp" width="1400" height="1006" loading="lazy" alt="Scurry's Scrolling page, with Trackpad, Reading, Precise and Fast presets">
-    </section>
-    <section class="row flip">
       <div>
-        <h2>Find your feel</h2>
-        <p>Not sure which preset you like? Try two samples with your own wheel and pick the better one. After five questions, Scurry works out the settings, and you can try them before you keep them.</p>
+        <img class="l shot small" src="feel-light.webp" width="1280" height="954" loading="lazy" alt="Find your feel, with two samples to scroll and a button to choose each one"><img class="d shot small" src="feel-dark.webp" width="1280" height="954" loading="lazy" alt="Find your feel, with two samples to scroll and a button to choose each one">
+        <h3 style="margin-top:28px">Find your feel</h3>
+        <p>Try two samples with your own wheel and pick the better one. After five questions, Scurry works out the settings.</p>
       </div>
-      <img class="shot" src="feel.webp" width="1400" height="1006" loading="lazy" alt="Find your feel, with two lists to scroll, A and B, and a button to choose each one">
-    </section>
-    <section class="row">
+    </div>
+    <div class="two wide">
       <div>
-        <h2>Hold, drag, done</h2>
-        <p>Hold a mouse button and drag to go back a page, switch desktops, snap a window or change the volume. The pointer stays still while you do. A middle button is all you need.</p>
-      </div>
-      <img class="shot" src="buttons.webp" width="1400" height="1006" loading="lazy" alt="Scurry's Buttons page, where you choose what holding and dragging a button does">
-    </section>
-    <section class="row flip">
-      <div>
-        <h2>Forgot a gesture? Hold still</h2>
+        <h3>Forgot a gesture? Hold still</h3>
         <p>Hold the button for a moment and a guide shows what each direction and the wheel will do. Move to choose, or let go to cancel. Once you know them by heart, you can turn it off.</p>
       </div>
-      <img class="shot" src="guide.webp" width="1400" height="1006" loading="lazy" alt="The gesture guide for button 4: desktops to the left and right, Mission Control above, App Exposé below, and volume on the wheel">
-    </section>
-    <section class="row">
-      <div>
-        <h2>Each app, its own rules</h2>
-        <p>Give one app different buttons and another its own scrolling, or turn Scurry off in a game. Scrolling follows the window under the pointer, even in the background.</p>
-      </div>
-      <img class="shot" src="apps.webp" width="1400" height="1006" loading="lazy" alt="Scurry's Apps page, with separate settings for Safari, Preview and Notes, and Scurry turned off in Chess">
-    </section>
-  </div>
-
-  <section class="wrap part">
-    <h2>Made to fit your hand</h2>
-    <div class="more">
-      <div><h3>Hold and scroll</h3><p>Hold a button and turn the wheel to change the volume, zoom or switch tabs.</p></div>
-      <div><h3>Keys with your mouse</h3><p>Hold ⇧, ⌃, ⌥ or ⌘ to give each button a second job, or to zoom with the wheel.</p></div>
-      <div><h3>Each mouse, its own way</h3><p>One mouse for work and one for home? Each can have its own speed, buttons and scrolling.</p></div>
-      <div><h3>Easy to read</h3><p>Choose larger text for the window and the panel. Scurry also follows the Increase Contrast setting in macOS.</p></div>
+      <img class="l pop" style="margin:0 auto;width:min(410px,100%)" src="guide-light.webp" width="820" height="852" loading="lazy" alt="The gesture guide for button 4: desktops to the left and right, Mission Control above, App Exposé below, and volume on the wheel"><img class="d pop" style="margin:0 auto;width:min(410px,100%)" src="guide-dark.webp" width="820" height="852" loading="lazy" alt="The gesture guide for button 4: desktops to the left and right, Mission Control above, App Exposé below, and volume on the wheel">
+    </div>
+    <div class="list">
+      <div><h3>Hold and scroll</h3><p>Hold a button and turn the wheel to change the volume or brightness, zoom or switch tabs.</p></div>
+      <div><h3>Keys with your mouse</h3><p>Hold ⇧, ⌃, ⌥ or ⌘ to give each button a second job, or to zoom, scroll faster or scroll precisely.</p></div>
+      <div><h3>Pointer speed</h3><p>Up to five times the fastest macOS setting, with or without acceleration.</p></div>
       <div><h3>Windows in place</h3><p>Snap to halves, thirds, quarters and sixths, see where a window will land, and put it back.</p></div>
       <div><h3>Macros</h3><p>One button can press shortcuts, type text, run an Apple Shortcut and open apps, files or websites.</p></div>
+      <div><h3>Each mouse, its own way</h3><p>One for work and one for home? Each can have its own speed, buttons and scrolling.</p></div>
+      <div><h3>Your wheel, your direction</h3><p>Reverse the mouse wheel and leave the trackpad as it is. Sideways scrolling can have its own settings.</p></div>
+      <div><h3>Pages that stretch</h3><p>Pages bounce at the top and bottom, as they do with a Magic Mouse.</p></div>
+      <div><h3>Battery and details</h3><p>See what your mouse is, how it's connected, how often it reports and, for many Bluetooth mice, its battery.</p></div>
     </div>
-  </section>
+  </div></section>
 
-  <section class="menu">
-    <div class="wrap">
-      <h2>One click from the menu bar</h2>
-      <p>Change how scrolling feels, speed up the pointer or give a button a new job without opening a window.</p>
-      <div class="panels" tabindex="0" role="group" aria-label="Menu bar panel pictures">
-        <img src="panel-scroll.webp" width="622" height="760" loading="lazy" alt="The menu bar panel's scrolling presets">
-        <img src="panel-pointer.webp" width="622" height="760" loading="lazy" alt="The menu bar panel's pointer speeds, up to five times the fastest macOS setting">
-        <img src="panel-buttons.webp" width="622" height="760" loading="lazy" alt="The menu bar panel's button gestures">
+  <section class="purple band" id="displays"><div class="wrap">
+    <div class="head">
+      <h2>Your monitor, without its tiny buttons</h2>
+      <p>Change brightness, contrast and volume from the app, the menu bar, your mouse or your keyboard. If a monitor can't be controlled, Scurry darkens its picture instead.</p>
+    </div>
+    <img class="l shot" src="displays-light.webp" width="1800" height="1281" loading="lazy" alt="The Displays page, with brightness, contrast and volume for a monitor, and Day, Evening and Night presets"><img class="d shot" src="displays-dark.webp" width="1800" height="1281" loading="lazy" alt="The Displays page, with brightness, contrast and volume for a monitor, and Day, Evening and Night presets">
+    <div class="two late">
+      <div>
+        <h3>Steps as small as 1%</h3>
+        <p>Choose how far one turn of the wheel or one key press goes: 1%, 2%, 5% or 10%. A glass bar shows the exact level as it changes, for your monitors and for the Mac's own sound.</p>
+      </div>
+      <img class="l shot" src="level-light.webp" width="840" height="280" loading="lazy" alt="The glass level bar, showing Desk Monitor at 64%"><img class="d shot" src="level-dark.webp" width="840" height="280" loading="lazy" alt="The glass level bar, showing Desk Monitor at 64%">
+    </div>
+    <div class="list">
+      <div><h3>Follow the MacBook</h3><p>When its screen adapts to the room, your monitors do too. Move a slider if it isn't quite right, and Scurry learns from it.</p></div>
+      <div><h3>Day, evening and night</h3><p>Save the levels you like, and change them by time or at sunrise and sunset. Scurry doesn't use your location.</p></div>
+      <div><h3>Tune by eye</h3><p>Match a monitor's brightness, white and contrast more closely with your MacBook's.</p></div>
+      <div><h3>All displays at once</h3><p>One slider for every screen, or choose which monitors follow the keys.</p></div>
+      <div><h3>Inputs and resolution</h3><p>Switch input, resolution and refresh rate. If a new resolution looks wrong, it goes back after 15 seconds.</p></div>
+      <div><h3>Brightness for an app</h3><p>Brighter for photos, dimmer for writing. Your usual level returns when you leave the app.</p></div>
+      <div><h3>Blackout</h3><p>Cover one display while you use another.</p></div>
+      <div><h3>Face light</h3><p>Turn a display into a soft light for video calls.</p></div>
+      <div><h3>Darker than it goes</h3><p>Dim a monitor below its own lowest setting for a dark room.</p></div>
+      <div><h3>Back after sleep</h3><p>Your levels return when a monitor wakes or reconnects. Displays can go back to their places too.</p></div>
+      <div><h3>Check</h3><p>Finds common problems, such as a low refresh rate, and tells you what to do.</p></div>
+      <div><h3>Always a way back</h3><p>Press ⌃⌥⌘0 if a screen is too dark to see. Restore original returns a monitor to how it was.</p></div>
+    </div>
+  </div></section>
+
+  <section class="white band" id="keyboard"><div class="wrap">
+    <div class="head">
+      <h2>A Windows keyboard that thinks it's a Mac's</h2>
+      <p>Put Command beside the space bar, make F1 to F12 work as on a MacBook, or change any other key. Each keyboard remembers its own layout, and Scurry never sees what you type.</p>
+    </div>
+    <img class="l shot" src="keys-light.webp" width="1800" height="1281" loading="lazy" alt="The Keyboard page, with changed keys in magenta and switches for swapping Alt and Windows and for using F1 to F12 as on a MacBook"><img class="d shot" src="keys-dark.webp" width="1800" height="1281" loading="lazy" alt="The Keyboard page, with changed keys in magenta and switches for swapping Alt and Windows and for using F1 to F12 as on a MacBook">
+    <div class="two">
+      <div>
+        <img class="l shot small" src="shortcuts-light.webp" width="1800" height="1281" loading="lazy" alt="The Shortcuts page, with shortcuts for window halves, a screenshot, opening Safari and playing music"><img class="d shot small" src="shortcuts-dark.webp" width="1800" height="1281" loading="lazy" alt="The Shortcuts page, with shortcuts for window halves, a screenshot, opening Safari and playing music">
+        <h3 style="margin-top:28px">A shortcut for anything</h3>
+        <p>Open an app, snap a window, run a macro or give Print Screen a job. A shortcut can work everywhere or in one app, and one click adds a whole set for windows.</p>
+      </div>
+      <div>
+        <img class="l shot small" src="scurry-key-light.webp" width="1800" height="1281" loading="lazy" alt="The Scurry key page, with Caps Lock chosen and extra jobs for T and M"><img class="d shot small" src="scurry-key-dark.webp" width="1800" height="1281" loading="lazy" alt="The Scurry key page, with Caps Lock chosen and extra jobs for T and M">
+        <h3 style="margin-top:28px">One key, many jobs</h3>
+        <p>Choose a Scurry key, such as Caps Lock. While you hold it, H, J, K and L are arrow keys, and any other key can do what you like.</p>
       </div>
     </div>
-  </section>
+    <div class="two wide">
+      <div>
+        <img class="l pop" style="border-radius:28px" src="key-guide-light.webp" width="1188" height="388" loading="lazy" alt="The key guide, listing what each key does while you hold the Scurry key, and your shortcuts"><img class="d pop" style="border-radius:28px" src="key-guide-dark.webp" width="1188" height="388" loading="lazy" alt="The key guide, listing what each key does while you hold the Scurry key, and your shortcuts">
+        <h3>A guide when you hold it</h3>
+        <p>Keep the Scurry key down for a moment to see everything it can do.</p>
+      </div>
+      <div>
+        <img class="l pop" style="width:min(217px,100%);border-radius:32px" src="quit-light.webp" width="434" height="296" loading="lazy" alt="A ring filling around Command Q, with the words Keep holding to quit Safari"><img class="d pop" style="width:min(217px,100%);border-radius:32px" src="quit-dark.webp" width="434" height="296" loading="lazy" alt="A ring filling around Command Q, with the words Keep holding to quit Safari">
+        <h3>Hold ⌘Q to quit</h3>
+        <p>A slip can't close your work. Hold it for a second when you mean it.</p>
+      </div>
+    </div>
+    <div class="list">
+      <div><h3>Home and End, as in Windows</h3><p>They move to the start and end of the line. Terminals and remote desktops keep their own.</p></div>
+      <div><h3>Test any key</h3><p>Press a key to see what your Mac gets, before or after your changes.</p></div>
+      <div><h3>Safe to try</h3><p>After a risky change, keys go back by themselves after 10 seconds unless you keep it. One button puts every key back.</p></div>
+    </div>
+  </div></section>
 
-  <section class="wrap setup" id="setup">
+  <section class="purple band" id="more"><div class="wrap">
+    <div class="two late" style="margin-top:0">
+      <div>
+        <h2>One click from the menu bar</h2>
+        <p style="margin-top:20px">Brightness, volume, scrolling and pointer speed, without opening a window. Like the rest of Scurry, it follows your Mac in light or dark.</p>
+      </div>
+      <div class="panels">
+        <img src="panel-dark.webp" width="640" height="884" loading="lazy" alt="The menu bar panel in dark mode, with sliders for brightness, volume and pointer speed">
+        <img src="panel-light.webp" width="640" height="884" loading="lazy" alt="The same panel in light mode">
+      </div>
+    </div>
+    <div class="two wide" style="margin-top:var(--gap)">
+      <img class="l shot" src="apps-light.webp" width="1800" height="1281" loading="lazy" alt="The Apps page, with separate settings for Safari and Notes, and Scurry turned off in Chess"><img class="d shot" src="apps-dark.webp" width="1800" height="1281" loading="lazy" alt="The Apps page, with separate settings for Safari and Notes, and Scurry turned off in Chess">
+      <div>
+        <h2 style="font-size:clamp(40px,5vw,64px)">Each app, its own rules</h2>
+        <p style="margin-top:20px">Different buttons in one, slower scrolling in another, off in a third. Scrolling follows the window under the pointer, even in the background.</p>
+      </div>
+    </div>
+    <div class="list">
+      <div><h3>Made for macOS</h3><p>Liquid Glass on macOS 26 and later, and a 3D desk on the Home page that moves when you do. It rests when you don't.</p></div>
+      <div><h3>Easy to read</h3><p>Choose larger text. Scurry also follows Increase Contrast, Reduce Motion and VoiceOver.</p></div>
+      <div><h3>Settings you can keep</h3><p>Export a copy, move it to another Mac or return to an earlier version. You see what will change first.</p></div>
+      <div><h3>Out of the way</h3><p>It lives in the menu bar and can open at login. Pause it there at any time.</p></div>
+      <div><h3>Only what you want</h3><p>Turn displays or keyboards off in Scurry, and macOS keeps control of them.</p></div>
+      <div><h3>News of updates</h3><p>A small dot tells you about a new version. Nothing installs itself.</p></div>
+    </div>
+  </div></section>
+
+  <section class="white band"><div class="wrap setup" id="setup">
     <div>
       <h2>Set up in three steps</h2>
       <a class="b" href="https://github.com/Vijayrajdev/Scurry#set-up-scurry">Read the full guide</a>
     </div>
     <ol>
-      <li><div><b>Install it</b><p>Download Scurry, unzip it and drag it into Applications.</p>
+      <li><div><b>Install it</b><p><a href="https://github.com/Vijayrajdev/Scurry/releases/latest">Download Scurry</a>, unzip it and drag it into Applications.</p>
         <p>Or, if you use <a href="https://brew.sh">Homebrew</a>, paste this into Terminal:</p><code class="brew">brew install --cask vijayrajdev/scurry/scurry</code></div></li>
       <li><div><b>Allow it to open</b>
         <p>Open Scurry. macOS says <strong>Apple could not verify</strong> it. Click <strong>Done</strong>, not Move to Trash.</p>
         <p>Go to <strong>System Settings &gt; Privacy &amp; Security</strong>, scroll down to Security and click <strong>Open Anyway</strong>. Confirm with your password or Touch ID.</p>
         <p class="why"><strong>Why the warning?</strong> Apple checks apps only from developers in its paid program, and Scurry isn't in it. It doesn't mean macOS found a problem. You'll see it again each time you download a new version.</p></div></li>
-      <li><div><b>Turn it on</b><p>Allow Scurry in Accessibility settings, then pick the scrolling you like.</p></div></li>
+      <li><div><b>Turn it on</b><p>Allow Scurry in Accessibility settings. A short guide then helps you with your mouse, your keyboard and your monitor.</p></div></li>
     </ol>
-  </section>
+  </div></section>
 
-  <section class="wrap part" id="compare">
+  <section class="purple band"><div class="wrap part" id="compare">
     <h2>What changes with Scurry</h2>
-    <p>The same mouse on the same Mac, before and after.</p>
-    <div class="table" tabindex="0" role="region" aria-label="A mouse with and without Scurry">
+    <p>The same desk and the same Mac, before and after.</p>
+    <div class="table" tabindex="0" role="region" aria-label="A Mac with and without Scurry">
       <table>
         <thead><tr><th scope="col"><span class="hide">What</span></th><th scope="col">macOS alone</th><th scope="col" class="us">With Scurry</th></tr></thead>
         <tbody>
@@ -226,41 +348,47 @@ footer span{margin-right:auto}
         <tr><th scope="row">Wheel direction</th><td>Shared with the trackpad</td><td class="us">Its own, so each can go the way you like</td></tr>
         <tr><th scope="row">Extra buttons</th><td>Can open a few things, such as Mission Control</td><td class="us">Click, double-click, hold, drag and scroll, each with its own action</td></tr>
         <tr><th scope="row">Pointer speed</th><td>Up to the fastest macOS setting</td><td class="us">Up to five times faster, with or without acceleration</td></tr>
-        <tr><th scope="row">Snapping windows</th><td>Drag to an edge or use the keyboard, on macOS 15 or later</td><td class="us">From a mouse button, on macOS 14 or later</td></tr>
-        <tr><th scope="row">Each app or mouse</th><td>One set of settings for all</td><td class="us">Its own settings, if you want them</td></tr>
+        <tr><th scope="row">Monitor brightness</th><td>From the Mac on Apple's displays and a few others. Otherwise, the monitor's own buttons</td><td class="us">From the menu bar, mouse or keyboard, on most monitors</td></tr>
+        <tr><th scope="row">Changing keys</th><td>Swaps keys such as Control and Command, for each keyboard</td><td class="us">Changes nearly any key, for each keyboard</td></tr>
+        <tr><th scope="row">Snapping windows</th><td>Drag to an edge or use the keyboard, on macOS 15 or later</td><td class="us">From a mouse button or your own shortcut, on macOS 14 or later</td></tr>
+        <tr><th scope="row">Each app or device</th><td>Mostly one set of settings for all</td><td class="us">Its own settings, if you want them</td></tr>
         </tbody>
       </table>
     </div>
     <p><strong>Scurry may not be for you if</strong> you have an Intel Mac, need a language other than English, or want updates to install themselves. Apple hasn't checked it, so macOS shows a warning when you first open each version.</p>
-  </section>
+  </div></section>
 
-  <section class="wrap part ask" id="questions">
+  <section class="white band"><div class="wrap ask" id="questions">
     <h2>Questions</h2>
     <div>
       <details open><summary>Will it work with my mouse?</summary><p>If it has a wheel, yes: USB, Bluetooth or a wireless receiver, from any maker. Gestures need one extra button, and pressing the wheel counts.</p><p>Buttons that only work with the maker's own app, such as some on Logitech mice, may not be seen by Scurry. Your trackpad isn't changed.</p></details>
+      <details><summary>Will it work with my monitor?</summary><p>Most monitors can be controlled through their cable, if a setting called DDC/CI is on in the monitor's own menu. Some docks, adapters and TVs block it. Scurry then darkens the picture instead, and contrast, volume and inputs aren't available.</p></details>
+      <details><summary>Does it see what I type?</summary><p>No. macOS makes the key changes itself and tells Scurry only when you press one of your shortcuts. Scurry reads keys only while you record a shortcut or use the key tester, and it keeps nothing.</p></details>
       <details><summary>Why does it need Accessibility permission?</summary><p>macOS asks for it from any app that changes what a mouse does or moves windows. Scurry uses it for the wheel, the extra buttons, your shortcuts and window snapping. It ignores your typing and your main clicks.</p></details>
-      <details><summary>Does it work offline?</summary><p>Yes. Once a day it asks GitHub for the newest version number, so it can tell you about updates. That sends nothing about you, and you can turn it off on the Support page.</p></details>
+      <details><summary>Does it work offline?</summary><p>Yes. Once a day it asks GitHub for the newest version number, so it can tell you about updates. That sends nothing about you, and you can turn it off on the General page.</p></details>
       <details><summary>How do I get a new version?</summary><p>Scurry puts a small dot on its menu bar icon when there's one. Download it and replace the old app, or run <code>brew upgrade --cask scurry</code> if you used Homebrew. Your settings stay.</p></details>
-      <details><summary>How do I remove it?</summary><p>In Scurry, open Support and click Remove Scurry's data. It clears your settings, quits and shows the app in Finder, so you can drag it to the Trash.</p></details>
+      <details><summary>How do I remove it?</summary><p>In Scurry, open General and click Remove Scurry's data. It clears your settings, quits and shows the app in Finder, so you can drag it to the Trash.</p></details>
       <details><summary>Is it really free?</summary><p>Yes, all of it. Scurry is open source under the MIT licence, so you can use, change and share the code. If it helps you, you can buy its maker a coffee from the Support page.</p></details>
     </div>
-  </section>
+  </div></section>
+</main>
 
-  <section class="wrap private">
+<div class="purple band end">
+  <section class="wrap head last" id="privacy">
     <h2>What you do stays on your Mac</h2>
     <div>
       <p>Your clicks, typing and settings never leave it. There's no tracking, and Scurry doesn't record what you type or what's on your screen.</p>
       <p>It goes online for one thing: to ask GitHub, once a day, if there's a new version. You can turn that off.</p>
+      <p style="margin-top:28px"><a class="b main" href="https://github.com/Vijayrajdev/Scurry/releases/latest">Download Scurry</a></p>
     </div>
   </section>
-</main>
-
-<footer><div class="wrap">
-  <span>© 2026 <a href="https://vijayraj.vercel.app">Vijay Raj</a></span>
-  <a href="https://github.com/Vijayrajdev/Scurry/blob/main/CONTRIBUTING.md">Contribute</a>
-  <a href="https://github.com/Vijayrajdev/Scurry/issues">Report a problem</a>
-  <a href="https://github.com/Vijayrajdev/Scurry/blob/main/LICENSE">MIT licence</a>
-</div></footer>
+  <footer><div class="wrap">
+    <span>© 2026 <a href="https://vijayraj.vercel.app">Vijay Raj</a></span>
+    <a href="https://github.com/Vijayrajdev/Scurry/blob/main/CONTRIBUTING.md">Contribute</a>
+    <a href="https://github.com/Vijayrajdev/Scurry/issues">Report a problem</a>
+    <a href="https://github.com/Vijayrajdev/Scurry/blob/main/LICENSE">MIT licence</a>
+  </div></footer>
+</div>
 
 </body>
 </html>

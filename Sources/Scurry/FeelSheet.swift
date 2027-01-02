@@ -26,7 +26,7 @@ struct FeelSheet: View {
         let samples = finder.samples
         return VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(quality.question).face(.title3.bold())
+                Text(quality.question).face(.system(size: 15, weight: .semibold))
                 Text(quality.hint).foregroundStyle(Color.secondaryText)
             }.fixedSize(horizontal: false, vertical: true)
             HStack(alignment: .top, spacing: 16) {
@@ -37,7 +37,7 @@ struct FeelSheet: View {
             .transition(reduceMotion ? .opacity : .asymmetric(insertion: .opacity.combined(with: .offset(x: 30)), removal: .opacity))
             HStack(spacing: 12) {
                 HStack(spacing: 6) {
-                    ForEach(0..<FeelFinder.rounds, id: \.self) { i in Capsule().fill(i <= finder.round ? Theme.accent : .white.opacity(0.25)).sized(width: i == finder.round ? 26 : 12, height: 5) }
+                    ForEach(0..<FeelFinder.rounds, id: \.self) { i in Capsule().fill(i <= finder.round ? Theme.accent : .ink.opacity(0.25)).sized(width: i == finder.round ? 26 : 12, height: 5) }
                 }.accessibilityElement(children: .ignore).accessibilityLabel("Question \(finder.round + 1) of \(FeelFinder.rounds)")
                 Spacer()
                 Button("Cancel") { dismiss() }.buttonStyle(PillButtonStyle()).keyboardShortcut(.cancelAction)

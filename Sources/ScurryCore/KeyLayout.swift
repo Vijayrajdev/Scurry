@@ -93,7 +93,8 @@ extension SystemAction {
         case .previousTab: Shortcut(.position(48), M.control, M.shift)
         case .back, .forward, .playPause, .nextTrack, .previousTrack, .volumeUp, .volumeDown, .mute,
              .closeWindow, .minimize, .hideApp, .quitApp, .previousApp, .appLauncher,
-             .middleClick, .button4Click, .button5Click, .brightnessUp, .brightnessDown, .sleepDisplay: nil
+             .middleClick, .button4Click, .button5Click, .brightnessUp, .brightnessDown, .sleepDisplay,
+             .contrastUp, .contrastDown, .nextInput, .nextPreset, .blackout, .faceLight: nil
         }
     }
 }

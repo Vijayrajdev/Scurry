@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/contributing.svg" alt="Help Scurry run, in four steps. Pick an issue or idea, change it on your own fork, check it with the tests and a real mouse, and send a pull request." width="100%">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/contributing-dark.svg"><img src="docs/contributing-light.svg" alt="A flowchart. If you found a bug or have an idea, open an issue. If you want to change the code, go ahead with a small fix, or agree on anything bigger in an issue first. Fork Scurry, make your change, run the tests until they pass and try it on your Mac. Then send a pull request. GitHub runs the tests and builds the app, and once the change is ready it becomes part of a coming release." width="100%"></picture>
 </p>
 
 <p align="center">
@@ -64,7 +64,7 @@ For anything bigger than a small fix, open an issue first so we can agree on the
 | `Sources/Scurry` | The app: windows, menu bar panel, mouse input and actions |
 | `Tests/ScurryCoreTests` | Tests for the logic |
 | `site` | The product page and its pictures |
-| `scripts` | Building the app and drawing the icon, banner and diagrams |
+| `scripts` | Building the app and drawing the icon and diagrams |
 
 ## What makes a good change
 

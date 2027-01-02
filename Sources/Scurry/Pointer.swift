@@ -170,7 +170,7 @@ struct PointerPage: View {
             VStack(alignment: .leading, spacing: 18 * scale.layout) {
                 Toggle(isOn: Binding(get: { isOn }, set: { on in withAnimation(.smooth) { own.wrappedValue.speed = on ? used.speed ?? PointerSpeed.system : nil } })) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Set my own pointer speed").face(.title3.bold())
+                        Text("Set my own pointer speed").face(.system(size: 15, weight: .semibold))
                         Text(isOn ? "\(speed.wrappedValue.formatted(.number.precision(.fractionLength(0...2))))× the fastest setting in macOS." : usual.speed == nil ? "Using the speed from System Settings." : "Using the speed for every mouse.")
                             .foregroundStyle(Color.secondaryText).monospacedDigit()
                     }
@@ -210,11 +210,12 @@ struct MouseCard: View {
     private var battery: Int? { details?.battery ?? mouse.battery }
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 18 * scale.layout) {
         HStack(alignment: .center, spacing: 28 * scale.layout) {
             VStack(alignment: .leading, spacing: 16 * scale.layout) {
                 HStack(alignment: .center, spacing: 12) {
-                    Text(mouse.name).face(.poster(54)).lineLimit(1).minimumScaleFactor(0.5).sized(height: 46)
-                    if isInUse { Text("In use").face(.callout.bold()).padding(.horizontal, 10).padding(.vertical, 4).background(Theme.fill, in: Capsule()).transition(.opacity) }
+                    Text(mouse.name).face(.system(size: 18, weight: .semibold)).lineLimit(1)
+                    if isInUse { Text("In use").face(.callout.bold()).padding(.horizontal, 10).padding(.vertical, 4).foregroundStyle(.white).background(Theme.fill, in: Capsule()).transition(.opacity) }
                 }
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), alignment: .leading), count: 3), alignment: .leading, spacing: 12 * scale.layout) {
                     fact("Maker", mouse.maker)
@@ -224,16 +225,17 @@ struct MouseCard: View {
                     fact("Firmware", details?.firmware ?? (mouse.version > 0 ? String(format: "%X.%02X", mouse.version >> 8, mouse.version & 0xFF) : ""))
                     fact("Device ID", String(format: "%04X:%04X", mouse.vendor, mouse.product))
                 }
-                if mouse.vendor != 0 || mouse.product != 0 {
-                    option("Give this mouse its own settings", "Its own pointer, buttons and scrolling. Anything you don't change follows every mouse.", Binding(
-                        get: { model.config.hasOwnSettings(mouse.mouse) },
-                        set: { on in
-                            if on { withAnimation(.smooth) { model.config.addMouse(mouse.mouse, name: mouse.name); model.editedMouse = mouse.mouse } }
-                            else if hasChanges { confirmsRemoval = true } else { remove() }
-                        })).toggleStyle(TrailingSwitchStyle())
-                }
             }.frame(maxWidth: .infinity, alignment: .leading)
             batteryView
+        }
+            if mouse.vendor != 0 || mouse.product != 0 {
+                option("Give this mouse its own settings", "Its own pointer, buttons and scrolling. Anything you don't change follows every mouse.", Binding(
+                    get: { model.config.hasOwnSettings(mouse.mouse) },
+                    set: { on in
+                        if on { withAnimation(.smooth) { model.config.addMouse(mouse.mouse, name: mouse.name); model.editedMouse = mouse.mouse } }
+                        else if hasChanges { confirmsRemoval = true } else { remove() }
+                    })).toggleStyle(TrailingSwitchStyle())
+            }
         }.card()
         .alert("Remove the settings for \(mouse.name)?", isPresented: $confirmsRemoval) {
             Button("Remove", role: .destructive) { remove() }
@@ -260,10 +262,10 @@ struct MouseCard: View {
     @ViewBuilder private var batteryView: some View {
         if let battery {
             ZStack {
-                Circle().stroke(.white.opacity(0.14), lineWidth: 9 * scale.layout)
-                Circle().trim(from: 0, to: Double(battery) / 100).stroke(battery <= 20 ? .yellow : Theme.accent, style: StrokeStyle(lineWidth: 9 * scale.layout, lineCap: .round)).rotationEffect(.degrees(-90))
-                VStack(spacing: 0) { Text("\(battery)%").face(.poster(34)).contentTransition(.numericText()); Text("battery").face(.callout).foregroundStyle(Color.secondaryText) }
-            }.sized(width: 112, height: 112).padding(6).accessibilityElement(children: .ignore).accessibilityLabel("Battery \(battery) percent")
+                Circle().stroke(Theme.raised, lineWidth: 6 * scale.layout)
+                Circle().trim(from: 0, to: Double(battery) / 100).stroke(battery <= 20 ? .yellow : Theme.accent, style: StrokeStyle(lineWidth: 6 * scale.layout, lineCap: .round)).rotationEffect(.degrees(-90))
+                VStack(spacing: 0) { Text("\(battery)%").face(.system(size: 20, weight: .semibold)).contentTransition(.numericText()); Text("battery").face(.callout).foregroundStyle(Color.secondaryText) }
+            }.sized(width: 92, height: 92).padding(6).accessibilityElement(children: .ignore).accessibilityLabel("Battery \(battery) percent")
         } else if mouse.isBluetooth {
             VStack(spacing: 8) {
                 switch bluetooth.authorization {

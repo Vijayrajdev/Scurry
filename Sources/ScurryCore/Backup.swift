@@ -26,10 +26,11 @@ extension AppConfig {
         func fit(_ v: Double, _ r: ClosedRange<Double>) -> Double { min(max(v, r.lowerBound), r.upperBound) }
         func speed(_ v: Double?) -> Double? { v.map { fit($0, 0.1...PointerGain.speed(PointerGain.range.upperBound)) } }
         var c = self
-        c.pointerSpeed = speed(c.pointerSpeed); c.snapGap = c.snapGap
+        c.pointerSpeed = speed(c.pointerSpeed); c.snapGap = c.snapGap; c.displays = c.displays.sanitized(); c.keyboard = c.keyboard.sanitized()
         for i in c.mice.indices { c.mice[i].pointerSpeed = speed(c.mice[i].pointerSpeed) }
         func clean(_ p: Profile) -> Profile {
             var p = p
+            p.brightness = p.brightness.flatMap { $0.isFinite ? fit($0, 0...1) : nil }
             p.mappings.removeAll { $0.button < 2 || $0.button > 31 }
             if var s = p.scroll {
                 s.speed = fit(s.speed, 0.25...4); s.smoothness = fit(s.smoothness, 0...1)
@@ -46,9 +47,9 @@ extension AppConfig {
 
     /// Every action, with the steps of macros on their own as well.
     public var everyAction: [Action] {
-        allProfiles.flatMap(\.mappings).flatMap { m -> [Action] in
-            if case .macro(let steps) = m.action { return [m.action] + steps.map(\.action) }
-            return [m.action]
+        (allProfiles.flatMap(\.mappings).map(\.action) + (keyboard.shortcuts + keyboard.layer).map(\.action)).flatMap { a -> [Action] in
+            if case .macro(let steps) = a { return [a] + steps.map(\.action) }
+            return [a]
         }
     }
 
@@ -61,14 +62,18 @@ extension AppConfig {
         edit(&defaultProfile)
         for i in appProfiles.indices { edit(&appProfiles[i]) }
         for i in mouseProfiles.indices { edit(&mouseProfiles[i]) }
+        var k = keyboard
+        for i in k.shortcuts.indices { k.shortcuts[i].action = all(k.shortcuts[i].action) }
+        for i in k.layer.indices { k.layer[i].action = all(k.layer[i].action) }
+        keyboard = k
     }
 
     /// The parts that differ, for showing before a file replaces these settings.
-    public enum Part: CaseIterable, Sendable { case buttons, scrolling, pointer, apps, mice, gestures, snapping }
+    public enum Part: CaseIterable, Sendable { case buttons, scrolling, pointer, apps, mice, gestures, snapping, displays, keyboard }
     public func differences(from old: AppConfig) -> [Part] {
         func plain(_ p: Profile) -> Set<Mapping> { Set(p.mappings.map { var m = $0; m.id = Self.noID; return m.withoutStepIDs }) }
         func same(_ a: [Profile], _ b: [Profile]) -> Bool {
-            a.count == b.count && zip(a, b).allSatisfy { $0.bundleID == $1.bundleID && $0.mouse == $1.mouse && $0.isOff == $1.isOff && $0.scroll == $1.scroll && plain($0) == plain($1) }
+            a.count == b.count && zip(a, b).allSatisfy { $0.bundleID == $1.bundleID && $0.mouse == $1.mouse && $0.isOff == $1.isOff && $0.scroll == $1.scroll && $0.brightness == $1.brightness && plain($0) == plain($1) }
         }
         return Part.allCases.filter {
             switch $0 {
@@ -79,6 +84,8 @@ extension AppConfig {
             case .mice: mice != old.mice || !same(mouseProfiles, old.mouseProfiles)
             case .gestures: gestures != old.gestures || holdsPointer != old.holdsPointer || showsGestures != old.showsGestures
             case .snapping: snapsUnderPointer != old.snapsUnderPointer || snapGap != old.snapGap || snapCycles != old.snapCycles || snapPreview != old.snapPreview
+            case .displays: displays != old.displays
+            case .keyboard: keyboard != old.keyboard
             }
         }
     }

@@ -1,5 +1,52 @@
 # Changelog
 
+## 3.0.0 (2 January 2027)
+
+Scurry now looks after your whole desk: the mouse, the keyboard and the monitor.
+
+**New: Displays.** Control your external monitors from the new Displays page, the menu bar panel or your mouse.
+- **Brightness, contrast and volume** for each monitor, or brightness for all of them at once. If a monitor can't be controlled, Scurry darkens its picture instead.
+- **Follow the MacBook.** When the MacBook's screen adapts to the room, your monitors do too. Move a monitor's slider if it isn't quite right, and Scurry learns from it.
+- **Schedule** changes by time, or at sunrise and sunset. Scurry doesn't use your location.
+- **Presets** for the levels you use often.
+- **Tune** a monitor by eye, to match its brightness, white and contrast more closely with the MacBook.
+- **Mouse and keyboard.** Hold a mouse button and turn the wheel to change the brightness, or choose display actions for your buttons. You can also let the Mac's brightness and volume keys control your monitors.
+- **Precise steps.** Choose how much one turn of the wheel or one key press changes the volume, brightness or contrast: 1%, 2%, 5% or 10%. The − and + buttons on the Displays page move a level by exactly 1%.
+- **Percentages.** A small bar shows the new level as you change it, including the volume of the Mac's own speakers and headphones when you change it with your mouse.
+- **Inputs and resolution.** Switch a monitor's input, resolution and refresh rate. If a new resolution doesn't look right, it goes back by itself after 15 seconds.
+- **Blackout** covers one display while you use another.
+- **Face light** turns a display into a soft light for video calls.
+- **Brightness for an app.** Choose it on the Apps page. Your usual level returns when you leave the app.
+- **After sleep or reconnecting**, your levels come back. Scurry can put your displays back where they were too.
+- **Check** finds common problems, such as a low refresh rate.
+- **A way back.** Press ⌃⌥⌘0 from anywhere if a screen is ever too dark to see. **Restore original** gives a monitor back the settings it had before Scurry.
+
+**New: Keyboard.** Make any keyboard feel at home on your Mac. Scurry never sees what you type.
+- **Swap Alt and the Windows key**, so Command sits beside the space bar.
+- **F1 to F12 as on a MacBook**: brightness, Mission Control, Spotlight, playback and volume.
+- **Change nearly any key.** Click it in the picture and choose what it does. Each keyboard keeps its own layout, and the MacBook's own keyboard stays as it is unless you choose it.
+- **Test keys** shows what your Mac gets when you press a key.
+- **Safe to try.** After a risky change, the keys go back by themselves after 10 seconds unless you keep it. **Put every key back** undoes everything.
+- **Shortcuts.** Give a key or a combination anything Scurry can do, everywhere or in one app. **Add window shortcuts** sets up a whole set at once.
+- **Scurry key.** Hold one key, such as Caps Lock, and the others get a second job. H, J, K and L are arrow keys, and a guide shows the rest.
+- **Hold ⌘Q to quit**, so a slip can't close your work.
+- **Home and End** can move to the start and end of the line, as in Windows.
+
+**New look**
+- **A new logo:** a mouse in two halves, parted by an S.
+- **Your desk, in 3D,** on the Home page. Click the monitor, the keyboard or the mouse to change it.
+- **Light and dark.** Scurry follows your Mac, and purple melts into magenta or white into pink.
+- **Liquid Glass** for buttons, menus and the bars, on macOS 26 and later.
+- **A glass level bar** for brightness and volume, and a simpler menu bar panel.
+- **A name badge** you can swing and turn over on the Author page.
+
+**Changed**
+- Pages are grouped under Home, Mouse, Keyboard, Displays and Apps. General, Privacy, Support and Author are at the bottom of the window, beside a switch that pauses Scurry.
+- Text size, the menu bar icon, updates, your saved settings and Remove Scurry's data are now on the General page.
+- ⌘1 to ⌘9 open the main pages.
+- The setup guide also helps with your keyboard and your monitor.
+- Scroll bars no longer show, so every page starts in the same place.
+
 ## 2.6.0 (1 January 2027)
 
 **New**

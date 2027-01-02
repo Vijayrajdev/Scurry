@@ -1,97 +1,191 @@
-// Draws docs/architecture.svg and docs/contributing.svg. Run: swift scripts/make-diagrams.swift
+// Draws docs/architecture-{dark,light}.svg and docs/contributing-{dark,light}.svg, without a background, for GitHub's two themes.
+// Run: swift scripts/make-diagrams.swift
 // Letters are outlines, so it looks the same on computers without Apple's fonts.
 import AppKit
 
-let width = 1280.0
-func n(_ v: Double) -> String { String(format: "%.1f", v) }
+let width = 1280.0, pink = "#F000D8"
+/// The colour of words and outlines: white on a dark page, purple on a light one.
+var ink = "#fff"
+func n(_ v: Double) -> String { let s = String(format: "%.1f", v); return s.hasSuffix(".0") ? String(s.dropLast(2)) : s }
+
+/// Each letter is drawn once and then reused.
+var letters: [String: (id: String, path: String)] = [:]
 
 func text(_ s: String, _ x: Double, _ y: Double, _ size: Double, _ weight: NSFont.Weight = .medium, poster: Bool = false, centred: Bool = false, opacity: Double = 1) -> String {
     let font = poster ? NSFont.systemFont(ofSize: size, weight: .black, width: .compressed) : NSFont.systemFont(ofSize: size, weight: weight)
     let line = CTLineCreateWithAttributedString(NSAttributedString(string: s, attributes: [.font: font]))
     let left = centred ? x - CTLineGetTypographicBounds(line, nil, nil, nil) / 2 : x
-    var d = ""
+    var uses = ""
     for run in CTLineGetGlyphRuns(line) as! [CTRun] {
         let count = CTRunGetGlyphCount(run)
         var glyphs = [CGGlyph](repeating: 0, count: count), at = [CGPoint](repeating: .zero, count: count)
         CTRunGetGlyphs(run, CFRange(), &glyphs); CTRunGetPositions(run, CFRange(), &at)
         let f = (CTRunGetAttributes(run) as NSDictionary)[kCTFontAttributeName] as! CTFont
         for i in 0..<count {
-            CTFontCreatePathForGlyph(f, glyphs[i], nil)?.applyWithBlock { e in
-                let p = e.pointee.points
-                func q(_ k: Int) -> String { "\(n(left + at[i].x + p[k].x)) \(n(y - p[k].y))" }
-                switch e.pointee.type {
-                case .moveToPoint: d += "M\(q(0))"
-                case .addLineToPoint: d += "L\(q(0))"
-                case .addQuadCurveToPoint: d += "Q\(q(0)) \(q(1))"
-                case .addCurveToPoint: d += "C\(q(0)) \(q(1)) \(q(2))"
-                case .closeSubpath: d += "Z"
-                @unknown default: break
+            let key = "\(size) \(weight.rawValue) \(poster) \(glyphs[i])"
+            if letters[key] == nil {
+                var d = ""
+                CTFontCreatePathForGlyph(f, glyphs[i], nil)?.applyWithBlock { e in
+                    let p = e.pointee.points
+                    func q(_ k: Int) -> String { "\(n(p[k].x)) \(n(-p[k].y))" }
+                    switch e.pointee.type {
+                    case .moveToPoint: d += "M\(q(0))"
+                    case .addLineToPoint: d += "L\(q(0))"
+                    case .addQuadCurveToPoint: d += "Q\(q(0)) \(q(1))"
+                    case .addCurveToPoint: d += "C\(q(0)) \(q(1)) \(q(2))"
+                    case .closeSubpath: d += "Z"
+                    @unknown default: break
+                    }
                 }
+                letters[key] = ("l\(letters.count)", d)
             }
+            if letters[key]!.path.isEmpty { continue }
+            uses += "<use href=\"#\(letters[key]!.id)\" x=\"\(n(left + at[i].x))\" y=\"\(n(y))\"/>"
         }
     }
-    return "<path fill=\"#fff\" fill-opacity=\"\(opacity)\" d=\"\(d)\"/>\n"
+    return "<g fill=\"\(ink)\"\(opacity < 1 ? " fill-opacity=\"\(opacity)\"" : "")>\(uses)</g>\n"
 }
 
-func card(_ x: Double, _ y: Double, _ w: Double, _ h: Double, _ title: String, _ lines: [String], accent: Bool = false) -> String {
-    var s = "<rect x=\"\(n(x))\" y=\"\(n(y))\" width=\"\(n(w))\" height=\"\(n(h))\" rx=\"20\" fill=\"\(accent ? "#F000D8" : "#fff")\" fill-opacity=\"\(accent ? 1 : 0.09)\" stroke=\"#fff\" stroke-opacity=\"\(accent ? 0.5 : 0.2)\" stroke-width=\"1.5\"/>\n"
-    let top = y + (h - (27 + Double(lines.count) * 24)) / 2 + 21
-    s += text(title, x + w / 2, top, 22, .bold, centred: true)
-    for (i, l) in lines.enumerated() { s += text(l, x + w / 2, top + 29 + Double(i) * 24, 17, centred: true, opacity: accent ? 1 : 0.82) }
+/// A panel with a title. It lights up `after` so many seconds.
+func card(_ x: Double, _ y: Double, _ w: Double, _ h: Double, _ title: String, _ lines: [String], size: Double = 21, after: Double) -> String {
+    let box = "<rect x=\"\(n(x))\" y=\"\(n(y))\" width=\"\(n(w))\" height=\"\(n(h))\" rx=\"18\""
+    let top = y + (h - (size + 5 + Double(lines.count) * 23)) / 2 + size - 1
+    var s = "\(box) fill=\"\(ink)\" fill-opacity=\".09\" stroke=\"\(ink)\" stroke-opacity=\".22\" stroke-width=\"1.5\"/>"
+        + "\(box) class=\"lit\" style=\"animation-delay:\(n(after))s\"/>\n"
+    s += text(title, x + w / 2, top, size, .bold, centred: true)
+    for (i, l) in lines.enumerated() { s += text(l, x + w / 2, top + 27 + Double(i) * 23, 17, centred: true, opacity: 0.84) }
     return s
 }
 
-/// A connector with a light that travels along it.
-func link(_ d: String, _ delay: Double) -> String {
-    "<path d=\"\(d)\" fill=\"none\" stroke=\"#F000D8\" stroke-width=\"3\" marker-end=\"url(#e)\"/><path class=\"g\" pathLength=\"100\" style=\"animation-delay:\(n(delay))s\" d=\"\(d)\"/>\n"
+/// A question, in a diamond.
+func choice(_ x: Double, _ y: Double, _ lines: [String], after: Double) -> String {
+    let d = "<path d=\"M\(n(x - 125)) \(n(y))L\(n(x)) \(n(y - 66))L\(n(x + 125)) \(n(y))L\(n(x)) \(n(y + 66))Z\" stroke-linejoin=\"round\""
+    var s = "\(d) fill=\"\(pink)\" fill-opacity=\".2\" stroke=\"\(pink)\" stroke-width=\"2\"/>\(d) class=\"lit\" style=\"animation-delay:\(n(after))s\"/>\n"
+    for (i, l) in lines.enumerated() { s += text(l, x, y + 6 - Double(lines.count - 1) * 11 + Double(i) * 22, 18, .semibold, centred: true) }
+    return s
 }
 
-let architecture = text("HOW IT WORKS", 60, 118, 88, poster: true)
-    // Scurry itself
-    + "<rect x=\"316\" y=\"160\" width=\"648\" height=\"420\" rx=\"32\" fill=\"#1E0045\" fill-opacity=\".55\" stroke=\"#F000D8\" stroke-opacity=\".7\" stroke-width=\"2\"/>\n"
-    + text("SCURRY", 346, 214, 40, poster: true) + text("runs only on your Mac", 474, 212, 17, opacity: 0.82)
-    + link("M260 320H338", 0) + link("M566 306C604 306 600 281 632 281", 0.7) + link("M566 334C604 334 600 379 632 379", 0.7)
-    + link("M930 281C988 281 966 306 1012 306", 1.4) + link("M930 379C988 379 966 334 1012 334", 1.4)
-    + card(60, 250, 200, 140, "Your mouse", ["Wheel and", "extra buttons"])
-    + card(346, 250, 220, 140, "Reads input", ["Only the wheel and", "extra buttons"], accent: true)
-    + card(640, 240, 290, 82, "Smooth scrolling", ["Paced to your display"])
-    + card(640, 338, 290, 82, "Buttons and gestures", ["Shortcuts, snapping, macros"])
-    + card(1020, 250, 200, 140, "Your apps", ["Safari, Finder", "and the rest"])
-    + "<path d=\"M346 445H934\" stroke=\"#fff\" stroke-opacity=\".16\" stroke-width=\"1.5\"/>\n"
-    + card(346, 468, 284, 82, "Your settings", ["Saved on this Mac"])
-    + card(646, 468, 284, 82, "Update check", ["Only asks for a version"])
-    + text("Your trackpad", 60, 500, 19, .bold) + text("isn't changed", 60, 526, 17, opacity: 0.82)
-    + text("Private", 1020, 500, 19, .bold) + text("Your clicks and typing", 1020, 526, 17, opacity: 0.82) + text("never leave your Mac", 1020, 550, 17, opacity: 0.82)
+/// A connector that flows towards its arrow.
+func link(_ d: String) -> String { "<path d=\"\(d)\" class=\"flow\" marker-end=\"url(#e)\"/>\n" }
+
+func label(_ s: String, _ x: Double, _ y: Double) -> String { text(s, x, y, 16, .semibold) }
+
+func group(_ y: Double, _ h: Double, _ title: String, _ note: String = "", main: Bool = false) -> String {
+    "<rect x=\"40\" y=\"\(n(y))\" width=\"1200\" height=\"\(n(h))\" rx=\"30\" fill=\"\(main ? pink : ink)\" fill-opacity=\"\(main ? 0.08 : 0.04)\" stroke=\"\(main ? pink : ink)\" stroke-opacity=\"\(main ? 0.8 : 0.25)\" stroke-width=\"\(main ? 2 : 1.5)\"/>\n"
+        + text(title, width / 2 - (note.isEmpty ? 0 : 50), y + 46, 34, poster: true, centred: true) + (note.isEmpty ? "" : text(note, width / 2 + 9, y + 44, 17, opacity: 0.84))
+}
 
 func save(_ body: String, height: Double, label: String, to file: String) {
+let used = letters.values.filter { body.contains("\"#\($0.id)\"") && !$0.path.isEmpty }.sorted { $0.id < $1.id }.map { "<path id=\"\($0.id)\" d=\"\($0.path)\"/>" }.joined()
 let out = """
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 \(Int(width)) \(Int(height))" role="img" aria-label="\(label)">
 <style>
-.g{fill:none;stroke:#fff;stroke-width:4;stroke-linecap:round;stroke-dasharray:26 200;stroke-dashoffset:28;opacity:0;animation:run 5s ease-in-out infinite}
-@keyframes run{0%{stroke-dashoffset:28;opacity:0}3%{opacity:1}14%{opacity:1}18%,100%{stroke-dashoffset:-100;opacity:0}}
-@media (prefers-reduced-motion:reduce){.g{animation:none}}
+.flow{fill:none;stroke:#F000D8;stroke-width:3;stroke-dasharray:9 7;animation:flow .9s linear infinite}
+.lit{fill:#F000D8;fill-opacity:.3;stroke:#F000D8;stroke-width:3;opacity:0;animation:lit 7s ease-in-out infinite}
+@keyframes flow{to{stroke-dashoffset:-32}}
+@keyframes lit{0%{opacity:0}7%{opacity:1}24%,100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.flow,.lit{animation:none}.flow{stroke-dasharray:none}}
 </style>
 <defs>
-<radialGradient id="a" cx="1" cy="0" r=".62"><stop stop-color="#F000D8" stop-opacity=".5"/><stop offset="1" stop-color="#F000D8" stop-opacity="0"/></radialGradient>
-<radialGradient id="c" cx="0" cy="1" r=".5"><stop stop-color="#F000D8" stop-opacity=".3"/><stop offset="1" stop-color="#F000D8" stop-opacity="0"/></radialGradient>
-<marker id="e" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="15" markerHeight="15" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#F000D8"/></marker>
-<clipPath id="f"><rect width="\(Int(width))" height="\(Int(height))" rx="28"/></clipPath>
+<marker id="e" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="15" markerHeight="15" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10Z" fill="#F000D8"/></marker>
+\(used)
 </defs>
-<g clip-path="url(#f)">
-<rect width="100%" height="100%" fill="#35006F"/><rect width="100%" height="100%" fill="url(#a)"/><rect width="100%" height="100%" fill="url(#c)"/>
-\(body)</g>
+\(body)
 </svg>
 """
 try! out.write(to: URL(fileURLWithPath: file), atomically: true, encoding: .utf8)
 print("Wrote \(file), \(out.utf8.count / 1024) KB")
 }
 
-let steps = [("1. Pick", ["An open issue,", "or suggest an idea"]), ("2. Change", ["On your own fork", "and branch"]), ("3. Check", ["Run the tests and", "try it with a mouse"]), ("4. Send", ["Open a pull request", "that says why"])]
-var contributing = text("HELP SCURRY RUN", 60, 128, 98, poster: true)
-for (i, s) in steps.enumerated() {
-    let x = 60 + Double(i) * 300
-    if i > 0 { contributing += link("M\(n(x - 40)) 260H\(n(x - 8))", Double(i) * 0.7) }
-    contributing += card(x, 180, 260, 160, s.0, s.1, accent: i == 0)
+for (theme, colour) in [("dark", "#fff"), ("light", "#35006F")] {
+ink = colour
+// MARK: How it works. Four columns, read from top to bottom.
+
+let w = 250.0, h = 86.0, two = 545.0
+let col = [72.0, 367, 662, 957], mid = [197.0, 492, 787, 1082]
+var chart = ""
+
+chart += text("HOW IT WORKS", width / 2, 112, 88, poster: true, centred: true)
+
+chart += group(150, 172, "WHAT YOU USE")
+chart += group(372, 494, "SCURRY", "on your Mac", main: true)
+chart += group(930, 172, "WHAT CHANGES")
+chart += group(1152, 412, "BEHIND THE SCENES")
+
+// What you use
+for (i, c) in [("Mouse wheel", "Up, down and sideways"), ("Extra buttons", "Click, hold and drag"), ("Keyboard", "Your shortcuts"), ("Sliders", "In the app and menu bar")].enumerated() {
+    chart += card(col[i], 212, w, h, c.0, [c.1], after: 0)
+    chart += link("M\(n(mid[i])) 298V434")
 }
-save(architecture, height: 640, label: "How Scurry works", to: "docs/architecture.svg")
-save(contributing, height: 400, label: "How to contribute", to: "docs/contributing.svg")
+// Scurry
+chart += card(col[0], 434, two, h, "Input engine", ["Hears only the wheel and extra buttons"], after: 0.7)
+chart += card(col[2], 434, w, h, "Shortcuts", ["Only the ones you choose"], after: 0.7)
+chart += card(col[3], 434, w, h, "Display controls", ["Each monitor's own levels"], after: 2.1)
+chart += link("M197 520V566") + link("M492 520V566") + link("M787 520V589") + link("M1082 520V566")
+chart += choice(197, 632, ["Smooth", "scrolling on?"], after: 1.4)
+chart += choice(492, 632, ["Is an action", "set for it?"], after: 1.4)
+chart += card(col[2], 589, w, h, "Action runner", ["One at a time, in order"], after: 2.1)
+chart += choice(1082, 632, ["Can the monitor", "do it itself?"], after: 2.8)
+chart += link("M197 698V748") + label("Yes", 209, 729)
+chart += link("M617 632H662") + label("Yes", 624, 620)
+// Neither: the event goes on to the app as it came.
+chart += "<path d=\"M322 632H344.5M367 632H344.5\" class=\"flow\"/>\n" + link("M344.5 632V992") + label("No", 318, 612)
+chart += label("Passed on", 356, 712) + label("to the app", 356, 733)
+// The runner's other way: brightness, contrast and volume.
+chart += link("M912 612H934.5V477H957") + label("Levels", 880, 562)
+chart += link("M787 675V716H492V748") + label("Everything else", 580, 706)
+chart += link("M1082 698V748") + label("Yes", 1094, 729)
+chart += link("M957 632H934.5V716H820V748") + label("No", 906, 706)
+chart += card(col[0], 748, w, h, "Smooth scroller", ["Paced to your display"], after: 2.1)
+chart += card(col[1], 748, w, h, "Windows and macros", ["Snap, type, open, switch"], after: 2.8)
+chart += card(col[2], 748, w, h, "Dimmer", ["Darkens the picture"], after: 3.5)
+chart += card(col[3], 748, w, h, "Monitor link", ["Through its own cable"], after: 3.5)
+// What changes
+for x in mid { chart += link("M\(n(x)) 834V992") }
+chart += card(col[0], 992, two, h, "Your apps", ["Each one can have its own settings"], after: 3.5)
+chart += card(col[2], 992, two, h, "Your displays", ["Brightness, contrast and volume, together or one at a time"], after: 4.2)
+// Behind the scenes, from left to right
+let chains = [
+    [("Your settings", "Saved on this Mac"), ("Key layouts", "One for each keyboard"), ("macOS", "Changes the keys itself"), ("Your typing", "Scurry doesn't see it")],
+    [("Update check", "Once a day"), ("GitHub", "Only asked for a version"), ("New version?", "Scurry shows a note"), ("You decide", "Nothing installs itself")],
+]
+for (r, chain) in chains.enumerated() {
+    let y = 1214 + Double(r) * 110
+    for (i, c) in chain.enumerated() {
+        if i > 0 { chart += link("M\(n(col[i - 1] + w)) \(n(y + h / 2))H\(n(col[i]))") }
+        chart += card(col[i], y, w, h, c.0, [c.1], after: Double(i) * 0.7)
+    }
+}
+chart += card(col[0], 1434, w, h, "Clicks and trackpad", ["Left and right click too"], after: 0)
+chart += link("M322 1477H957") + text("Stay as they are", 639.5, 1463, 16, .semibold, centred: true)
+chart += card(col[3], 1434, w, h, "Your apps", ["As without Scurry"], after: 2.1)
+
+// MARK: How to contribute
+
+var help = text("HELP SCURRY RUN", width / 2, 112, 88, poster: true, centred: true)
+help += group(150, 172, "WHAT BRINGS YOU HERE")
+help += group(600, 252, "MAKE YOUR CHANGE", main: true)
+help += group(910, 252, "SEND IT")
+help += card(col[0], 212, w, h, "You found a bug", ["Something went wrong"], after: 0)
+help += card(col[1], 212, w, h, "You have an idea", ["Something's missing"], after: 0)
+help += card(col[2], 212, two, h, "You want to change the code", ["A fix, a feature or clearer words"], after: 0)
+help += link("M197 298V434") + link("M492 298V434") + link("M934.5 298V411")
+help += card(col[0], 434, two, h, "Open an issue", ["Say what happened, or what you'd like"], after: 0.7)
+help += choice(934.5, 477, ["Is it a", "small fix?"], after: 0.7)
+help += link("M809.5 477H617") + label("No, let's agree on it first", 622, 465)
+help += link("M344.5 520V575H197V690") + label("Agreed", 356, 552)
+help += "<path d=\"M934.5 543V575H344.5\" class=\"flow\"/>\n" + label("Yes", 946, 564)
+help += card(col[0], 690, w, h, "Fork and branch", ["Your own copy"], after: 1.4) + link("M322 733H367")
+help += card(col[1], 690, w, h, "Make the change", ["One thing at a time"], after: 2.1) + link("M617 733H662")
+help += choice(787, 733, ["Do the", "tests pass?"], after: 2.8) + link("M912 733H957") + label("Yes", 919, 721)
+help += card(col[3], 690, w, h, "Try it on your Mac", ["Build it and open it"], after: 3.5)
+help += link("M787 799V822H492V776") + label("No", 628, 812)
+help += link("M1082 776V881H197V1000")
+help += card(col[0], 1000, w, h, "Pull request", ["What changed and why"], after: 4.2) + link("M322 1043H367")
+help += card(col[1], 1000, w, h, "GitHub checks it", ["Runs tests, builds the app"], after: 4.9) + link("M617 1043H662")
+help += choice(787, 1043, ["Is it", "ready?"], after: 5.6) + link("M912 1043H957") + label("Yes", 919, 1031)
+help += card(col[3], 1000, w, h, "Part of Scurry", ["In a coming release"], after: 6.3)
+help += link("M787 1109V1132H197V1086") + label("Not yet, so push another change", 390, 1122)
+save(chart, height: 1590, label: "How Scurry works", to: "docs/architecture-\(theme).svg")
+save(help, height: 1190, label: "How to contribute", to: "docs/contributing-\(theme).svg")
+}

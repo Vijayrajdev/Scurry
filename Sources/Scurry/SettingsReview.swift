@@ -34,6 +34,8 @@ extension AppConfig.Part {
         case .mice: "Settings for each mouse"
         case .gestures: "Gesture sensitivity"
         case .snapping: "Window snapping"
+        case .displays: "Displays"
+        case .keyboard: "Keyboards"
         }
     }
 }
@@ -48,14 +50,14 @@ struct ReviewSheet: View {
             Text(changes.isEmpty ? "These settings are the same as yours, so nothing would change." : "This replaces your settings for:").foregroundStyle(Color.secondaryText)
             if !changes.isEmpty { Text(changes.map(\.title).formatted(.list(type: .and))).face(.headline).fixedSize(horizontal: false, vertical: true) }
             if !abilities.isEmpty {
-                Text("Its buttons can do all of this on your Mac. Continue only if you trust where the file came from.").foregroundStyle(Color.secondaryText).fixedSize(horizontal: false, vertical: true)
+                Text("Its buttons and keys can do all of this on your Mac. Continue only if you trust where the file came from.").foregroundStyle(Color.secondaryText).fixedSize(horizontal: false, vertical: true)
                 ScrollView {
                     VStack(alignment: .leading, spacing: 9) {
                         ForEach(abilities, id: \.text) { a in
                             HStack(alignment: .firstTextBaseline, spacing: 10) { Image(systemName: a.symbol).frame(width: 20); Text(a.text).fixedSize(horizontal: false, vertical: true).textSelection(.enabled) }
                         }
                     }.padding(14).frame(maxWidth: .infinity, alignment: .leading)
-                }.sized(height: 170).background(.black.opacity(0.22), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                }.sized(height: 170).background(Theme.well, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             }
             Text("Your current settings are kept under Earlier versions.").face(.callout).foregroundStyle(Color.secondaryText)
             HStack { Spacer()
@@ -65,7 +67,7 @@ struct ReviewSheet: View {
     }
 }
 
-/// On the Support page.
+/// On the General page.
 struct BackupCard: View {
     @EnvironmentObject var model: AppModel
     @Local var confirmsReset = false
@@ -73,7 +75,7 @@ struct BackupCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Your settings").face(.title3.bold())
+                Text("Your settings").face(.system(size: 15, weight: .semibold))
                 Text("Save a copy, or move your settings to another Mac. Scurry shows you what will change before it replaces anything.").foregroundStyle(Color.secondaryText).fixedSize(horizontal: false, vertical: true)
             }
             HStack(spacing: 12) {
@@ -83,8 +85,8 @@ struct BackupCard: View {
                     ForEach(versions, id: \.url) { v in
                         Button(v.date.formatted(date: .abbreviated, time: .shortened)) { model.review(v.url, title: "Go back to \(v.date.formatted(date: .abbreviated, time: .shortened))") }
                     }
-                } label: { Label("Earlier versions", systemImage: "clock.arrow.circlepath") }
-                    .menuStyle(.button).buttonStyle(PillButtonStyle()).menuIndicator(.hidden).fixedSize().disabled(versions.isEmpty)
+                } label: { Label("Earlier versions", systemImage: "clock.arrow.circlepath").pillLabel() }
+                    .pillMenu().disabled(versions.isEmpty)
                 Spacer()
                 Button("Reset…", systemImage: "arrow.counterclockwise") { confirmsReset = true }.buttonStyle(PillButtonStyle())
             }
@@ -94,6 +96,6 @@ struct BackupCard: View {
         .alert("Reset all settings?", isPresented: $confirmsReset) {
             Button("Reset", role: .destructive) { withAnimation(.smooth) { model.resetSettings() } }
             Button("Cancel", role: .cancel) {}
-        } message: { Text("Your buttons, scrolling, pointer, apps and mice go back to how Scurry first came. Your current settings are kept under Earlier versions.") }
+        } message: { Text("Your buttons, keys, scrolling, pointer, apps, mice and displays go back to how Scurry first came. Your current settings are kept under Earlier versions.") }
     }
 }

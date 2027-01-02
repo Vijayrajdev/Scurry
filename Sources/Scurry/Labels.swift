@@ -50,7 +50,8 @@ extension SystemAction {
         ("Navigation", [.back, .forward, .missionControl, .appExpose, .spaceLeft, .spaceRight, .showDesktop, .spotlight, .appLauncher, .previousApp]),
         ("Editing", [.copy, .paste, .cut, .undo, .redo, .selectAll, .emoji, .lookUp]),
         ("Tabs and zoom", [.nextTab, .previousTab, .newTab, .closeTab, .reopenTab, .reload, .zoomIn, .zoomOut, .zoomReset]),
-        ("Apps and screen", [.closeWindow, .minimize, .hideApp, .quitApp, .screenshot, .screenshotToolbar, .brightnessUp, .brightnessDown, .sleepDisplay, .lockScreen]),
+        ("Apps and screen", [.closeWindow, .minimize, .hideApp, .quitApp, .screenshot, .screenshotToolbar, .sleepDisplay, .lockScreen]),
+        ("Displays", [.brightnessUp, .brightnessDown, .contrastUp, .contrastDown, .nextPreset, .nextInput, .blackout, .faceLight]),
         ("Mouse clicks", [.middleClick, .button4Click, .button5Click]),
         ("Media", [.playPause, .nextTrack, .previousTrack, .volumeUp, .volumeDown, .mute]),
     ]
@@ -102,6 +103,12 @@ extension SystemAction {
         case .brightnessUp: "Brightness up"
         case .brightnessDown: "Brightness down"
         case .sleepDisplay: "Turn the display off"
+        case .contrastUp: "Contrast up"
+        case .contrastDown: "Contrast down"
+        case .nextInput: "Next input"
+        case .nextPreset: "Next display preset"
+        case .blackout: "Black out the display"
+        case .faceLight: "Face light"
         }
     }
 }
@@ -221,6 +228,12 @@ extension Action {
             case .brightnessUp: "sun.max"
             case .brightnessDown: "sun.min"
             case .sleepDisplay: "moon.zzz"
+            case .contrastUp: "circle.righthalf.filled"
+            case .contrastDown: "circle.lefthalf.filled"
+            case .nextInput: "cable.connector"
+            case .nextPreset: "slider.horizontal.3"
+            case .blackout: "rectangle.fill"
+            case .faceLight: "light.panel"
             }
         }
     }

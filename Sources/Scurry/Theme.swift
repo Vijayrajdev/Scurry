@@ -1,18 +1,40 @@
 import SwiftUI
+import ScurryCore
 
-/// Depths: Deep Electric Purple base, Pure White surface, Neon Magenta Pink accent.
+/// Depths: deep electric purple, pure white and neon magenta. On a dark Mac the window is purple with white
+/// words. On a light Mac it's white with purple words.
 enum Theme {
-    static let base = Color(red: 0x35 / 255, green: 0, blue: 0x6F / 255)
+    static let purple = Color(red: 0x35 / 255, green: 0, blue: 0x6F / 255)
+    /// What windows are filled with.
+    static let base = pair(light: .white, dark: NSColor(srgbRed: 0x35 / 255, green: 0, blue: 0x6F / 255, alpha: 1))
     static let accent = Color(red: 0xF0 / 255, green: 0, blue: 0xD8 / 255)
     /// The accent behind words: a little deeper, so white text on it is easy to read.
     static var fill: Color { strong ? Color(red: 0xA0 / 255, green: 0, blue: 0x90 / 255) : Color(red: 0xCF / 255, green: 0, blue: 0xBA / 255) }
     /// Increase contrast is on in System Settings. The window is drawn again when that changes.
     static var strong: Bool { NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast }
-    /// Text is white, so the white surface is only ever a light frost.
-    static let surface = Color.white.opacity(0.35)
+    /// Behind things that sit a little above the page, such as an unselected choice.
+    static let raised = pair(light: ink(0.055), dark: NSColor.white.withAlphaComponent(0.09))
+    /// Behind a whole section.
+    static let panel = pair(light: NSColor.white.withAlphaComponent(0.72), dark: NSColor(srgbRed: 0x1E / 255, green: 0, blue: 0x45 / 255, alpha: 0.38))
+    /// The light in the corners of a window.
+    static let glow = pair(light: NSColor(srgbRed: 0xF0 / 255, green: 0, blue: 0xD8 / 255, alpha: 0.17), dark: NSColor(srgbRed: 0xF0 / 255, green: 0, blue: 0xD8 / 255, alpha: 0.46))
+    /// Behind things that sit a little below it, such as a text field.
+    static let well = pair(light: ink(0.045), dark: NSColor.black.withAlphaComponent(0.24))
+    static var line: Color { pair(light: ink(strong ? 0.7 : 0.13), dark: NSColor.white.withAlphaComponent(strong ? 0.7 : 0.15)) }
+
+    private static func ink(_ a: CGFloat) -> NSColor { NSColor(srgbRed: 0x35 / 255, green: 0, blue: 0x6F / 255, alpha: a) }
+    /// A colour that follows the Mac's light or dark setting by itself.
+    static func pair(light: NSColor, dark: NSColor) -> Color {
+        Color(nsColor: NSColor(name: nil) { $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light })
+    }
 }
 
-/// How much larger than the standard window the layout is drawn. 1 at 1120 x 805 and below.
+extension ShapeStyle where Self == Color {
+    /// Words and symbols.
+    static var ink: Color { Theme.pair(light: NSColor(srgbRed: 0x35 / 255, green: 0, blue: 0x6F / 255, alpha: 1), dark: .white) }
+}
+
+/// How much larger than the standard window the layout is drawn. 1 at 1040 x 740 and below.
 struct UIScale: Equatable {
     var layout: CGFloat = 1
     /// Reading text grows more gently than pictures and headlines.
@@ -24,12 +46,12 @@ struct UIScale: Equatable {
     init(zoom: CGFloat = 1) { self.zoom = zoom; layout = zoom; text = zoom }
     init(window: CGSize, zoom: CGFloat) {
         // Small steps, so resizing a window doesn't lay everything out again for every pixel.
-        let fit = min(window.width / 1120, window.height / 805) / zoom
+        let fit = min(window.width / 1040, window.height / 740) / zoom
         let grown = min(max((fit * 40).rounded(.down) / 40, 1), 1.75)
         self.zoom = zoom
         layout = grown * zoom
         text = (1 + (grown - 1) * 0.7) * zoom
-        isCompact = window.width / layout < 960
+        isCompact = window.width / layout < 860
     }
 }
 
@@ -46,10 +68,12 @@ extension EnvironmentValues { var uiScale: UIScale { get { self[UIScaleKey.self]
 /// A typeface that follows UIScale. The named sizes are the macOS text styles.
 struct Face {
     var size: CGFloat, weight: Font.Weight = .regular, design: Font.Design = .default, isPoster = false
-    static let caption = Face(size: 10), callout = Face(size: 12), body = Face(size: 13), headline = Face(size: 13, weight: .bold), title3 = Face(size: 15)
+    static let caption = Face(size: 11), callout = Face(size: 12), body = Face(size: 13), headline = Face(size: 13, weight: .bold), title3 = Face(size: 15)
     static func system(size: CGFloat, weight: Font.Weight = .regular) -> Face { Face(size: size, weight: weight) }
-    /// Poster headline: SF Pro in its compressed width.
+    /// SF Pro in its compressed width, for Scurry's own name.
     static func poster(_ size: CGFloat) -> Face { Face(size: size, weight: .black, isPoster: true) }
+    /// The large title at the top of a page, in the letters of Scurry's own name.
+    static let title = poster(46)
     func weight(_ w: Font.Weight) -> Face { var f = self; f.weight = w; return f }
     func bold() -> Face { weight(.bold) }
     func mono() -> Face { var f = self; f.design = .monospaced; return f }
@@ -75,7 +99,7 @@ extension View {
 
 /// The column every page is built from.
 struct PageStack<Content: View>: View {
-    var spacing: CGFloat = 28
+    var spacing: CGFloat = 24
     @ViewBuilder var content: Content
     @Environment(\.uiScale) private var scale
     var body: some View { VStack(alignment: .leading, spacing: spacing * scale.layout) { content } }
@@ -98,7 +122,7 @@ struct ChoiceGrid<Item: Hashable, Tile: View>: View {
     @ViewBuilder var tile: (Item) -> Tile
     @Environment(\.uiScale) private var scale
     var body: some View {
-        let across = scale.isCompact ? 2 : max(items.count, 1)
+        let across = scale.isCompact && items.count > 3 ? 2 : max(items.count, 1)
         Grid(horizontalSpacing: 14, verticalSpacing: 14) {
             ForEach(Array(stride(from: 0, to: items.count, by: across)), id: \.self) { i in
                 GridRow { ForEach(items[i..<min(i + across, items.count)], id: \.self) { tile($0) } }
@@ -107,7 +131,7 @@ struct ChoiceGrid<Item: Hashable, Tile: View>: View {
     }
 }
 
-extension Color { static var secondaryText: Color { .white.opacity(Theme.strong ? 1 : 0.82) } }
+extension Color { static var secondaryText: Color { Theme.strong ? .ink : Theme.pair(light: NSColor(srgbRed: 0x35 / 255, green: 0, blue: 0x6F / 255, alpha: 0.72), dark: NSColor.white.withAlphaComponent(0.78)) } }
 
 /// `@State` is a macro in the current SDK and its plugin ships only with full Xcode.
 /// This wraps the same storage so the project builds with the Command Line Tools alone.
@@ -124,8 +148,7 @@ struct GlassSurface<S: Shape>: ViewModifier {
         if #available(macOS 26, *) {
             content.glassEffect(.regular.tint(tint).interactive(interactive), in: shape)
         } else {
-            content.background(shape.fill(.ultraThinMaterial)).background(shape.fill(tint ?? .clear))
-                .overlay(shape.stroke(.white.opacity(0.12)))
+            content.background(shape.fill(.ultraThinMaterial)).background(shape.fill(tint ?? .clear)).overlay(shape.stroke(Theme.line))
         }
     }
 }
@@ -137,54 +160,88 @@ extension View {
     func card() -> some View { modifier(Card()) }
 }
 
-/// Content sits on a plain fill. Apple reserves Liquid Glass for controls and navigation.
+/// Scurry's two tones: purple that melts into magenta, or white that melts into pink, from opposite corners.
+/// It never moves, so it costs nothing once it's drawn.
+struct Backdrop: View {
+    /// How far the light reaches, as a part of the larger side.
+    var reach: CGFloat = 0.8
+    var body: some View {
+        GeometryReader { g in
+            let r = max(g.size.width, g.size.height) * reach
+            ZStack {
+                Theme.base
+                if !Theme.strong {
+                    RadialGradient(colors: [Theme.glow, Theme.glow.opacity(0)], center: .topTrailing, startRadius: 0, endRadius: r)
+                    RadialGradient(colors: [Theme.glow.opacity(0.75), Theme.glow.opacity(0)], center: .bottomLeading, startRadius: 0, endRadius: r * 0.8)
+                }
+            }
+        }.accessibilityHidden(true)
+    }
+}
+
+/// One section of a page: a quiet panel that lets the colour behind it through. It isn't Liquid Glass, which
+/// Apple keeps for controls and navigation.
 struct Card: ViewModifier {
-    @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.uiScale) private var scale
     func body(content: Content) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 22, style: .continuous), strong = contrast == .increased
-        content.padding(22 * scale.layout).frame(maxWidth: .infinity, alignment: .leading)
-            .background(strong ? AnyShapeStyle(.black.opacity(0.45)) : AnyShapeStyle(.white.opacity(0.08)), in: shape)
-            .overlay(shape.stroke(.white.opacity(strong ? 0.7 : 0.14)))
+        let shape = RoundedRectangle(cornerRadius: 18 * scale.layout, style: .continuous)
+        content.frame(maxWidth: .infinity, alignment: .leading).padding(20 * scale.layout)
+            .background(Theme.panel, in: shape).overlay(shape.strokeBorder(Theme.line.opacity(Theme.strong ? 1 : 0.6), lineWidth: 1))
     }
 }
 
-struct PillButtonStyle: ButtonStyle {
+/// The standard Mac button, in Liquid Glass where macOS has it.
+struct PillButtonStyle: PrimitiveButtonStyle {
     var prominent = false
-    @Environment(\.isEnabled) private var isEnabled
-    @Environment(\.uiScale) private var scale
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label.face(.system(size: 14, weight: .bold)).foregroundStyle(.white)
-            .padding(.horizontal, 16 * scale.text).padding(.vertical, 9 * scale.text)
-            .contentShape(Capsule())
-            .background { if prominent { Capsule().fill(Theme.fill) } }
-            .glass(Capsule(), tint: prominent ? Theme.fill : Theme.surface.opacity(0.35), interactive: isEnabled)
-            .opacity(isEnabled ? 1 : 0.45)
-            .scaleEffect(configuration.isPressed ? 0.96 : 1)
-            .animation(.spring(duration: 0.25, bounce: 0.35), value: configuration.isPressed)
+        if #available(macOS 26, *) {
+            if prominent { Button(configuration).buttonStyle(.glassProminent).tint(Theme.fill).controlSize(.large) } else { Button(configuration).buttonStyle(.glass).tint(Color?.none).controlSize(.large) }
+        } else {
+            if prominent { Button(configuration).buttonStyle(.borderedProminent).tint(Theme.fill).controlSize(.large) } else { Button(configuration).buttonStyle(.bordered).controlSize(.large) }
+        }
     }
 }
 
-/// Lifts and brightens slightly under the pointer.
+extension View {
+    /// For pop-up menus and small buttons: words in the page's own colour, which is easier to read than the accent.
+    func quiet() -> some View { tint(Theme.pair(light: NSColor(Theme.purple), dark: .white)) }
+    /// A menu that looks like the buttons beside it. macOS draws menus with a fill of their own, so this one is plain on glass.
+    func pillMenu() -> some View { menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().glass(Capsule(), interactive: true) }
+    func pillLabel() -> some View { padding(.horizontal, 12).frame(height: 28).contentShape(Capsule()) }
+}
+
+/// Answers the pointer quietly: a little brighter under it, a little smaller while pressed.
 struct TileButtonStyle: ButtonStyle {
     @Local var hovering = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label.brightness(hovering ? 0.07 : 0)
-            .scaleEffect(reduceMotion ? 1 : configuration.isPressed ? 0.97 : hovering ? 1.02 : 1)
-            .animation(.spring(duration: 0.3, bounce: 0.35), value: hovering)
-            .animation(.spring(duration: 0.2), value: configuration.isPressed)
+        configuration.label.brightness(hovering ? 0.05 : 0)
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.98 : 1)
+            .animation(.smooth(duration: 0.18), value: hovering)
+            .animation(.smooth(duration: 0.15), value: configuration.isPressed)
             .onHover { hovering = $0 }
     }
 }
 
+private struct PageKey: EnvironmentKey { static let defaultValue: Binding<Page>? = nil }
+extension EnvironmentValues { var page: Binding<Page>? { get { self[PageKey.self] } set { self[PageKey.self] = newValue } } }
+
+/// The page's name, and a switch to the pages that belong with it.
 struct PageHeader: View {
     var title: String, subtitle: String
+    @Environment(\.page) private var page
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(title).textCase(.uppercase).face(.poster(84)).sized(height: 74)
-            Text(subtitle).face(.title3).foregroundStyle(Color.secondaryText)
-        }.accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader).reveal(0)
+        Beside(alignment: .center, spacing: 16) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).face(.title).lineLimit(1)
+                Text(subtitle).face(.system(size: 14)).foregroundStyle(Color.secondaryText).fixedSize(horizontal: false, vertical: true)
+            }.accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
+            if let page, page.wrappedValue.siblings.count > 1 {
+                Spacer(minLength: 0)
+                Picker("Show", selection: page) { ForEach(page.wrappedValue.siblings) { Text($0.rawValue).tag($0) } }
+                    .pickerStyle(.segmented).labelsHidden().fixedSize().controlSize(.large)
+            }
+        }
     }
 }
 
@@ -195,11 +252,10 @@ struct InputField: View {
     var symbol: String
     @FocusState private var focused: Bool
     @Environment(\.uiScale) private var scale
-    @Environment(\.colorSchemeContrast) private var contrast
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
         HStack(spacing: 10 * scale.text) {
-            Image(systemName: symbol).face(.system(size: 14, weight: .bold)).foregroundStyle(focused ? .white : Color.secondaryText).accessibilityHidden(true)
+            Image(systemName: symbol).face(.system(size: 14, weight: .bold)).foregroundStyle(focused ? .ink : Color.secondaryText).accessibilityHidden(true)
             TextField(prompt, text: $text, prompt: Text(prompt).foregroundStyle(Color.secondaryText))
                 .textFieldStyle(.plain).face(.system(size: 14)).lineLimit(1).focused($focused)
             if !text.isEmpty {
@@ -207,9 +263,9 @@ struct InputField: View {
                     .labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(Color.secondaryText).transition(.opacity)
             }
         }
-        .padding(.horizontal, 14 * scale.text).frame(height: 44 * scale.text)
-        .background(.black.opacity(0.24), in: shape)
-        .overlay(shape.strokeBorder(focused ? Theme.accent : .white.opacity(contrast == .increased ? 0.7 : 0.18), lineWidth: focused ? 2 : 1))
+        .padding(.horizontal, 14 * scale.text).frame(height: 36 * scale.text)
+        .background(Theme.well, in: shape)
+        .overlay(shape.strokeBorder(focused ? Theme.accent : Theme.line, lineWidth: focused ? 2 : 1))
         .contentShape(shape).onTapGesture { focused = true }
         .animation(.smooth(duration: 0.2), value: focused)
     }
@@ -222,11 +278,11 @@ struct NoteField: View {
     var height: CGFloat
     @FocusState private var focused: Bool
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
         TextEditor(text: $text).face(.system(size: 14)).scrollContentBackground(.hidden).focused($focused)
             .padding(.horizontal, 9).padding(.vertical, 11).sized(height: height)
-            .background(.black.opacity(0.24), in: shape)
-            .overlay(shape.strokeBorder(focused ? Theme.accent : .white.opacity(0.18), lineWidth: focused ? 2 : 1))
+            .background(Theme.well, in: shape)
+            .overlay(shape.strokeBorder(focused ? Theme.accent : Theme.line, lineWidth: focused ? 2 : 1))
             .animation(.smooth(duration: 0.2), value: focused).accessibilityLabel(label)
     }
 }
@@ -249,6 +305,19 @@ struct SliderRow: View {
     }
 }
 
+/// Moves a level by exactly one percent.
+struct FineStep: View {
+    var label: String, value: Double, up: Bool, set: (Double) -> Void
+    var body: some View {
+        Button { set(LevelStep.next(value, up: up, percent: 1)) } label: {
+            Image(systemName: up ? "plus" : "minus").face(.system(size: 11, weight: .bold)).sized(width: 24, height: 24)
+                .background(Theme.raised, in: Circle()).contentShape(Circle())
+        }
+        .buttonStyle(.plain).buttonRepeatBehavior(.enabled).disabled(up ? value >= 1 : value <= 0)
+        .accessibilityLabel("\(up ? "Raise" : "Lower") \(label) by 1 percent")
+    }
+}
+
 /// A switch with its label on the left and the control on the right edge.
 struct TrailingSwitchStyle: ToggleStyle {
     func makeBody(configuration: Configuration) -> some View {
@@ -260,17 +329,10 @@ struct TrailingSwitchStyle: ToggleStyle {
     }
 }
 
-/// Sections glide into place one after another when a page opens.
-struct Reveal: ViewModifier {
-    var order: Int
-    @Local var shown = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    func body(content: Content) -> some View {
-        content.opacity(shown ? 1 : 0).offset(y: shown || reduceMotion ? 0 : 22).scaleEffect(shown || reduceMotion ? 1 : 0.985, anchor: .top)
-            .onAppear { withAnimation(.spring(duration: 0.5, bounce: 0.18).delay(Double(order) * 0.05)) { shown = true } }
-    }
+extension View {
+    /// Sections used to arrive one after another. Apple's pages are simply there, so now these are too.
+    func reveal(_ order: Int) -> some View { self }
 }
-extension View { func reveal(_ order: Int) -> some View { modifier(Reveal(order: order)) } }
 
 /// One of several options. The highlight slides to whichever is chosen.
 struct ChoiceTile: View {
@@ -279,21 +341,21 @@ struct ChoiceTile: View {
     var action: () -> Void
     @Environment(\.uiScale) private var scale
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
-        Button { withAnimation(.spring(duration: 0.42, bounce: 0.26)) { action() } } label: {
-            VStack(alignment: .leading, spacing: 10) {
-                Image(systemName: symbol).face(.system(size: 22, weight: .bold)).sized(height: 26).symbolEffect(.bounce, value: isOn)
+        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+        Button { withAnimation(.smooth(duration: 0.28)) { action() } } label: {
+            HStack(spacing: 12) {
+                Image(systemName: symbol).face(.system(size: 17, weight: .medium)).sized(width: 24).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title).face(.system(size: 15, weight: .bold)).lineLimit(1)
+                    Text(title).face(.headline).lineLimit(1)
                     Text(detail).face(.callout).foregroundStyle(isOn ? .white : Color.secondaryText).lineLimit(1).minimumScaleFactor(0.85)
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading).padding(16 * scale.layout)
+            .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 14 * scale.layout).sized(height: 58).foregroundStyle(isOn ? .white : .ink)
             .background {
-                shape.fill(.white.opacity(0.08))
+                shape.fill(Theme.raised)
                 if isOn { shape.fill(Theme.fill).matchedGeometryEffect(id: "choice", in: namespace) }
             }
-            .overlay { if Theme.strong { shape.strokeBorder(.white.opacity(isOn ? 1 : 0.6), lineWidth: isOn ? 2 : 1) } }
+            .overlay { if Theme.strong { shape.strokeBorder(.ink, lineWidth: isOn ? 2 : 1) } }
             .contentShape(shape)
         }
         .buttonStyle(TileButtonStyle()).accessibilityAddTraits(isOn ? .isSelected : [])

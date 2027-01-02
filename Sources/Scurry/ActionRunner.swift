@@ -10,6 +10,8 @@ final class ActionRunner: @unchecked Sendable {
     private let keyboard = KeyboardFinder()
     private var macros: MacroPlayer!
     private var snapping = WindowSnapper.Options()
+    /// Asked first about brightness, sound and everything else a monitor can do. False means macOS should do it.
+    var onDisplay: (@Sendable (SystemAction) -> Bool)?
     /// Clicks one of the mouse's own buttons, with other keys than those held if given.
     private let clickButton: @Sendable (Int, CGEventFlags?) -> Void
 
@@ -136,6 +138,7 @@ final class ActionRunner: @unchecked Sendable {
     }
 
     private func system(_ a: SystemAction) {
+        if onDisplay?(a) == true { return }
         switch SystemShortcuts.state(of: a, saved: Self.savedShortcuts()) {
         case .on(let shortcut): press(shortcut); return
         case .unavailable: unavailable(a); return
@@ -176,9 +179,12 @@ final class ActionRunner: @unchecked Sendable {
 
     private func media(_ key: Int) {
         for state in [0xA, 0xB] {
-            NSEvent.otherEvent(with: .systemDefined, location: .zero, modifierFlags: .init(rawValue: UInt(state << 8)),
+            let e = NSEvent.otherEvent(with: .systemDefined, location: .zero, modifierFlags: .init(rawValue: UInt(state << 8)),
                                timestamp: 0, windowNumber: 0, context: nil, subtype: 8,
-                               data1: (key << 16) | (state << 8), data2: -1)?.cgEvent?.post(tap: .cghidEventTap)
+                               data1: (key << 16) | (state << 8), data2: -1)?.cgEvent
+            // So Scurry's own watch on these keys lets it through.
+            e?.setIntegerValueField(.eventSourceUserData, value: InputEngine.ownEventMark)
+            e?.post(tap: .cghidEventTap)
         }
     }
 }

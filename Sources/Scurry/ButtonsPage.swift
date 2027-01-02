@@ -10,7 +10,6 @@ struct ButtonsPage: View {
     @Local var showsMore = false
     @Local var key: ModifierKey? = nil
     private var held: ModifierSet { key?.set ?? [] }
-    @Namespace private var chip
     @Namespace private var chosen
     @Environment(\.uiScale) private var scale
 
@@ -22,36 +21,29 @@ struct ButtonsPage: View {
             PageHeader(title: "Buttons", subtitle: model.scope(profile.wrappedValue, app: "is in front") ?? "Pick a button, then choose what it does.")
             ProfilePicker(profileID: $profileID)
             Beside(alignment: .center, spacing: scale.isCompact ? 14 : 8) {
-                HStack(spacing: 8) {
-                ForEach(buttons(profile.wrappedValue), id: \.self) { n in
-                    Button { select(n) } label: {
-                        Text(buttonName(n)).face(.system(size: 14, weight: .bold)).padding(.horizontal, 16 * scale.text).padding(.vertical, 9 * scale.text)
-                            .background {
-                                Capsule().fill(.white.opacity(0.09))
-                                if selected == n { Capsule().fill(Theme.fill).matchedGeometryEffect(id: "chip", in: chip) }
-                            }.contentShape(Capsule())
-                    }.buttonStyle(.plain).accessibilityAddTraits(selected == n ? .isSelected : [])
-                }
-                Button("Find mine", systemImage: "dot.radiowaves.left.and.right") { detecting = true }.buttonStyle(PillButtonStyle())
+                HStack(spacing: 10) {
+                    Picker("Button", selection: Binding(get: { selected }, set: select)) { ForEach(buttons(profile.wrappedValue), id: \.self) { Text(buttonName($0)).tag($0) } }
+                        .pickerStyle(.segmented).labelsHidden().fixedSize().controlSize(.large)
+                    Button("Find mine…") { detecting = true }.buttonStyle(PillButtonStyle())
                 }
                 Spacer(minLength: 0)
                 Picker("My mouse has", selection: Binding(get: { model.config.hasSideButtons }, set: setSideButtons)) {
                     Text("Side buttons").tag(true)
                     Text("Middle button only").tag(false)
-                }.fixedSize().accessibilityLabel("My mouse has")
+                }.fixedSize().quiet().accessibilityLabel("My mouse has")
             }.reveal(1)
             Beside(spacing: 26 * scale.layout) {
                 MouseStage(button: selected, actions: actions, onSelect: select).sized(width: 330, height: scale.isCompact ? 320 : 400)
                     .frame(maxWidth: scale.isCompact ? .infinity : nil).reveal(2)
                 VStack(alignment: .leading, spacing: 26 * scale.layout) {
                     VStack(alignment: .leading, spacing: 10) {
-                        HStack { Text("Click").face(.title3.bold()); Spacer(); HeldKeyPicker(key: $key) }
+                        HStack { Text("Click").face(.system(size: 15, weight: .semibold)); Spacer(); HeldKeyPicker(key: $key) }
                         row(.click, actions, profile)
                         if let key { Text("With \(key.title) held. Anything you don't change works the same as without it.").face(.callout).foregroundStyle(Color.secondaryText) }
                     }
                     VStack(alignment: .leading, spacing: 10) {
                         HStack {
-                            Text("Hold and drag").face(.title3.bold())
+                            Text("Hold and drag").face(.system(size: 15, weight: .semibold))
                             Spacer()
                             if DragSet.matching(actions) == nil { Text("Custom").foregroundStyle(Color.secondaryText) }
                             Toggle("Hold and drag", isOn: Binding(get: { DragSet.matching(actions) != .off }, set: { choose($0 ? (selected == 2 ? .pages : .spaces) : .off, profile) }))
@@ -62,11 +54,13 @@ struct ButtonsPage: View {
                             GridRow { drag(.windows, actions, profile); drag(.media, actions, profile) }
                         }
                     }
-                    HStack {
-                        Text("Hold and scroll").face(.title3.bold())
-                        Spacer()
+                    VStack(alignment: .leading, spacing: 10) {
                         let wheel = WheelSet.matching(actions)
-                        if wheel == nil { Text("Custom").foregroundStyle(Color.secondaryText) }
+                        HStack {
+                            Text("Hold and scroll").face(.system(size: 15, weight: .semibold))
+                            Spacer(minLength: 8)
+                            if wheel == nil { Text("Custom").foregroundStyle(Color.secondaryText) }
+                        }
                         Picker("Hold and scroll", selection: Binding(get: { wheel }, set: { if let w = $0 { choose(w, profile) } })) {
                             ForEach(WheelSet.allCases, id: \.self) { Text($0.title).tag(WheelSet?.some($0)) }
                         }.pickerStyle(.segmented).labelsHidden().fixedSize()
@@ -159,18 +153,18 @@ struct ButtonsPage: View {
         let shown = actions[t], isSame = key != nil && own == nil
         return ActionMenu(action: Binding(get: { own }, set: { set([t: $0], profile) }), allowsNormal: !profile.wrappedValue.isBase && held.isEmpty) {
             HStack(spacing: 13) {
-                Image(systemName: shown?.symbol ?? "circle.dashed").face(.system(size: 18, weight: .bold)).contentTransition(.symbolEffect(.replace))
-                    .sized(width: 44, height: 44).background(shown == nil || isSame ? .white.opacity(0.12) : Theme.accent, in: Circle())
+                Image(systemName: shown?.symbol ?? "circle.dashed").face(.system(size: 14, weight: .semibold)).contentTransition(.symbolEffect(.replace)).foregroundStyle(shown == nil || isSame ? .ink : .white)
+                    .sized(width: 32, height: 32).background(shown == nil || isSame ? Theme.raised : Theme.fill, in: Circle())
                 VStack(alignment: .leading, spacing: 1) {
                     if titled { Text(t.title).face(.callout).foregroundStyle(Color.secondaryText) }
-                    Text(shown?.title ?? (t == .click ? "Normal click" : "Nothing")).face(.system(size: 15, weight: .bold)).lineLimit(1).contentTransition(.opacity)
+                    Text(shown?.title ?? (t == .click ? "Normal click" : "Nothing")).face(.headline).lineLimit(1).contentTransition(.opacity)
                 }
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.up.chevron.down").face(.system(size: 12, weight: .bold)).foregroundStyle(Color.secondaryText)
             }
-            .padding(.horizontal, 14).frame(maxWidth: .infinity).sized(height: 68)
-            .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-            .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .padding(.horizontal, 14).frame(maxWidth: .infinity).sized(height: 58)
+            .background(Theme.raised, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
         .accessibilityLabel("\(buttonName(selected))\(key.map { " with \($0.title)" } ?? ""), \(t.title): \(shown?.title ?? "not set")")
     }
@@ -183,6 +177,7 @@ extension WheelSet {
         case .volume: "Volume"
         case .zoom: "Zoom"
         case .tabs: "Tabs"
+        case .brightness: "Brightness"
         }
     }
 }
@@ -242,7 +237,7 @@ struct MouseStage: View {
                     }
                     Image(systemName: action?.symbol ?? "circle").face(.system(size: 19, weight: .bold)).contentTransition(.symbolEffect(.replace))
                         .sized(width: 50, height: 50)
-                        .background { Circle().fill(Theme.base); Circle().fill(active == t ? Theme.accent : .white.opacity(0.16)) }
+                        .background { Circle().fill(Theme.base); Circle().fill(active == t ? Theme.accent : Theme.raised) }
                         .scaleEffect(active == t && !reduceMotion ? 1.22 : 1)
                         .scaleEffect(action == nil ? 0.4 : 1).opacity(action == nil ? 0 : 1)
                         .position(end).help(action?.title ?? "")
@@ -343,11 +338,12 @@ struct SheetFrame<Content: View>: View {
     @EnvironmentObject private var model: AppModel
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text(title).face(.system(size: 20, weight: .bold)).accessibilityAddTraits(.isHeader)
+            Text(title).face(.poster(30)).accessibilityAddTraits(.isHeader)
             content
         }
-        .face(.body).padding(24).sized(width: width).foregroundStyle(.white).tint(Theme.accent).background(Theme.base)
+        .face(.body).padding(24).sized(width: width).foregroundStyle(.ink).tint(Theme.accent).background { Backdrop() }
         .controlSize(model.textSize == .larger ? .extraLarge : model.textSize == .large ? .large : .regular)
+        .scrollIndicators(.never)
         .environment(\.uiScale, UIScale(zoom: model.textSize.rawValue))
     }
 }
@@ -361,12 +357,12 @@ struct DetectSheet: View {
     var body: some View {
         SheetFrame(title: "Press a button on your mouse") {
             HStack { Spacer()
-                Image(systemName: "computermouse.fill").face(.system(size: 52)).symbolEffect(.pulse)
-                    .sized(width: 120, height: 120).glass(Circle(), tint: Theme.surface.opacity(0.4))
+                Image(systemName: "computermouse").face(.system(size: 44)).symbolEffect(.pulse)
+                    .sized(width: 120, height: 120).background(Theme.well, in: Circle())
                 Spacer() }
             Text("Point at this window and press any button except left or right click. You can also pick one:").foregroundStyle(Color.secondaryText)
             HStack {
-                Menu("Choose a button") { ForEach(2..<10, id: \.self) { n in Button(buttonName(n)) { finish(n) } } }.fixedSize()
+                Menu("Choose a button") { ForEach(2..<10, id: \.self) { n in Button(buttonName(n)) { finish(n) } } }.fixedSize().quiet()
                 Spacer()
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
             }
@@ -394,7 +390,7 @@ struct KeySheet: View {
     var body: some View {
         SheetFrame(title: "Press a keyboard shortcut") {
             Text(combo?.label ?? "Waiting for keys…").face(.system(size: 26, weight: .semibold))
-                .frame(maxWidth: .infinity).padding(.vertical, 22).glass(RoundedRectangle(cornerRadius: 16))
+                .frame(maxWidth: .infinity).padding(.vertical, 22).background(Theme.well, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             HStack { Spacer()
                 Button("Cancel") { dismiss() }
                 Button("Save") { if let combo { done(combo) }; dismiss() }.disabled(combo == nil) }
@@ -444,7 +440,7 @@ struct ShortcutSheet: View {
                             .foregroundStyle(Color.secondaryText).padding(.top, 16)
                     }
                 }.padding(8)
-            }.sized(height: 200).background(.black.opacity(0.22), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            }.sized(height: 200).background(Theme.well, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             HStack { Spacer()
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
                 Button("Save") { done(name.trimmingCharacters(in: .whitespaces)); dismiss() }.keyboardShortcut(.defaultAction)
