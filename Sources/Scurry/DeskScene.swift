@@ -369,18 +369,26 @@ final class DeskView: SCNView {
         for i in 0..<q.count - 1 {
             let a = q[max(i - 1, 0)], b = q[i], c = q[i + 1], d = q[min(i + 2, q.count - 1)]
             for s in 0..<steps {
-                let t = Double(s) / Double(steps), one = b * 2 + (c - a) * t
-                let two = (a * 2 - b * 5 + c * 4 - d) * (t * t), three = (b * 3 - a - c * 3 + d) * (t * t * t)
-                line.append((one + two + three) * 0.5)
+                // In small steps with their types written out, because older compilers give up on the whole formula.
+                let t = Double(s) / Double(steps), t2: Double = t * t, t3: Double = t2 * t
+                let wa: Double = 2 * t2 - t - t3, wb: Double = 2 - 5 * t2 + 3 * t3
+                let wc: Double = t + 4 * t2 - 3 * t3, wd: Double = t3 - t2
+                var point: SIMD3<Double> = a * wa
+                point += b * wb
+                point += c * wc
+                point += d * wd
+                line.append(point * 0.5)
             }
         }
         line.append(q[q.count - 1])
         func cross(_ a: SIMD3<Double>, _ b: SIMD3<Double>) -> SIMD3<Double> { SIMD3(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x) }
-        func unit(_ a: SIMD3<Double>) -> SIMD3<Double> { a / max((a * a).sum().squareRoot(), 1e-9) }
+        func unit(_ a: SIMD3<Double>) -> SIMD3<Double> { let long: Double = (a * a).sum().squareRoot(); return a / max(long, 1e-9) }
         var at: [SCNVector3] = [], index: [Int32] = [], side = SIMD3<Double>(0, 1, 0)
         for (i, c) in line.enumerated() {
-            let along = unit(line[min(i + 1, line.count - 1)] - line[max(i - 1, 0)]); side = unit(side - along * (side * along).sum()); let other = cross(along, side)
-            for k in 0..<sides { let a = Double(k) / Double(sides) * 2 * .pi, v = c + (side * cos(a) + other * sin(a)) * radius; at.append(SCNVector3(v.x, v.y, v.z)) }
+            let next: SIMD3<Double> = line[min(i + 1, line.count - 1)], before: SIMD3<Double> = line[max(i - 1, 0)], along = unit(next - before)
+            let lean: Double = (side * along).sum(), off: SIMD3<Double> = along * lean
+            side = unit(side - off); let other = cross(along, side)
+            for k in 0..<sides { let a: Double = Double(k) / Double(sides) * 2 * .pi, x: SIMD3<Double> = side * (cos(a) * radius), y: SIMD3<Double> = other * (sin(a) * radius), v: SIMD3<Double> = c + x + y; at.append(SCNVector3(v.x, v.y, v.z)) }
             if i > 0 { for k in 0..<sides { let a = Int32((i - 1) * sides + k), b = Int32((i - 1) * sides + (k + 1) % sides), w = Int32(sides); index += [a, b, a + w, b, b + w, a + w] } }
         }
         return smooth(at, index)
