@@ -72,6 +72,7 @@
 "Any" = "எவ்வளவும்";
 "Any time" = "எப்போதும்";
 "App Exposé" = "App Exposé";
+"Appearance" = "தோற்றம்";
 "Apps" = "ஆப்கள்";
 "Apps and screen" = "ஆப்களும் திரையும்";
 "Apps that scroll by themselves" = "தானாகச் சுருட்டும் ஆப்கள்";
@@ -206,6 +207,7 @@
 "Cut" = "வெட்டு";
 "Cut and step through a timeline by the frame." = "டைம்லைனை ஒவ்வொரு ஃபிரேமாக வெட்டி நகருங்கள்.";
 "Cut at the playhead" = "பிளேஹெட் உள்ள இடத்தில் வெட்டு";
+"Dark" = "இருள்";
 "Darker" = "இருட்டாக";
 "Darkest" = "மிக இருட்டு";
 "Date" = "தேதி";
@@ -404,6 +406,7 @@
 "Keyboards" = "விசைப்பலகைகள்";
 "Keys" = "விசைகள்";
 "Keys and mouse" = "விசைகளும் மவுஸும்";
+"Language" = "மொழி";
 "Large" = "பெரிய";
 "Larger" = "மிகப் பெரிய";
 "Later" = "பிறகு";
@@ -421,6 +424,7 @@
 "Let go to cancel" = "ரத்து செய்ய விடுங்கள்";
 "Let links control Scurry?" = "இணைப்புகள் Scurry-ஐக் கட்டுப்படுத்தலாமா?";
 "Letters" = "எழுத்துகள்";
+"Light" = "வெளிர்";
 "Light off" = "ஒளியை அணை";
 "Like %lld × %lld" = "%1$lld × %2$lld போல";
 "Like a Magic Mouse: pages bounce at the top and bottom, and you can pull to refresh where an app supports it." = "Magic Mouse போல: பக்கங்கள் மேலும் கீழும் துள்ளும், ஆதரிக்கும் ஆப்களில் இழுத்துப் புதுப்பிக்கலாம்.";
@@ -453,6 +457,7 @@
 "Make any keyboard feel like a Mac's" = "எந்த கீபோர்டும் Mac போல்";
 "Make your keyboard feel like a Mac's" = "கீபோர்டை Mac போல் ஆக்குங்கள்";
 "Maker" = "தயாரிப்பாளர்";
+"Match the Mac" = "Mac போலவே";
 "Match the brightness" = "பிரகாசத்தைப் பொருத்துங்கள்";
 "Match the white" = "வெள்ளையைப் பொருத்துங்கள்";
 "Media" = "மீடியா";
@@ -555,6 +560,7 @@
 "Only with %@." = "%@ உடன் மட்டும்.";
 "Open %@" = "%@-ஐத் திற";
 "Open Accessibility settings" = "Accessibility அமைப்புகளைத் திற";
+"Open Again" = "மீண்டும் திற";
 "Open Keyboard Settings" = "Keyboard அமைப்புகளைத் திற";
 "Open Keyboard settings" = "Keyboard அமைப்புகளைத் திற";
 "Open Scurry" = "Scurry-ஐத் திற";
@@ -702,6 +708,7 @@
 "Scurry asks it about its buttons, DPI and thumb wheel, and gives everything back when you turn this off." = "அதன் பொத்தான்கள், DPI, கட்டைவிரல் சக்கரம் பற்றி Scurry கேட்கும், இதை அணைக்கும்போது எல்லாவற்றையும் திரும்பக் கொடுக்கும்.";
 "Scurry doesn't understand that link." = "இந்த இணைப்பு Scurry-க்குப் புரியவில்லை.";
 "Scurry has the permission it needs." = "தேவையான அனுமதி Scurry-க்கு உள்ளது.";
+"Scurry has to open again to change its language." = "மொழியை மாற்ற Scurry மீண்டும் திறக்க வேண்டும்.";
 "Scurry ignores your typing and your left and right clicks, and never sends anything about you." = "உங்கள் தட்டச்சையும் இடது, வலது கிளிக்குகளையும் Scurry புறக்கணிக்கும், உங்களைப் பற்றி எதையும் அனுப்பாது.";
 "Scurry is free. If it makes your day smoother, scan the code with any UPI app to say thanks." = "Scurry இலவசம். இது உங்கள் நாளை எளிதாக்கினால், நன்றி சொல்ல எந்த UPI ஆப்பிலும் குறியீட்டை ஸ்கேன் செய்யுங்கள்.";
 "Scurry is off here" = "இங்கே Scurry அணைக்கப்பட்டுள்ளது";
@@ -1064,6 +1071,7 @@
 "Your settings" = "உங்கள் அமைப்புகள்";
 "Your settings and what you do are never sent anywhere." = "உங்கள் அமைப்புகளும் செயல்களும் எங்கும் அனுப்பப்படுவதில்லை.";
 "Your settings could not be saved: %@" = "உங்கள் அமைப்புகளைச் சேமிக்க முடியவில்லை: %@";
+"Your settings stay." = "உங்கள் அமைப்புகள் அப்படியே இருக்கும்.";
 "Your shortcuts" = "உங்கள் குறுக்குவழிகள்";
 "Your shortcuts, and nothing else you type: macOS tells Scurry only when one of them is pressed. The shortcut recorder and the key test see keys only while they're open. If you turn on monitor keys, Scurry also sees the brightness, volume and media keys." = "உங்கள் குறுக்குவழிகள் மட்டும், நீங்கள் தட்டச்சு செய்யும் வேறெதுவும் இல்லை: அவற்றில் ஒன்று அழுத்தப்படும்போது மட்டுமே macOS Scurry-இடம் சொல்லும். குறுக்குவழிப் பதிவும் விசைச் சோதனையும் திறந்திருக்கும்போது மட்டும் விசைகளைப் பார்க்கும். மானிட்டர் விசைகளை இயக்கினால், பிரகாசம், ஒலியளவு, மீடியா விசைகளையும் Scurry பார்க்கும்.";
 "Your snippets" = "உங்கள் உரைத்துணுக்குகள்";

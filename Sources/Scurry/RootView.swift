@@ -196,6 +196,7 @@ struct Footer: View {
             Text(model.status.title).fontWeight(.semibold).contentTransition(.opacity).lineLimit(1).accessibilityHidden(canPause)
             VersionLabel(updates: updates).lineLimit(1).padding(.leading, 6 * k)
             Spacer(minLength: 8)
+            LookButtons()
             HStack(spacing: 2 * k) {
                 ForEach(Page.footer) { p in
                     Button { page = p } label: {

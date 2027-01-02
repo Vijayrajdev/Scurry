@@ -20,6 +20,7 @@ import os
     }
 
     /// How large Scurry's own words and controls are.
+    @Published var looks = Looks.saved { didSet { looks.apply() } }
     @Published var textSize = TextSize(rawValue: UserDefaults.standard.double(forKey: "textSize")) ?? .standard {
         didSet { UserDefaults.standard.set(textSize.rawValue, forKey: "textSize") }
     }

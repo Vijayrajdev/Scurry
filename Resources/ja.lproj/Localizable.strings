@@ -72,6 +72,7 @@
 "Any" = "任意";
 "Any time" = "いつでも";
 "App Exposé" = "アプリケーションExposé";
+"Appearance" = "外観";
 "Apps" = "アプリ";
 "Apps and screen" = "アプリと画面";
 "Apps that scroll by themselves" = "独自にスクロールするアプリ";
@@ -206,6 +207,7 @@
 "Cut" = "カット";
 "Cut and step through a timeline by the frame." = "タイムラインをフレーム単位でカット、移動。";
 "Cut at the playhead" = "再生ヘッドでカット";
+"Dark" = "ダーク";
 "Darker" = "暗く";
 "Darkest" = "最も暗い";
 "Date" = "日付";
@@ -404,6 +406,7 @@
 "Keyboards" = "キーボード";
 "Keys" = "キー";
 "Keys and mouse" = "キーとマウス";
+"Language" = "言語";
 "Large" = "大";
 "Larger" = "特大";
 "Later" = "あとで";
@@ -421,6 +424,7 @@
 "Let go to cancel" = "放すとキャンセル";
 "Let links control Scurry?" = "リンクでScurryを操作できるようにしますか？";
 "Letters" = "文字";
+"Light" = "ライト";
 "Light off" = "ライトを消す";
 "Like %lld × %lld" = "%1$lld × %2$lld相当";
 "Like a Magic Mouse: pages bounce at the top and bottom, and you can pull to refresh where an app supports it." = "Magic Mouseのように、ページの上下の端で跳ね返ります。対応アプリでは引っ張って更新できます。";
@@ -453,6 +457,7 @@
 "Make any keyboard feel like a Mac's" = "どのキーボードもMacのように";
 "Make your keyboard feel like a Mac's" = "キーボードをMacのように使う";
 "Maker" = "メーカー";
+"Match the Mac" = "Macに合わせる";
 "Match the brightness" = "明るさを合わせる";
 "Match the white" = "白を合わせる";
 "Media" = "メディア";
@@ -555,6 +560,7 @@
 "Only with %@." = "%@のみ。";
 "Open %@" = "%@を開く";
 "Open Accessibility settings" = "アクセシビリティ設定を開く";
+"Open Again" = "開き直す";
 "Open Keyboard Settings" = "キーボード設定を開く";
 "Open Keyboard settings" = "キーボード設定を開く";
 "Open Scurry" = "Scurryを開く";
@@ -702,6 +708,7 @@
 "Scurry asks it about its buttons, DPI and thumb wheel, and gives everything back when you turn this off." = "ボタン、DPI、サムホイールについてマウスに尋ねます。オフにするとすべて元に戻します。";
 "Scurry doesn't understand that link." = "Scurryはそのリンクを理解できません。";
 "Scurry has the permission it needs." = "Scurryに必要な許可があります。";
+"Scurry has to open again to change its language." = "言語を変えるには、Scurryを開き直す必要があります。";
 "Scurry ignores your typing and your left and right clicks, and never sends anything about you." = "Scurryは入力内容と左右のクリックを無視し、あなたに関する情報を一切送りません。";
 "Scurry is free. If it makes your day smoother, scan the code with any UPI app to say thanks." = "Scurryは無料です。毎日の作業が快適になったら、UPIアプリでコードを読み取ってお礼を送れます。";
 "Scurry is off here" = "ここではScurryはオフです";
@@ -1064,6 +1071,7 @@
 "Your settings" = "自分の設定";
 "Your settings and what you do are never sent anywhere." = "設定や使い方がどこかに送られることはありません。";
 "Your settings could not be saved: %@" = "設定を保存できませんでした: %@";
+"Your settings stay." = "設定はそのまま残ります。";
 "Your shortcuts" = "自分のショートカット";
 "Your shortcuts, and nothing else you type: macOS tells Scurry only when one of them is pressed. The shortcut recorder and the key test see keys only while they're open. If you turn on monitor keys, Scurry also sees the brightness, volume and media keys." = "ショートカットだけで、ほかの入力は見えません。macOSが伝えるのは、ショートカットが押されたときだけです。ショートカットの記録とキーのテストがキーを見るのは、開いている間だけです。モニタ用のキーをオンにすると、明るさ、音量、メディアの各キーも見えます。";
 "Your snippets" = "自分の定型文";

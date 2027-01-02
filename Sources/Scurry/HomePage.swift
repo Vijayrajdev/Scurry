@@ -132,6 +132,16 @@ struct GeneralPage: View {
                     Spacer(minLength: 12)
                     Picker("Text size", selection: $model.textSize) { ForEach(TextSize.allCases, id: \.self) { Text($0.title).tag($0) } }.pickerStyle(.segmented).labelsHidden().fixedSize()
                 }
+                HStack {
+                    Text("Appearance").accessibilityHidden(true)
+                    Spacer(minLength: 12)
+                    Picker("Appearance", selection: $model.looks) { ForEach(Looks.allCases, id: \.self) { Text($0.title).tag($0) } }.pickerStyle(.segmented).labelsHidden().fixedSize()
+                }
+                HStack {
+                    Text("Language").accessibilityHidden(true)
+                    Spacer(minLength: 12)
+                    LanguagePicker().labelsHidden().fixedSize().quiet()
+                }
             }.toggleStyle(TrailingSwitchStyle()).card()
             VersionCard(updates: model.updates)
             BackupCard()

@@ -82,9 +82,9 @@ Everything here starts off, so your trackpad stays as it is until you choose som
 ### Everywhere
 
 - **Settings for each app**, and scrolling that follows the window under the pointer, even in the background.
-- **In your language**: English, Chinese (Simplified), French, German, Hindi, Japanese, Spanish and Tamil.
+- **In your language**: English, Chinese (Simplified), French, German, Hindi, Japanese, Spanish and Tamil. Change it with the globe at the bottom of the window.
 - **Links for Apple's Shortcuts**, such as `scurry://brightness?level=60`. They're off until you allow them.
-- **Light and dark**, following your Mac, with Liquid Glass on macOS 26 and later.
+- **Light and dark**, following your Mac or your own choice, with Liquid Glass on macOS 26 and later.
 - **Light on your Mac.** In the background it uses about 16 MB of memory and 0.03% of one processor core. That was measured on a MacBook Air with M4, with trackpad gestures, monitor keys and Follow the MacBook on.
 - **Larger text**, and support for Increase Contrast, Reduce Motion and VoiceOver.
 

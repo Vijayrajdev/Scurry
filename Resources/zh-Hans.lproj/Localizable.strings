@@ -72,6 +72,7 @@
 "Any" = "任意";
 "Any time" = "任何时候";
 "App Exposé" = "App Exposé";
+"Appearance" = "外观";
 "Apps" = "App";
 "Apps and screen" = "App 和屏幕";
 "Apps that scroll by themselves" = "自带滚动效果的 App";
@@ -206,6 +207,7 @@
 "Cut" = "剪切";
 "Cut and step through a timeline by the frame." = "逐帧剪切和浏览时间线。";
 "Cut at the playhead" = "在播放头处剪切";
+"Dark" = "深色";
 "Darker" = "更暗";
 "Darkest" = "最暗";
 "Date" = "日期";
@@ -404,6 +406,7 @@
 "Keyboards" = "键盘";
 "Keys" = "按键";
 "Keys and mouse" = "按键和鼠标";
+"Language" = "语言";
 "Large" = "大";
 "Larger" = "更大";
 "Later" = "稍后";
@@ -421,6 +424,7 @@
 "Let go to cancel" = "松开即可取消";
 "Let links control Scurry?" = "允许链接控制 Scurry 吗？";
 "Letters" = "字母";
+"Light" = "浅色";
 "Light off" = "关闭灯光";
 "Like %lld × %lld" = "相当于 %1$lld × %2$lld";
 "Like a Magic Mouse: pages bounce at the top and bottom, and you can pull to refresh where an app supports it." = "像妙控鼠标一样：页面在顶部和底部回弹，在支持的 App 中还可以下拉刷新。";
@@ -453,6 +457,7 @@
 "Make any keyboard feel like a Mac's" = "让任何键盘都像 Mac 键盘一样";
 "Make your keyboard feel like a Mac's" = "让键盘像 Mac 键盘一样";
 "Maker" = "制造商";
+"Match the Mac" = "跟随 Mac";
 "Match the brightness" = "匹配亮度";
 "Match the white" = "匹配白色";
 "Media" = "媒体";
@@ -555,6 +560,7 @@
 "Only with %@." = "仅使用 %@ 时。";
 "Open %@" = "打开 %@";
 "Open Accessibility settings" = "打开“辅助功能”设置";
+"Open Again" = "重新打开";
 "Open Keyboard Settings" = "打开“键盘”设置";
 "Open Keyboard settings" = "打开“键盘”设置";
 "Open Scurry" = "打开 Scurry";
@@ -702,6 +708,7 @@
 "Scurry asks it about its buttons, DPI and thumb wheel, and gives everything back when you turn this off." = "Scurry 会询问它的按钮、DPI 和拇指滚轮，关闭后一切恢复原样。";
 "Scurry doesn't understand that link." = "Scurry 无法识别该链接。";
 "Scurry has the permission it needs." = "Scurry 已获得所需的权限。";
+"Scurry has to open again to change its language." = "Scurry 需要重新打开才能更改语言。";
 "Scurry ignores your typing and your left and right clicks, and never sends anything about you." = "Scurry 会忽略你输入的内容和左右键点按，也绝不发送任何与你有关的信息。";
 "Scurry is free. If it makes your day smoother, scan the code with any UPI app to say thanks." = "Scurry 是免费的。如果它让你的一天更顺畅，可用任意 UPI App 扫描二维码表示感谢。";
 "Scurry is off here" = "Scurry 在这里已关闭";
@@ -1064,6 +1071,7 @@
 "Your settings" = "你的设置";
 "Your settings and what you do are never sent anywhere." = "你的设置和所做的事绝不会发送到任何地方。";
 "Your settings could not be saved: %@" = "无法保存你的设置：%@";
+"Your settings stay." = "你的设置会保留。";
 "Your shortcuts" = "你的快捷键";
 "Your shortcuts, and nothing else you type: macOS tells Scurry only when one of them is pressed. The shortcut recorder and the key test see keys only while they're open. If you turn on monitor keys, Scurry also sees the brightness, volume and media keys." = "只有你的快捷键，不包括你输入的其他内容：只有按下快捷键时，macOS 才会通知 Scurry。快捷键录制和按键测试仅在打开时才能看到按键。如果你打开显示器按键，Scurry 还能看到亮度键、音量键和媒体键。";
 "Your snippets" = "你的常用文本";

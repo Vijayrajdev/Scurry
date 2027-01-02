@@ -72,6 +72,7 @@
 "Any" = "कोई भी";
 "Any time" = "कभी भी";
 "App Exposé" = "App Exposé";
+"Appearance" = "रूप";
 "Apps" = "ऐप";
 "Apps and screen" = "ऐप और स्क्रीन";
 "Apps that scroll by themselves" = "ऐप जो ख़ुद स्क्रोल करते हैं";
@@ -206,6 +207,7 @@
 "Cut" = "कट करें";
 "Cut and step through a timeline by the frame." = "टाइमलाइन को फ़्रेम दर फ़्रेम काटें और चलें।";
 "Cut at the playhead" = "प्लेहेड पर काटें";
+"Dark" = "डार्क";
 "Darker" = "गहरा";
 "Darkest" = "सबसे अँधेरा";
 "Date" = "तारीख़";
@@ -404,6 +406,7 @@
 "Keyboards" = "कीबोर्ड";
 "Keys" = "कुंजियाँ";
 "Keys and mouse" = "कुंजियाँ और माउस";
+"Language" = "भाषा";
 "Large" = "बड़ा";
 "Larger" = "और बड़ा";
 "Later" = "बाद में";
@@ -421,6 +424,7 @@
 "Let go to cancel" = "रद्द करने के लिए छोड़ दें";
 "Let links control Scurry?" = "क्या लिंक Scurry को नियंत्रित कर सकते हैं?";
 "Letters" = "अक्षर";
+"Light" = "लाइट";
 "Light off" = "लाइट बंद";
 "Like %lld × %lld" = "%1$lld × %2$lld जैसा";
 "Like a Magic Mouse: pages bounce at the top and bottom, and you can pull to refresh where an app supports it." = "Magic Mouse की तरह: पेज ऊपर और नीचे उछलते हैं, और जहाँ ऐप में सुविधा हो वहाँ खींचकर रिफ़्रेश कर सकते हैं।";
@@ -453,6 +457,7 @@
 "Make any keyboard feel like a Mac's" = "किसी भी कीबोर्ड को Mac जैसा बनाएँ";
 "Make your keyboard feel like a Mac's" = "अपने कीबोर्ड को Mac जैसा बनाएँ";
 "Maker" = "निर्माता";
+"Match the Mac" = "Mac जैसा";
 "Match the brightness" = "चमक मिलाएँ";
 "Match the white" = "सफ़ेद मिलाएँ";
 "Media" = "मीडिया";
@@ -555,6 +560,7 @@
 "Only with %@." = "केवल %@ के साथ।";
 "Open %@" = "%@ खोलें";
 "Open Accessibility settings" = "Accessibility सेटिंग्स खोलें";
+"Open Again" = "फिर से खोलें";
 "Open Keyboard Settings" = "Keyboard सेटिंग्स खोलें";
 "Open Keyboard settings" = "Keyboard सेटिंग्स खोलें";
 "Open Scurry" = "Scurry खोलें";
@@ -702,6 +708,7 @@
 "Scurry asks it about its buttons, DPI and thumb wheel, and gives everything back when you turn this off." = "Scurry उससे बटन, DPI और अँगूठे के व्हील के बारे में पूछता है, और इसे बंद करने पर सब वापस कर देता है।";
 "Scurry doesn't understand that link." = "Scurry यह लिंक नहीं समझता।";
 "Scurry has the permission it needs." = "Scurry के पास ज़रूरी अनुमति है।";
+"Scurry has to open again to change its language." = "भाषा बदलने के लिए Scurry को फिर से खुलना होगा।";
 "Scurry ignores your typing and your left and right clicks, and never sends anything about you." = "Scurry आपकी टाइपिंग और बाएँ-दाएँ क्लिक को अनदेखा करता है, और आपके बारे में कभी कुछ नहीं भेजता।";
 "Scurry is free. If it makes your day smoother, scan the code with any UPI app to say thanks." = "Scurry मुफ़्त है। अगर यह आपका दिन आसान बनाता है, तो धन्यवाद कहने के लिए किसी भी UPI ऐप से कोड स्कैन करें।";
 "Scurry is off here" = "यहाँ Scurry बंद है";
@@ -1064,6 +1071,7 @@
 "Your settings" = "आपकी सेटिंग्स";
 "Your settings and what you do are never sent anywhere." = "आपकी सेटिंग्स और आपका काम कहीं नहीं भेजा जाता।";
 "Your settings could not be saved: %@" = "आपकी सेटिंग्स सहेजी नहीं जा सकीं: %@";
+"Your settings stay." = "आपकी सेटिंग बनी रहेंगी।";
 "Your shortcuts" = "आपके शॉर्टकट";
 "Your shortcuts, and nothing else you type: macOS tells Scurry only when one of them is pressed. The shortcut recorder and the key test see keys only while they're open. If you turn on monitor keys, Scurry also sees the brightness, volume and media keys." = "आपके शॉर्टकट, और आपकी टाइपिंग में से कुछ और नहीं: macOS केवल तब Scurry को बताता है जब इनमें से कोई दबता है। शॉर्टकट रिकॉर्डर और कुंजी जाँच केवल खुले रहने पर कुंजियाँ देखते हैं। मॉनिटर कुंजियाँ चालू करने पर Scurry चमक, आवाज़ और मीडिया कुंजियाँ भी देखता है।";
 "Your snippets" = "आपके स्निपेट";

@@ -41,6 +41,7 @@ Scurry now looks after your trackpad too, speaks eight languages and can update 
 
 **Everywhere**
 - **Eight languages:** English, Chinese (Simplified), French, German, Hindi, Japanese, Spanish and Tamil. The translations are new, so [tell us](https://github.com/Vijayrajdev/Scurry/issues/new) if something reads oddly.
+- **Light, dark or like the Mac**, and a choice of language, from two small buttons at the bottom of every page.
 - **Updates with one click.** Scurry downloads a new version, checks its signature and installs it, only when you click **Update**. To get 4.0.0 itself, download it once.
 - **Lighter.** In the background, Scurry now wakes less often and looks for windows only while the wheel is in use. The 3D desk takes less memory, and gives it back when you leave the Home page.
 - **Links for Apple's Shortcuts**, such as `scurry://preset?name=Evening`, so a Focus or Siri can change your displays. They're off until you allow them.

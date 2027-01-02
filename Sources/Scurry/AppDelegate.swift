@@ -22,6 +22,7 @@ import SwiftUI
            let other = NSRunningApplication.runningApplications(withBundleIdentifier: id).first(where: { $0 != me }) {
             other.activate(); NSApp.terminate(nil); return
         }
+        Looks.saved.apply()
         model = AppModel()
         model.showWindow = { [weak self] in self?.showWindow() }
         NSApp.mainMenu = makeMainMenu()
@@ -37,7 +38,8 @@ import SwiftUI
         sizeSetting = model.$textSize.dropFirst().sink { [weak self] in self?.fitWindow($0) }
         // Without an icon, opening Scurry yourself has to show something. Opening at login stays quiet.
         let atLogin = NSAppleEventManager.shared().currentAppleEvent?.paramDescriptor(forKeyword: keyAEPropData)?.enumCodeValue == keyAELaunchedAsLogInItem
-        if model.status == .needsPermission || model.showsGuide || (!model.showsMenuBarIcon && !atLogin) { showWindow() }
+        let afterLanguage = UserDefaults.standard.bool(forKey: "opensWindowOnce"); UserDefaults.standard.removeObject(forKey: "opensWindowOnce")
+        if afterLanguage || model.status == .needsPermission || model.showsGuide || (!model.showsMenuBarIcon && !atLogin) { showWindow() }
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool { showWindow(); return true }

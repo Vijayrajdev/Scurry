@@ -72,6 +72,7 @@
 "Any" = "Au choix";
 "Any time" = "À tout moment";
 "App Exposé" = "App Exposé";
+"Appearance" = "Apparence";
 "Apps" = "Apps";
 "Apps and screen" = "Apps et écran";
 "Apps that scroll by themselves" = "Apps qui défilent toutes seules";
@@ -206,6 +207,7 @@
 "Cut" = "Couper";
 "Cut and step through a timeline by the frame." = "Coupez et parcourez une timeline image par image.";
 "Cut at the playhead" = "Couper à la tête de lecture";
+"Dark" = "Sombre";
 "Darker" = "Plus sombre";
 "Darkest" = "Maximum";
 "Date" = "Date";
@@ -404,6 +406,7 @@
 "Keyboards" = "Claviers";
 "Keys" = "Touches";
 "Keys and mouse" = "Touches et souris";
+"Language" = "Langue";
 "Large" = "Grand";
 "Larger" = "Plus grand";
 "Later" = "Plus tard";
@@ -421,6 +424,7 @@
 "Let go to cancel" = "Relâchez pour annuler";
 "Let links control Scurry?" = "Autoriser les liens à contrôler Scurry ?";
 "Letters" = "Lettres";
+"Light" = "Clair";
 "Light off" = "Éteindre";
 "Like %lld × %lld" = "Comme %1$lld × %2$lld";
 "Like a Magic Mouse: pages bounce at the top and bottom, and you can pull to refresh where an app supports it." = "Comme une Magic Mouse : les pages rebondissent en haut et en bas, et vous pouvez tirer pour actualiser dans les apps compatibles.";
@@ -453,6 +457,7 @@
 "Make any keyboard feel like a Mac's" = "N’importe quel clavier comme celui d’un Mac";
 "Make your keyboard feel like a Mac's" = "Votre clavier comme celui d’un Mac";
 "Maker" = "Fabricant";
+"Match the Mac" = "Comme le Mac";
 "Match the brightness" = "Accorder la luminosité";
 "Match the white" = "Accorder le blanc";
 "Media" = "Médias";
@@ -555,6 +560,7 @@
 "Only with %@." = "Seulement avec %@.";
 "Open %@" = "Ouvrir %@";
 "Open Accessibility settings" = "Ouvrir les réglages Accessibilité";
+"Open Again" = "Rouvrir";
 "Open Keyboard Settings" = "Ouvrir les réglages Clavier";
 "Open Keyboard settings" = "Ouvrir les réglages Clavier";
 "Open Scurry" = "Ouvrir Scurry";
@@ -702,6 +708,7 @@
 "Scurry asks it about its buttons, DPI and thumb wheel, and gives everything back when you turn this off." = "Scurry l’interroge sur ses boutons, son DPI et sa molette de pouce, et rend tout quand vous désactivez ceci.";
 "Scurry doesn't understand that link." = "Scurry ne comprend pas ce lien.";
 "Scurry has the permission it needs." = "Scurry a l’autorisation nécessaire.";
+"Scurry has to open again to change its language." = "Scurry doit se rouvrir pour changer de langue.";
 "Scurry ignores your typing and your left and right clicks, and never sends anything about you." = "Scurry ignore votre frappe et vos clics gauches et droits, et n’envoie jamais rien sur vous.";
 "Scurry is free. If it makes your day smoother, scan the code with any UPI app to say thanks." = "Scurry est gratuit. S’il rend vos journées plus douces, scannez le code avec une app UPI pour dire merci.";
 "Scurry is off here" = "Scurry est désactivé ici";
@@ -1064,6 +1071,7 @@
 "Your settings" = "Vos réglages";
 "Your settings and what you do are never sent anywhere." = "Vos réglages et ce que vous faites ne sont envoyés nulle part.";
 "Your settings could not be saved: %@" = "Impossible d’enregistrer vos réglages : %@";
+"Your settings stay." = "Vos réglages sont conservés.";
 "Your shortcuts" = "Vos raccourcis";
 "Your shortcuts, and nothing else you type: macOS tells Scurry only when one of them is pressed. The shortcut recorder and the key test see keys only while they're open. If you turn on monitor keys, Scurry also sees the brightness, volume and media keys." = "Vos raccourcis, et rien d’autre de ce que vous tapez : macOS ne prévient Scurry que lorsque l’un d’eux est utilisé. L’enregistreur de raccourcis et le test de touches ne voient les touches que lorsqu’ils sont ouverts. Si vous activez les touches de moniteur, Scurry voit aussi les touches de luminosité, de volume et multimédias.";
 "Your snippets" = "Vos extraits";
