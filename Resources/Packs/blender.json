@@ -1,0 +1,18 @@
+{
+  "id": "blender",
+  "name": "Blender",
+  "bundleIDs": ["org.blenderfoundation.blender"],
+  "summary": "Switch modes and frame your model from the mouse.",
+  "items": [
+    {"button": 3, "trigger": "click", "name": "Object or Edit mode", "keyCode": 48, "keys": []},
+    {"button": 3, "trigger": "dragLeft", "name": "Undo", "system": "undo"},
+    {"button": 3, "trigger": "dragRight", "name": "Redo", "system": "redo"},
+    {"button": 3, "trigger": "dragUp", "name": "Show everything", "keyCode": 115, "keys": []},
+    {"button": 3, "trigger": "dragDown", "name": "Wireframe on or off", "keyCode": 6, "keys": ["shift"]},
+    {"button": 4, "trigger": "click", "name": "Search", "keyCode": 99, "keys": []},
+    {"button": 4, "trigger": "dragLeft", "name": "Toolbar", "keyCode": 17, "keys": []},
+    {"button": 4, "trigger": "dragRight", "name": "Sidebar", "keyCode": 45, "keys": []},
+    {"button": 4, "trigger": "dragUp", "name": "Render", "keyCode": 111, "keys": []},
+    {"button": 4, "trigger": "dragDown", "name": "Local view", "keyCode": 44, "keys": []}
+  ]
+}

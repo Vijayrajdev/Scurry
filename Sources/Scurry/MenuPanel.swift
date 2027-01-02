@@ -50,7 +50,7 @@ struct MenuPanel: View {
             ScurryMark().sized(width: 32, height: 32).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text("Scurry").face(.headline)
-                Text(model.status == .active ? "On" : model.status.title).face(.callout).foregroundStyle(Color.secondaryText)
+                Text(model.status == .active ? L("On") : model.status.title).face(.callout).foregroundStyle(Color.secondaryText)
             }
             Spacer(minLength: 0)
             switch model.status {
@@ -65,10 +65,10 @@ struct MenuPanel: View {
     private func monitor(_ s: Screen) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(s.name).face(.headline).lineLimit(1)
-            if let b = s.levels.brightness { level("sun.max", "Brightness of \(s.name)", b, b.percent) { displays.setBrightness($0, s) } }
-            if let v = s.levels.volume { level(s.isMuted ? "speaker.slash" : "speaker.wave.2", "Volume of \(s.name)", v, s.isMuted ? "Muted" : v.percent) { displays.setVolume($0, s) } }
+            if let b = s.levels.brightness { level("sun.max", L("Brightness of \(s.name)"), b, b.percent) { displays.setBrightness($0, s) } }
+            if let v = s.levels.volume { level(s.isMuted ? "speaker.slash" : "speaker.wave.2", L("Volume of \(s.name)"), v, s.isMuted ? L("Muted") : v.percent) { displays.setVolume($0, s) } }
             Picker("Preset", selection: Binding(get: { displays.activePreset ?? "" }, set: { id in if let p = displays.settings.presets.first(where: { $0.id == id }) { displays.use(p) } })) {
-                ForEach(displays.settings.presets) { Text($0.name).tag($0.id) }
+                ForEach(displays.settings.presets) { Text($0.title).tag($0.id) }
             }.pickerStyle(.segmented).labelsHidden()
         }
     }
@@ -88,7 +88,7 @@ struct MenuPanel: View {
                     ForEach(ScrollPreset.allCases, id: \.self) { Text($0.title).tag(ScrollPreset?.some($0)) }
                 }.labelsHidden().fixedSize().quiet()
             }
-            level("cursorarrow.motionlines", "Pointer speed", (speed - PointerGain.range.lowerBound) / (PointerGain.range.upperBound - PointerGain.range.lowerBound), "\(speed.formatted(.number.precision(.fractionLength(0...2))))×") { v in
+            level("cursorarrow.motionlines", L("Pointer speed"), (speed - PointerGain.range.lowerBound) / (PointerGain.range.upperBound - PointerGain.range.lowerBound), "\(speed.formatted(.number.precision(.fractionLength(0...2))))×") { v in
                 let m = PointerGain.range.lowerBound + v * (PointerGain.range.upperBound - PointerGain.range.lowerBound)
                 model.config.pointerSpeed = PointerGain.speed((m * 20).rounded() / 20)
             }

@@ -29,6 +29,8 @@ final class InputEngine: NSObject, @unchecked Sendable {
     /// What each held button does, settled when it's pressed so that changing app halfway makes no difference.
     private struct Press { var actions: [Trigger: Action], held: ModifierSet, holdsPointer = false }
     private var presses: [Int: Press] = [:]
+    /// Buttons held down that macOS doesn't know about, so it can't say whether they still are.
+    private var outside = Set<Int>()
     private var lost = LostButtons()
     private var pointerTimer: CFRunLoopTimer?
     private let pointer = PointerHold(lock: { point in
@@ -61,6 +63,12 @@ final class InputEngine: NSObject, @unchecked Sendable {
     private var displayLink: CADisplayLink?
     private var lastFrame: CFTimeInterval = 0
     private var capture: ((Int) -> Void)?
+    private lazy var swipe: SpaceSwipe = {
+        let s = SpaceSwipe(source: source)
+        s.jump = { [weak self] right in self?.onAction?(.system(right ? .spaceRight : .spaceLeft), -4, .click) }
+        return s
+    }()
+    private var swiping: Int?
     private let source: CGEventSource? = {
         let s = CGEventSource(stateID: .hidSystemState)
         s?.userData = InputEngine.ownEventMark
@@ -100,8 +108,8 @@ final class InputEngine: NSObject, @unchecked Sendable {
         }
     }
 
-    /// Windows move without telling us, so look again now and then.
-    func refreshWindows() { perform { [self] in if tap != nil, settings.scrollingNeedsApp { windows.refresh() } } }
+    /// Windows move without telling us, so look again now and then while the wheel is in use. Its first turn looks by itself.
+    func refreshWindows() { perform { [self] in if tap != nil, settings.scrollingNeedsApp, ProcessInfo.processInfo.systemUptime - lastWheel < 30 { windows.refresh() } } }
 
     /// For when a button may come up without Scurry hearing of it: the Mac sleeps, or a mouse is unplugged.
     func forgetButtons() { perform { [self] in forgetPresses() } }
@@ -229,6 +237,7 @@ final class InputEngine: NSObject, @unchecked Sendable {
             guard recognizers[button] != nil else { return true }
             presses[button]?.holdsPointer = false
             freePointer()
+            if swiping == button { swiping = nil; swipe.end(at: now) }
             apply(recognizers[button]!.up(at: now), button)
             if recognizers[button]!.isIdle { recognizers[button] = nil }
         case .otherMouseDragged:
@@ -236,7 +245,7 @@ final class InputEngine: NSObject, @unchecked Sendable {
             let dx = event.getDoubleValueField(.mouseEventDeltaX), dy = event.getDoubleValueField(.mouseEventDeltaY)
             let outputs = recognizers[button]!.moved(dx: dx, dy: dy)
             holdPointer(button, outputs, at: event.location, now)
-            apply(outputs, button)
+            if swiping == button { swipe.move(dx: dx, at: now) } else { apply(slides(outputs, button, dx, now), button) }
         default: return true
         }
         scheduleDeadline()
@@ -246,22 +255,72 @@ final class InputEngine: NSObject, @unchecked Sendable {
     /// Lets go of every button held down, without doing anything. A click waiting to become a double-click still counts.
     private func forgetPresses() {
         for (button, r) in recognizers where r.isDown { forget(button) }
+        if swiping != nil { swiping = nil; swipe.cancel() }
         freePointer()
         scheduleDeadline()
     }
     private func forget(_ button: Int) {
+        if swiping == button { swiping = nil; swipe.cancel() }
         if recognizers[button]?.isDragging == true { onAim?(nil) }
         recognizers[button] = nil; presses[button] = nil
     }
 
     /// Forgets buttons that came up unseen, which would otherwise keep the wheel for themselves.
     private func checkPresses() {
-        let held = Set(recognizers.filter { $0.value.isDown }.keys)
+        let held = Set(recognizers.filter { $0.value.isDown }.keys).subtracting(outside)
         let gone = lost.check(held) { CGMouseButton(rawValue: UInt32($0)).map { CGEventSource.buttonState(.hidSystemState, button: $0) } ?? false }
         guard !gone.isEmpty else { return }
         gone.forEach(forget)
         freePointer()
         scheduleDeadline()
+    }
+
+    /// A drag that would jump to another Space starts to move there with the hand instead.
+    private func slides(_ outputs: [ButtonRecognizer.Output], _ button: Int, _ dx: Double, _ now: Double) -> [ButtonRecognizer.Output] {
+        guard settings.spacesFollow, swiping == nil, let press = presses[button], SpaceSwipe.works else { return outputs }
+        for case .trigger(let t) in outputs where t == .dragLeft || t == .dragRight {
+            let wants: SystemAction = t == .dragLeft ? .spaceRight : .spaceLeft
+            guard press.actions[t] == .system(wants) else { continue }
+            swiping = button
+            swipe.begin(dx: dx, at: now)
+            return outputs.filter { $0 != .trigger(t) }
+        }
+        return outputs
+    }
+
+    /// Presses a button that macOS doesn't know about, such as the gesture button on a Logitech mouse. Any thread.
+    func press(_ button: Int, isDown: Bool) {
+        perform { [self] in
+            guard tap != nil, let here = CGEvent(source: nil) else { return }
+            let now = ProcessInfo.processInfo.systemUptime, keys = ModifierSet(flags: here.flags.rawValue)
+            if isDown {
+                if let capture { self.capture = nil; capture(button); return }
+                if let r = recognizers[button], !r.isDown, presses[button]?.held != keys { apply(recognizers[button]!.fire(at: .infinity), button); recognizers[button] = nil }
+                if recognizers[button] == nil {
+                    guard let actions = settings.actions(for: button, held: keys, over: nil, mouse: nil) else { return }
+                    presses[button] = Press(actions: actions, held: keys)
+                    recognizers[button] = ButtonRecognizer(actions: actions, timing: settings.front(nil).timing)
+                }
+                outside.insert(button)
+                apply(recognizers[button]!.down(at: now), button)
+            } else {
+                outside.remove(button)
+                guard recognizers[button]?.isDown == true else { return }
+                if swiping == button { swiping = nil; swipe.end(at: now) }
+                apply(recognizers[button]!.up(at: now), button)
+                if recognizers[button]!.isIdle { recognizers[button] = nil }
+            }
+            scheduleDeadline()
+        }
+    }
+    /// The hand moved while that button was down. The mouse sends this to Scurry and not to the pointer.
+    func move(_ button: Int, dx: Double, dy: Double) {
+        perform { [self] in
+            guard recognizers[button]?.isDown == true else { return }
+            let now = ProcessInfo.processInfo.systemUptime, outputs = recognizers[button]!.moved(dx: dx, dy: dy)
+            if swiping == button { swipe.move(dx: dx, at: now) } else { apply(slides(outputs, button, dx, now), button) }
+            scheduleDeadline()
+        }
     }
 
     /// Hides this press from apps, including the button coming up again.
@@ -315,6 +374,8 @@ final class InputEngine: NSObject, @unchecked Sendable {
     /// Clicks an extra mouse button at the pointer, without Scurry catching it again. Any thread.
     /// `flags` replaces the keys being held.
     func click(_ button: Int, flags: CGEventFlags? = nil) {
+        // Not one macOS has.
+        guard button != LogitechSettings.button else { return }
         guard let position = CGEvent(source: nil)?.location, let b = CGMouseButton(rawValue: UInt32(button)) else { return }
         for type in [CGEventType.otherMouseDown, .otherMouseUp] {
             let e = CGEvent(mouseEventSource: source, mouseType: type, mouseCursorPosition: position, mouseButton: b)

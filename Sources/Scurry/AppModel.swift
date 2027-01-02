@@ -11,7 +11,7 @@ import os
     @Published var config: AppConfig { didSet { if config != oldValue { configChanged() } } }
     @Published private(set) var hasPermission = AXIsProcessTrusted()
     @Published private(set) var isRunning = false
-    @Published var isPaused = false { didSet { if isPaused { runner.cancelAll() }; updateMice(); refresh(); displays.settingsChanged(); keyboards.settingsChanged() } }
+    @Published var isPaused = false { didSet { if isPaused { runner.cancelAll() }; updateMice(); refresh(); displays.settingsChanged(); keyboards.settingsChanged(); trackpad.settingsChanged(); logitech.settingsChanged() } }
     @Published private(set) var launchesAtLogin = SMAppService.mainApp.status == .enabled
     @Published var message: String?
     @Published var isFullScreen = false
@@ -25,7 +25,7 @@ import os
     }
 
     /// True until someone finishes or skips the first-run guide.
-    @Published var showsGuide: Bool { didSet { UserDefaults.standard.set(!showsGuide, forKey: "finishedGuide"); keyboards.settingsChanged() } }
+    @Published var showsGuide: Bool { didSet { UserDefaults.standard.set(!showsGuide, forKey: "finishedGuide"); keyboards.settingsChanged(); trackpad.settingsChanged() } }
 
     /// The mouse whose settings the pages show. nil is every mouse.
     @Published var editedMouse: MouseID?
@@ -43,13 +43,15 @@ import os
     private(set) lazy var displays = DisplayController(model: self)
     private(set) lazy var keyboards = KeyboardController(model: self) { [runner, practice] action, button, trigger in
         if let report = practice.withLock({ $0 }) { report(action, button, trigger) } else { runner.run(action, button: button, trigger: trigger) }
-    }
+    } insert: { [runner] in runner.insert($0, back: $1) }
+    private(set) lazy var trackpad = TrackpadController(model: self, runner: runner)
+    private(set) lazy var logitech = LogitechController(model: self) { [runner] in runner.run($0) }
     private let runner: ActionRunner
     private let pointer = PointerSpeed()
     private let outline = SnapOutline()
     private let guide = GestureGuide()
     private var watcher: DeviceWatcher?
-    private var ticks = 0
+    private var ticks = 0, timer: Timer?
     private let store: ConfigStore
     private let data: SavedData
     /// Set once Scurry's data has been removed, so quitting doesn't write it again.
@@ -84,6 +86,7 @@ import os
             DispatchQueue.main.async { MainActor.assumeIsolated { if let self { self.guide.show(hint, zoom: self.textSize.rawValue) } } }
         }
         runner.onDisplay = { [displays] in displays.handle($0) }
+        runner.onSnippets = { [weak self] in self?.keyboards.showSnippets() }
         engine.attachDisplayLink()
         frontmost = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
         pushProfile()
@@ -92,7 +95,7 @@ import os
             forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] note in
             let id = (note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)?.bundleIdentifier
             // System Settings can change the pointer too, so make sure of it after switching apps.
-            MainActor.assumeIsolated { self?.frontmost = id; self?.pushProfile(); self?.updateMice(); self?.displays.lookAtApp(); self?.keyboards.appChanged(id) }
+            MainActor.assumeIsolated { self?.frontmost = id; self?.pushProfile(); self?.updateMice(); self?.displays.lookAtApp(); self?.keyboards.appChanged(id); self?.trackpad.appChanged(id) }
         })
         for name in [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification] {
             observers.append(NSWorkspace.shared.notificationCenter.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
@@ -111,20 +114,24 @@ import os
             MainActor.assumeIsolated { self?.engine.attachDisplayLink() }
         })
         for name in [NSWorkspace.didWakeNotification, NSWorkspace.sessionDidBecomeActiveNotification] {
-            observers.append(NSWorkspace.shared.notificationCenter.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.updateMice(); self?.keyboards.look() } })
+            observers.append(NSWorkspace.shared.notificationCenter.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.updateMice(); self?.keyboards.look(); self?.trackpad.woke(); self?.logitech.woke() } })
         }
-        watcher = DeviceWatcher { [weak self] in self?.updateMice() }
-        // Notices a granted or revoked permission. A tap left behind
-        // after permission is revoked can block input, so this check matters for safety.
-        let timer = Timer(timeInterval: 2, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.tick() } }
-        timer.tolerance = 0.5
-        RunLoop.main.add(timer, forMode: .common)
+        watcher = DeviceWatcher { [weak self] in self?.updateMice(); self?.trackpad.look(); self?.logitech.look() }
+        // macOS says when someone changes Accessibility settings, a moment before the answer changes.
+        observers.append(DistributedNotificationCenter.default().addObserver(forName: Notification.Name("com.apple.accessibility.api"), object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in
+                for wait in [0.1, 0.5, 1.5] { try? await Task.sleep(for: .seconds(wait)); self?.refresh() }
+            }
+        })
         updateMice()
         refresh()
         updates.isReady = { [weak self] in self?.showsGuide == false }
         updates.start()
         displays.start()
         keyboards.start()
+        trackpad.appChanged(frontmost)
+        trackpad.look()
+        logitech.settingsChanged()
     }
 
     var status: Status {
@@ -135,7 +142,8 @@ import os
 
     private func refresh() {
         let trusted = AXIsProcessTrusted()
-        if trusted != hasPermission { hasPermission = trusted; displays.settingsChanged(); keyboards.settingsChanged() }
+        keepLooking(every: trusted ? 5 : 2)
+        if trusted != hasPermission { hasPermission = trusted; displays.settingsChanged(); keyboards.settingsChanged(); trackpad.settingsChanged(); logitech.settingsChanged() }
         let shouldRun = trusted && !isPaused
         guard shouldRun != isRunning else { engine.refreshWindows(); return }
         engine.setRunning(shouldRun) { [weak self] running in
@@ -143,11 +151,21 @@ import os
         }
     }
 
+    /// Notices a granted or revoked permission even if macOS says nothing. A tap left behind
+    /// after permission is revoked can block input, so this check matters for safety.
+    private func keepLooking(every seconds: Double) {
+        guard timer?.timeInterval != seconds else { return }
+        timer?.invalidate()
+        let t = Timer(timeInterval: seconds, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.tick() } }
+        t.tolerance = seconds * 0.4
+        RunLoop.main.add(t, forMode: .common); timer = t
+    }
+
     private func tick() {
         refresh()
         // macOS says when a mouse comes or goes. This is only in case it ever doesn't.
         ticks += 1
-        if ticks.isMultiple(of: 30) { updateMice(); keyboards.look() }
+        if ticks.isMultiple(of: 12) { updateMice(); keyboards.look(); trackpad.look() }
     }
 
     /// Sets the pointer for every connected mouse, and lets go of its buttons if one has gone.
@@ -162,7 +180,7 @@ import os
     }
 
     /// Leaves the Mac as it was found.
-    func handBack() { engine.shutDown(); pointer.apply(nil); displays.shutDown(); keyboards.shutDown() }
+    func handBack() { engine.shutDown(); pointer.apply(nil); displays.shutDown(); keyboards.shutDown(); trackpad.shutDown(); logitech.stop() }
 
     /// The monitor brightness chosen for the app in front.
     var frontBrightness: Double? { frontmost.flatMap { id in config.appProfiles.first { $0.bundleID == id }?.brightness } }
@@ -172,6 +190,8 @@ import os
         updateMice()
         displays.settingsChanged()
         keyboards.settingsChanged()
+        trackpad.settingsChanged()
+        logitech.settingsChanged()
         saveTask?.cancel()
         saveTask = Task {
             try? await Task.sleep(for: .milliseconds(300))
@@ -187,7 +207,34 @@ import os
 
     func saveNow() {
         guard !isRemoved else { return }
-        do { try store.save(config) } catch { message = "Your settings could not be saved: \(error.localizedDescription)" }
+        do { try store.save(config) } catch { message = L("Your settings could not be saved: \(error.localizedDescription)") }
+    }
+
+    /// Opens the window on a page.
+    func openPage(_ p: Page) { requestedPage = p; showWindow?() }
+    /// Set by whoever has the window.
+    var showWindow: (() -> Void)?
+
+    // MARK: Links
+
+    /// Links do nothing until someone has allowed them once.
+    @Published var allowsLinks = UserDefaults.standard.bool(forKey: "allowsLinks") { didSet { UserDefaults.standard.set(allowsLinks, forKey: "allowsLinks") } }
+    private var isAskingAboutLinks = false
+    func open(_ url: URL) {
+        guard !showsGuide, !isAskingAboutLinks else { return }
+        guard let c = LinkCommand(url) else { message = L("Scurry doesn't understand that link."); openPage(.shortcuts); return }
+        if !allowsLinks {
+            isAskingAboutLinks = true; defer { isAskingAboutLinks = false }
+            let a = NSAlert()
+            a.messageText = L("Let links control Scurry?")
+            a.informativeText = L("Something opened a Scurry link. Links let Apple's Shortcuts change your displays or pause Scurry. Websites can open links too. They can't read anything, run anything or change your settings for the mouse and keyboard.")
+            a.addButton(withTitle: L("Don't Allow")); a.addButton(withTitle: L("Allow"))
+            NSApp.activate()
+            guard a.runModal() == .alertSecondButtonReturn else { return }
+            allowsLinks = true
+        }
+        if case .pause(let on) = c { isPaused = on ?? !isPaused; return }
+        if let problem = displays.follow(c) { Problem.show(L("The link didn't work"), problem) }
     }
 
     // MARK: System
@@ -199,7 +246,7 @@ import os
 
     func setLaunchAtLogin(_ on: Bool) {
         do { if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() } }
-        catch { message = "Launch at login could not be changed: \(error.localizedDescription)" }
+        catch { message = L("Launch at login could not be changed: \(error.localizedDescription)") }
         launchesAtLogin = SMAppService.mainApp.status == .enabled
     }
 
@@ -211,7 +258,7 @@ import os
         do {
             if SMAppService.mainApp.status == .enabled { try SMAppService.mainApp.unregister() }
             try data.removeFolder()
-        } catch { message = "Scurry's data could not be removed: \(error.localizedDescription)"; return }
+        } catch { message = L("Scurry's data could not be removed: \(error.localizedDescription)"); return }
         isRemoved = true
         NSWorkspace.shared.activateFileViewerSelecting([Bundle.main.bundleURL])
         NSApp.terminate(nil)
@@ -241,7 +288,7 @@ import os
                 }
                 return (OtherApps.mouseApps(running: apps.map { ($0.id, $0.name) }), OtherApps.displayApps(running: apps.map(\.name)), OtherApps.keyboardApps(running: apps.map(\.id)), scrolling)
             }.value
-            if otherMouseApps != found.mouse { otherMouseApps = found.mouse }
+            if otherMouseApps != found.mouse { otherMouseApps = found.mouse; logitech.settingsChanged() }
             displays.otherAppsChanged(found.display)
             keyboards.otherAppsChanged(found.keyboard)
             if selfScrolling != found.scrolling { selfScrolling = found.scrolling; pushProfile() }
@@ -257,12 +304,12 @@ import os
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.json]; panel.nameFieldStringValue = "Scurry settings.json"
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        do { try SettingsFile.write(config, to: url) } catch { message = "The settings could not be exported: \(error.localizedDescription)" }
+        do { try SettingsFile.write(config, to: url) } catch { message = L("The settings could not be exported: \(error.localizedDescription)") }
     }
     func importSettings() {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.json]
-        if panel.runModal() == .OK, let url = panel.url { review(url, title: "Import settings") }
+        if panel.runModal() == .OK, let url = panel.url { review(url, title: L("Import settings")) }
     }
     func earlierVersions() -> [(date: Date, url: URL)] { store.earlierVersions() }
 
@@ -270,9 +317,9 @@ import os
     func review(_ url: URL, title: String) {
         do { review = SettingsReview(title: title, new: try SettingsFile.read(url), old: config) } catch {
             message = switch error as? SettingsFile.Problem {
-            case .newer: "That file is from a newer version of Scurry. Update Scurry first. Your settings haven't changed."
-            case .tooBig: "That file is too big to be Scurry settings. Your settings haven't changed."
-            default: "That file isn't Scurry settings, or it's damaged. Your settings haven't changed."
+            case .newer: L("That file is from a newer version of Scurry. Update Scurry first. Your settings haven't changed.")
+            case .tooBig: L("That file is too big to be Scurry settings. Your settings haven't changed.")
+            default: L("That file isn't Scurry settings, or it's damaged. Your settings haven't changed.")
             }
         }
     }

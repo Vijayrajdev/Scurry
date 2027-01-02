@@ -7,11 +7,11 @@ struct SnapCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             Text("Window snapping").face(.system(size: 15, weight: .semibold))
-            option("Snap the window under the pointer", "Otherwise, Scurry snaps the window in front.", $model.config.snapsUnderPointer)
-            option("Show where the window will land", "Drag to see an outline, and let go to snap. Drag back to cancel.", $model.config.snapPreview)
-            option("Change size when you snap again", "Repeat a half to get two thirds, then one third.", $model.config.snapCycles)
-            SliderRow(title: model.config.snapGap == 0 ? "Space around windows, none" : "Space around windows, \(Int(model.config.snapGap)) points", low: "None", high: "Wide",
-                      value: Binding(get: { model.config.snapGap }, set: { model.config.snapGap = ($0 / 2).rounded() * 2 }), range: 0...40, spoken: { "\(Int($0)) points" })
+            option(L("Snap the window under the pointer"), L("Otherwise, Scurry snaps the window in front."), $model.config.snapsUnderPointer)
+            option(L("Show where the window will land"), L("Drag to see an outline, and let go to snap. Drag back to cancel."), $model.config.snapPreview)
+            option(L("Change size when you snap again"), L("Repeat a half to get two thirds, then one third."), $model.config.snapCycles)
+            SliderRow(title: model.config.snapGap == 0 ? L("Space around windows, none") : L("Space around windows, \(Int(model.config.snapGap)) points"), low: L("None"), high: L("Wide"),
+                      value: Binding(get: { model.config.snapGap }, set: { model.config.snapGap = ($0 / 2).rounded() * 2 }), range: 0...40, spoken: { L("\(Int($0)) points") })
         }.toggleStyle(TrailingSwitchStyle()).card()
     }
 }

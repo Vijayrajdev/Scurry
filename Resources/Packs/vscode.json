@@ -1,0 +1,20 @@
+{
+  "id": "vscode",
+  "name": "Visual Studio Code",
+  "bundleIDs": ["com.microsoft.VSCode", "com.microsoft.VSCodeInsiders"],
+  "summary": "Move through code, files and panels.",
+  "items": [
+    {"button": 3, "trigger": "click", "name": "Go back", "keyCode": 27, "keys": ["control"]},
+    {"button": 3, "trigger": "dragLeft", "name": "Previous editor", "keyCode": 123, "keys": ["option", "command"]},
+    {"button": 3, "trigger": "dragRight", "name": "Next editor", "keyCode": 124, "keys": ["option", "command"]},
+    {"button": 3, "trigger": "dragUp", "name": "Command palette", "keyCode": 35, "keys": ["shift", "command"]},
+    {"button": 3, "trigger": "dragDown", "name": "Terminal", "keyCode": 50, "keys": ["control"]},
+    {"button": 3, "trigger": "scrollUp", "name": "Zoom in", "system": "zoomIn"},
+    {"button": 3, "trigger": "scrollDown", "name": "Zoom out", "system": "zoomOut"},
+    {"button": 4, "trigger": "click", "name": "Go forward", "keyCode": 27, "keys": ["control", "shift"]},
+    {"button": 4, "trigger": "dragUp", "name": "Go to definition", "keyCode": 111, "keys": []},
+    {"button": 4, "trigger": "dragDown", "name": "Quick open", "keyCode": 35, "keys": ["command"]},
+    {"button": 4, "trigger": "dragLeft", "name": "Side bar", "keyCode": 11, "keys": ["command"]},
+    {"button": 4, "trigger": "dragRight", "name": "Split the editor", "keyCode": 42, "keys": ["command"]}
+  ]
+}

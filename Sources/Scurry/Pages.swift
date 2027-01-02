@@ -19,7 +19,7 @@ struct ScrollingPage: View {
             set: { profile.wrappedValue.scroll = $0 })
         let current = ScrollPreset.matching(scroll.wrappedValue)
         PageStack {
-            PageHeader(title: "Scrolling", subtitle: model.scope(p, app: "is under the pointer") ?? "Pick a feel. Your trackpad stays as it is.")
+            PageHeader(title: L("Scrolling"), subtitle: model.scope(p, underPointer: true) ?? L("Pick a feel. Your trackpad stays as it is."))
             ProfilePicker(profileID: $profileID)
             if !isDefault {
                 Toggle("Use different scrolling here", isOn: Binding(
@@ -49,7 +49,7 @@ struct ScrollingPage: View {
                     HStack {
                         Text("Fine-tune").face(.system(size: 15, weight: .semibold))
                         Spacer()
-                        Text(current == nil ? "Custom" : current!.title).foregroundStyle(Color.secondaryText).contentTransition(.opacity)
+                        Text(current == nil ? L("Custom") : current!.title).foregroundStyle(Color.secondaryText).contentTransition(.opacity)
                     }
                     Toggle(isOn: scroll.adaptive) {
                         VStack(alignment: .leading, spacing: 2) {
@@ -57,14 +57,14 @@ struct ScrollingPage: View {
                             Text("Slow turns stay precise and quick flicks travel further.").face(.callout).foregroundStyle(Color.secondaryText)
                         }
                     }.disabled(!scroll.wrappedValue.smooth)
-                    SliderRow(title: "Speed", low: "Slower", high: "Faster", value: scroll.speed, range: 0.25...4, spoken: timesSpoken)
-                    SliderRow(title: "Glide", low: "Short", high: "Long", value: scroll.smoothness, range: 0...1).disabled(!scroll.wrappedValue.smooth)
+                    SliderRow(title: L("Speed"), low: L("Slower"), high: L("Faster"), value: scroll.speed, range: 0.25...4, spoken: timesSpoken)
+                    SliderRow(title: L("Glide"), low: L("Short"), high: L("Long"), value: scroll.smoothness, range: 0...1).disabled(!scroll.wrappedValue.smooth)
                     Toggle("Reverse the wheel direction", isOn: scroll.reverse)
-                    option("Separate settings for sideways scrolling", "For a wheel that tilts, or scrolling with \((model.config.wheelKeys ?? WheelKeys())[.sideways]?.symbol ?? "a key") held.", scroll.hasOwnSideways)
+                    option(L("Separate settings for sideways scrolling"), L("For a wheel that tilts, or scrolling with \((model.config.wheelKeys ?? WheelKeys())[.sideways]?.symbol ?? L("a key")) held."), scroll.hasOwnSideways)
                     if let side = Binding(scroll.sideways) {
                         VStack(alignment: .leading, spacing: 18) {
-                            SliderRow(title: "Sideways speed", low: "Slower", high: "Faster", value: side.speed, range: 0.25...4, spoken: timesSpoken)
-                            SliderRow(title: "Sideways glide", low: "Short", high: "Long", value: side.smoothness, range: 0...1).disabled(!scroll.wrappedValue.smooth)
+                            SliderRow(title: L("Sideways speed"), low: L("Slower"), high: L("Faster"), value: side.speed, range: 0.25...4, spoken: timesSpoken)
+                            SliderRow(title: L("Sideways glide"), low: L("Short"), high: L("Long"), value: side.smoothness, range: 0...1).disabled(!scroll.wrappedValue.smooth)
                             Toggle("Reverse sideways scrolling", isOn: side.reverse)
                         }.padding(.leading, 22).transition(.opacity)
                     }
@@ -85,23 +85,23 @@ struct ScrollingPage: View {
     }
 }
 
-func timesSpoken(_ v: Double) -> String { "\(v.formatted(.number.precision(.fractionLength(0...2)))) times" }
+func timesSpoken(_ v: Double) -> String { L("\(v.formatted(.number.precision(.fractionLength(0...2)))) times") }
 
 extension ScrollPreset {
     var title: String {
         switch self {
-        case .trackpad: "Trackpad"
-        case .reading: "Reading"
-        case .precise: "Precise"
-        case .fast: "Fast"
+        case .trackpad: L("Trackpad")
+        case .reading: L("Reading")
+        case .precise: L("Precise")
+        case .fast: L("Fast")
         }
     }
     var detail: String {
         switch self {
-        case .trackpad: "Natural glide"
-        case .reading: "Slow and soft"
-        case .precise: "Stops quickly"
-        case .fast: "Long pages"
+        case .trackpad: L("Natural glide")
+        case .reading: L("Slow and soft")
+        case .precise: L("Stops quickly")
+        case .fast: L("Long pages")
         }
     }
     var symbol: String {
@@ -116,7 +116,7 @@ extension ScrollPreset {
 
 /// Something to scroll, so a change can be felt straight away.
 struct TryScrolling: View {
-    var title = "Scroll here to try it", height: CGFloat = 226
+    var title = L("Scroll here to try it"), height: CGFloat = 226
     @Environment(\.uiScale) private var scale
     var body: some View {
         ScrollView {
@@ -128,7 +128,7 @@ struct TryScrolling: View {
                         .background(Theme.accent.opacity(0.18 + 0.5 * Double(i % 6) / 6), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
             }.padding(12)
-        }
+        }.scrollIndicators(ScrollBars.visibility)
         .sized(height: height).background(Theme.well).clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 }
@@ -160,7 +160,7 @@ struct AppsPage: View {
     }
     var body: some View {
         PageStack {
-            PageHeader(title: "Apps", subtitle: "Give an app its own buttons or scrolling. Anything you don't change follows All apps.")
+            PageHeader(title: L("Apps"), subtitle: L("Give an app its own buttons or scrolling. Anything you don't change follows All apps."))
             Button("Add an app", systemImage: "plus", action: addApp).buttonStyle(PillButtonStyle(prominent: true))
             if !model.config.appProfiles.isEmpty {
                 VStack(spacing: 14) {
@@ -171,7 +171,7 @@ struct AppsPage: View {
                             icon(p).resizable().sized(width: 34, height: 34).accessibilityHidden(true)
                             VStack(alignment: .leading) {
                                 Text(p.name).face(.headline)
-                                Text(p.isOff ? "Scurry is off here" : "\(p.mappings.count) button change\(p.mappings.count == 1 ? "" : "s")" + (p.scroll == nil ? "" : ", own scrolling"))
+                                Text(p.isOff ? L("Scurry is off here") : p.scroll == nil ? L("Changed button actions: \(p.mappings.count)") : L("Changed button actions: \(p.mappings.count), and its own scrolling"))
                                     .face(.callout).foregroundStyle(Color.secondaryText)
                             }
                             Spacer(minLength: 0)
@@ -186,6 +186,7 @@ struct AppsPage: View {
                 }.card()
             }
             if model.config.appProfiles.isEmpty { Text("No app settings yet.").foregroundStyle(Color.secondaryText) }
+            PacksCard()
             VStack(alignment: .leading, spacing: 12) {
                 Text("Apps that scroll by themselves").face(.system(size: 15, weight: .semibold))
                 Text("Remote desktops, virtual machines and games have their own scrolling, so Scurry doesn't smooth it a second time. Everything else still works there.").foregroundStyle(Color.secondaryText).fixedSize(horizontal: false, vertical: true)
@@ -215,8 +216,8 @@ struct AppsPage: View {
 
     private func addApp() {
         guard let url = chooseApp() else { return }
-        guard let id = Bundle(url: url)?.bundleIdentifier else { model.message = "That app has no identifier, so it can't have its own settings."; return }
-        guard !model.config.appProfiles.contains(where: { $0.bundleID == id }) else { model.message = "That app is already in the list."; return }
+        guard let id = Bundle(url: url)?.bundleIdentifier else { model.message = L("That app has no identifier, so it can't have its own settings."); return }
+        guard !model.config.appProfiles.contains(where: { $0.bundleID == id }) else { model.message = L("That app is already in the list."); return }
         withAnimation(.smooth) { model.config.appProfiles.append(Profile(name: appName(url.path), bundleID: id)) }
     }
 }

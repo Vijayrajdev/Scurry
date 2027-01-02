@@ -27,6 +27,7 @@ public struct InputSettings: Equatable, Sendable {
     public var frontApp: String?
     public var wheelKeys = WheelKeys()
     public var holdsPointer = true
+    public var spacesFollow = false
     /// macOS's own natural scrolling turns the wheel's numbers around.
     public var flipped = true
     public init() {}
@@ -71,7 +72,7 @@ extension AppConfig {
         s.usual = table(nil); s.frontApp = front
         for m in mice { s.mice[m.mouse] = table(m.mouse) }
         s.wheelKeys = wheelKeys ?? WheelKeys()
-        s.holdsPointer = holdsPointer
+        s.holdsPointer = holdsPointer; s.spacesFollow = spacesFollow
         s.flipped = flipped
         return s
     }

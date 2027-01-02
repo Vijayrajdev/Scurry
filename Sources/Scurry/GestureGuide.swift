@@ -53,11 +53,11 @@ extension GestureHint {
     var hasDrags: Bool { Trigger.drags.contains { action($0) != nil } }
     /// The rows under the picture.
     var others: [(trigger: Trigger, words: String, action: Action)] {
-        [(.scrollUp, "Turn the wheel up"), (.scrollDown, "Turn the wheel down"), (.withMiddle, "Press the wheel"), (.withButton4, "Press Button 4"), (.withButton5, "Press Button 5")]
+        [(.scrollUp, L("Turn the wheel up")), (.scrollDown, L("Turn the wheel down")), (.withMiddle, L("Press the wheel")), (.withButton4, L("Press Button 4")), (.withButton5, L("Press Button 5"))]
             .compactMap { t, words in action(t).map { (t, words, $0) } }
     }
     var spoken: String {
-        let drags = [(Trigger.dragLeft, "left"), (.dragRight, "right"), (.dragUp, "up"), (.dragDown, "down")].compactMap { t, way in action(t).map { "Drag \(way): \($0.title)." } }
+        let drags = [(Trigger.dragLeft, "left"), (.dragRight, "right"), (.dragUp, "up"), (.dragDown, "down")].compactMap { t, way in action(t).map { L("Drag \(way): \($0.title).") } }
         return ([buttonName(button) + "."] + drags + others.map { "\($0.words): \($0.action.title)." }).joined(separator: " ")
     }
 }

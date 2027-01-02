@@ -8,10 +8,12 @@ let tools = "26.0"
 let package = Package(
     name: "Scurry",
     platforms: [.macOS(.v14)],
+    // Installs updates. It's the only code here that Scurry didn't write, so its version is fixed.
+    dependencies: [.package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.11.2")],
     targets: [
         .target(name: "ScurryCore"),
-        .executableTarget(name: "Scurry", dependencies: ["ScurryCore"], linkerSettings: [
-            .unsafeFlags(["-platform_version", "macos", "14.0", tools].flatMap { ["-Xlinker", $0] }),
+        .executableTarget(name: "Scurry", dependencies: ["ScurryCore", .product(name: "Sparkle", package: "Sparkle")], linkerSettings: [
+            .unsafeFlags(["-platform_version", "macos", "14.0", tools].flatMap { ["-Xlinker", $0] } + ["-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks"]),
         ]),
         .testTarget(name: "ScurryCoreTests", dependencies: ["ScurryCore"]),
     ]

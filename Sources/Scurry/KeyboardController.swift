@@ -18,6 +18,8 @@ import SwiftUI
     private unowned let model: AppModel
     private let swaps = KeyboardSwaps()
     private let run: (Action, Int, Trigger) -> Void
+    /// Types text, then goes back a number of characters.
+    private let insert: (String, Int) -> Void
     private var watcher: DeviceWatcher?
     private var asked: [UInt32] = [], askedFor: [KeyShortcut]?, layerKey: UInt32?, layerKeys: [UInt32] = []
     private var repeating: Task<Void, Never>?, holding: Task<Void, Never>?, layerWatch: Task<Void, Never>?, checking: Task<Void, Never>?
@@ -26,8 +28,13 @@ import SwiftUI
     /// How many recorders are open. A shortcut must reach them instead of running.
     private var recorders = 0
     private var front: String?
+    private var judge = TapJudge()
+    /// A shortcut being held, to see whether it's a long press.
+    private var pressing: (id: UUID, wait: Task<Void, Never>, isHeld: Bool)?
+    private var secondKeys: [UInt32] = [], secondWait: Task<Void, Never>?
+    private let languages = InputSources()
 
-    init(model: AppModel, run: @escaping (Action, Int, Trigger) -> Void) { self.model = model; self.run = run }
+    init(model: AppModel, run: @escaping (Action, Int, Trigger) -> Void, insert: @escaping (String, Int) -> Void) { self.model = model; self.run = run; self.insert = insert }
 
     private var config: KeyboardConfig { model.config.keyboard }
     private var isActive: Bool { config.isOn && !model.isPaused }
@@ -48,7 +55,10 @@ import SwiftUI
     /// Finds the keyboards, and makes sure each has its keys.
     func look() {
         let now = swaps.connected()
-        if now != keyboards { keyboards = now }
+        if now != keyboards {
+            if isActive { languages.changed(from: keyboards.map(\.keyboard), to: now.map(\.keyboard), config) }
+            keyboards = now
+        }
         applySwaps()
         refresh()
     }
@@ -76,7 +86,7 @@ import SwiftUI
         edit(&new[k.keyboard, k.name])
         let before = old[k.keyboard, k.name].all, after = new[k.keyboard, k.name].all
         let missing = KeySafety.missing(after: after)
-        guard missing.isEmpty else { return "\(k.name) would be left without \(missing.formatted(.list(type: .and))). Give another key that job first." }
+        guard missing.isEmpty else { return L("\(k.name) would be left without \(missing.formatted(.list(type: .and))). Give another key that job first.") }
         model.config.keyboard = new
         if KeySafety.isRisky(after.filter { !before.contains($0) && !Self.isAltSwap($0) }) { ask(old) }
         return nil
@@ -123,24 +133,41 @@ import SwiftUI
         let on = canAct && !off
         let want = on ? config.active(in: front) : []
         let quits = on && config.holdToQuit && front != nil && front != Bundle.main.bundleIdentifier && front != "com.apple.finder"
-        let signature = want + (quits ? [Self.quit] : [])
-        if signature != askedFor {
-            repeating?.cancel(); repeating = nil
+        let starter = on ? config.activeStarter.map { KeyShortcut($0, .disabled, bundleID: "") } : nil
+        let signature = want + (quits ? [Self.quit] : []) + (starter.map { [KeyShortcut($0.combo, $0.action)] } ?? [])
+        // Their identifiers are new each time, so compare what matters.
+        if signature.map(\.meaning) != askedFor?.map(\.meaning) {
+            closeSecond(); repeating?.cancel(); repeating = nil
             asked.forEach(Hotkeys.shared.remove); asked = []; askedFor = signature
             var no = Set<UUID>()
             for s in want {
-                if s.action.presses(s.combo.plain) { no.insert(s.id); continue }
+                if s.action.presses(s.combo.plain) || s.combo.plain == starter?.combo.plain { no.insert(s.id); continue }
                 if let id = Hotkeys.shared.add(s.combo.plain, { [weak self] in self?.pressed(s, $0) }) { asked.append(id) } else { no.insert(s.id) }
             }
             if quits, let id = Hotkeys.shared.add(Self.quit.combo.plain, { [weak self] in self?.quitKey($0) }) { asked.append(id) }
+            if let starter, let id = Hotkeys.shared.add(starter.combo.plain, { [weak self] in if $0 { self?.openSecond() } }) { asked.append(id) }
             if no != unavailable { unavailable = no }
         }
-        if on, config.usesLayer, layerKey == nil { layerKey = Hotkeys.shared.add(KeyStroke(keyCode: 79)) { [weak self] in $0 ? self?.openLayer() : self?.letGo() } }
+        if on, config.usesLayer, layerKey == nil { layerKey = Hotkeys.shared.add(KeyStroke(keyCode: 79)) { [weak self] in $0 ? self?.openLayer() : self?.closeLayer() } }
         else if !(on && config.usesLayer), let id = layerKey { Hotkeys.shared.remove(id); layerKey = nil; letGo() }
     }
 
     private func pressed(_ s: KeyShortcut, _ isDown: Bool) {
         repeating?.cancel(); repeating = nil
+        if let held = s.held {
+            guard isDown else {
+                // Let go early: the ordinary action, and only now, because a long press might still have come.
+                if let p = pressing, p.id == s.id { pressing = nil; p.wait.cancel(); if !p.isHeld { perform(s.action) } }
+                return
+            }
+            pressing?.wait.cancel()
+            pressing = (s.id, Task {
+                guard (try? await Task.sleep(for: .seconds(LongPress.time))) != nil, pressing?.id == s.id else { return }
+                pressing?.isHeld = true
+                perform(held)
+            }, false)
+            return
+        }
         guard isDown else { return }
         perform(s.action)
         guard s.action.repeatsOnKeys else { return }
@@ -166,8 +193,10 @@ import SwiftUI
 
     private func openLayer() {
         guard layerKeys.isEmpty else { return }
+        closeSecond()
+        judge.down(at: ProcessInfo.processInfo.systemUptime)
         for s in config.layerShortcuts where s.action != .disabled && s.action != .passThrough {
-            if let id = Hotkeys.shared.add(s.combo.plain, { [weak self] in self?.holding?.cancel(); self?.card.hide(); self?.pressed(s, $0) }) { layerKeys.append(id) }
+            if let id = Hotkeys.shared.add(s.combo.plain, { [weak self] in self?.judge.used(); self?.holding?.cancel(); self?.card.hide(); self?.pressed(s, $0) }) { layerKeys.append(id) }
         }
         holding = Task {
             guard config.showsGuide, (try? await Task.sleep(for: .milliseconds(600))) != nil else { return }
@@ -178,11 +207,63 @@ import SwiftUI
             while (try? await Task.sleep(for: .milliseconds(250))) != nil { if !CGEventSource.keyState(.hidSystemState, key: 79) { letGo(); return } }
         }
     }
+    /// The key really came up. Anything else that ends the layer isn't a tap.
+    private func closeLayer() {
+        let isTap = judge.up(at: ProcessInfo.processInfo.systemUptime)
+        letGo()
+        if isTap, canAct, let a = config.tapped { perform(a) }
+    }
     /// Gives every layer key back.
     func letGo() {
+        judge.forget(); closeSecond()
+        pressing?.wait.cancel(); pressing = nil
         layerKeys.forEach(Hotkeys.shared.remove); layerKeys = []
         layerWatch?.cancel(); holding?.cancel(); repeating?.cancel(); repeating = nil
         card.hide()
+    }
+
+    // MARK: Two presses
+
+    /// Waits for the second press. The letters go back to typing after a moment, whatever happens.
+    private func openSecond() {
+        closeSecond()
+        letGo()
+        let keys = config.sequenceKeys
+        for s in keys { if let id = Hotkeys.shared.add(KeyStroke(keyCode: s.combo.keyCode), { [weak self] in if $0 { self?.closeSecond(); self?.perform(s.action) } }) { secondKeys.append(id) } }
+        guard !secondKeys.isEmpty else { return }
+        if let id = Hotkeys.shared.add(KeyStroke(keyCode: 53), { [weak self] in if $0 { self?.closeSecond() } }) { secondKeys.append(id) }
+        card.show(SecondPressCard(keys: keys), zoom: model.textSize.rawValue)
+        secondWait = Task {
+            guard (try? await Task.sleep(for: .seconds(KeyboardConfig.sequenceTime))) != nil else { return }
+            closeSecond()
+        }
+    }
+    private func closeSecond() {
+        secondWait?.cancel(); secondWait = nil
+        guard !secondKeys.isEmpty else { return }
+        secondKeys.forEach(Hotkeys.shared.remove); secondKeys = []
+        card.hide()
+    }
+
+    // MARK: Snippets
+
+    private let snippetMenu = SnippetMenu()
+    func showSnippets() {
+        let all = config.snippets
+        letGo()
+        snippetMenu.show(all) { [weak self] s in self?.put(s) } manage: { [weak self] in self?.model.openPage(.snippets) }
+    }
+    private func put(_ s: Snippet) {
+        let now = Date(), clip = s.usesClipboard ? NSPasteboard.general.string(forType: .string) ?? "" : ""
+        let (text, back) = s.filled(date: now.formatted(date: .long, time: .omitted), time: now.formatted(date: .omitted, time: .shortened), clipboard: clip)
+        insert(text, back)
+    }
+
+    // MARK: Language
+
+    func setInputSource(_ id: String?, _ k: ConnectedKeyboard) {
+        model.config.keyboard[k.keyboard, k.name].inputSource = id
+        if let id { languages.use(id, for: k.keyboard) }
     }
 
     // MARK: Hold to quit
@@ -192,7 +273,7 @@ import SwiftUI
     private func quitKey(_ isDown: Bool) {
         holding?.cancel()
         guard isDown, let app = NSWorkspace.shared.frontmostApplication else { card.hide(after: 0.5); return }
-        card.show(QuitCard(name: app.localizedName ?? "this app", seconds: Self.quitTime), zoom: model.textSize.rawValue)
+        card.show(QuitCard(name: app.localizedName ?? L("this app"), seconds: Self.quitTime), zoom: model.textSize.rawValue)
         holding = Task {
             guard (try? await Task.sleep(for: .seconds(Self.quitTime))) != nil else { return }
             card.hide()
@@ -284,7 +365,7 @@ struct KeyGuideCard: View {
         HStack(alignment: .top, spacing: 28 * k) {
             VStack(alignment: .leading, spacing: 9 * k) {
                 Text("While you hold this key").face(.headline)
-                if config.layerArrows { row("H J K L", "Arrow keys", "arrowkeys") }
+                if config.layerArrows { row("H J K L", L("Arrow keys"), "arrowkeys") }
                 ForEach(Array(layer.prefix(12).enumerated()), id: \.offset) { row($1.0, $1.1.title, $1.1.symbol) }
                 if layer.isEmpty, !config.layerArrows { Text("Nothing is set yet.").foregroundStyle(Color.secondaryText) }
             }.sized(width: 250)
@@ -305,6 +386,22 @@ struct KeyGuideCard: View {
     }
 }
 
+/// The choices for the second press.
+struct SecondPressCard: View {
+    var keys: [KeyShortcut]
+    @Environment(\.uiScale) private var scale
+    var body: some View {
+        let k = scale.layout
+        VStack(alignment: .leading, spacing: 9 * k) {
+            Text("Now press").face(.headline)
+            ForEach(keys.prefix(14)) { s in
+                HStack(spacing: 10) { KeyCap(text: Key.at(s.combo.keyCode)?.name ?? s.combo.label); Text(s.action.title).lineLimit(1); Spacer(minLength: 0) }
+            }
+            Text("Escape cancels").face(.callout).foregroundStyle(Color.secondaryText)
+        }.sized(width: 270).face(.body).padding(24 * k).floatingCard(k)
+    }
+}
+
 /// A key, drawn small.
 struct KeyCap: View {
     var text: String
@@ -314,4 +411,9 @@ struct KeyCap: View {
             .padding(.horizontal, 8 * scale.text).frame(minWidth: 28 * scale.text, minHeight: 24 * scale.text)
             .background(Theme.raised, in: RoundedRectangle(cornerRadius: 7 * scale.text, style: .continuous))
     }
+}
+
+private extension KeyShortcut {
+    /// Everything but the identifier.
+    var meaning: [AnyHashable] { [combo, action, held as AnyHashable, bundleID as AnyHashable] }
 }

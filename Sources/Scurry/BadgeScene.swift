@@ -1,4 +1,6 @@
+import ScurryCore
 import SceneKit
+import ScurryCore
 import SwiftUI
 
 /// The author's name badge, on a lanyard in front of the wall. Drag it to swing it, click it to turn it over.
@@ -157,16 +159,16 @@ final class BadgeView: SCNView {
             words("Maker of Scurry", .systemFont(ofSize: 62, weight: .bold), .white, y: 54)
         }
     }
-    private static let backPicture = DeskModel.draw(996, 1416) { c in
+    private static var backPicture: NSImage { DeskModel.once("backPicture") { DeskModel.draw(996, 1416) { c in
         DeskModel.silk(996, 1416).draw(in: NSRect(x: 0, y: 0, width: 996, height: 1416))
         words("SCURRY", poster(300), .white, y: 620, wide: 760)
         words("Free and open source", .systemFont(ofSize: 58, weight: .semibold), .white, y: 480)
         words("From Chennai", .systemFont(ofSize: 46, weight: .medium), NSColor.white.withAlphaComponent(0.8), y: 400)
-    }
-    private static let strapPicture = DeskModel.draw(128, 860) { c in
+    } } }
+    private static var strapPicture: NSImage { DeskModel.once("strapPicture") { DeskModel.draw(128, 860) { c in
         c.setFillColor(DeskModel.rgb(0.86, 0, 0.77)); c.fill(CGRect(x: 0, y: 0, width: 128, height: 860))
         c.translateBy(x: 64, y: 430); c.rotate(by: .pi / 2)
         let l = CTLineCreateWithAttributedString(NSAttributedString(string: "SCURRY", attributes: [.font: poster(92), .foregroundColor: NSColor.white])), b = CTLineGetBoundsWithOptions(l, .useGlyphPathBounds)
         c.textPosition = CGPoint(x: -b.midX, y: -b.midY); CTLineDraw(l, c)
-    }
+    } } }
 }

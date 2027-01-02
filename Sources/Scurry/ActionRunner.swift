@@ -12,6 +12,8 @@ final class ActionRunner: @unchecked Sendable {
     private var snapping = WindowSnapper.Options()
     /// Asked first about brightness, sound and everything else a monitor can do. False means macOS should do it.
     var onDisplay: (@Sendable (SystemAction) -> Bool)?
+    /// Opens the list of snippets. Called on the main thread.
+    var onSnippets: (@MainActor @Sendable () -> Void)?
     /// Clicks one of the mouse's own buttons, with other keys than those held if given.
     private let clickButton: @Sendable (Int, CGEventFlags?) -> Void
 
@@ -63,6 +65,15 @@ final class ActionRunner: @unchecked Sendable {
         }
     }
 
+    /// Types text and moves back, for a snippet with a place for the cursor.
+    func insert(_ text: String, back: Int) {
+        // A moment, so the menu it came from is gone and the app has its keyboard back.
+        queue.asyncAfter(deadline: .now() + 0.12) { [self] in
+            type(text)
+            for _ in 0..<min(max(back, 0), Typing.limit) { press(123, []); usleep(1500) }
+        }
+    }
+
     private func type(_ text: String) {
         let g = lock.withLock { generation }
         for piece in Typing.pieces(text) {
@@ -99,6 +110,28 @@ final class ActionRunner: @unchecked Sendable {
         }
     }
 
+    private var isSwitching = false
+    /// One step in the app switcher, which stays open until `endSwitchingApps`.
+    func switchApps(forward: Bool) {
+        queue.async { [self] in
+            func post(_ key: UInt16, _ down: Bool, _ flags: CGEventFlags) { let e = CGEvent(keyboardEventSource: source, virtualKey: key, keyDown: down); e?.flags = flags; e?.post(tap: .cghidEventTap) }
+            if !isSwitching { isSwitching = true; post(55, true, .maskCommand) }
+            let flags: CGEventFlags = forward ? .maskCommand : [.maskCommand, .maskShift]
+            post(48, true, flags); post(48, false, flags)
+        }
+    }
+    func endSwitchingApps() {
+        queue.async { [self] in
+            guard isSwitching else { return }
+            isSwitching = false
+            CGEvent(keyboardEventSource: source, virtualKey: 55, keyDown: false).map { $0.flags = []; $0.post(tap: .cghidEventTap) }
+        }
+    }
+    /// Snaps the window under the pointer, whatever the usual choice is.
+    func snapPointed(_ p: SnapPosition) {
+        queue.async { [self] in var o = lock.withLock { snapping }; o.underPointer = true; WindowSnapper.snap(p, o) }
+    }
+
     /// Apps on macOS 26 and later, Launchpad before that.
     private func openLauncher() {
         for id in ["com.apple.apps.launcher", "com.apple.launchpad.launcher"] {
@@ -107,6 +140,8 @@ final class ActionRunner: @unchecked Sendable {
     }
 
     private func press(_ key: UInt16, _ modifiers: CGEventFlags) {
+        // Pressing Caps Lock this way does nothing, so turn it on or off.
+        if key == 57 { CapsLock.toggle(); return }
         var flags = modifiers
         if (123...126).contains(key) { flags.formUnion([.maskSecondaryFn, .maskNumericPad]) }
         if key == 103 { flags.insert(.maskSecondaryFn) }
@@ -171,10 +206,22 @@ final class ActionRunner: @unchecked Sendable {
             if let app = NSWorkspace.shared.frontmostApplication, app.bundleIdentifier != "com.apple.finder" { app.terminate() }
         case .previousApp: switchBack()
         case .appLauncher: openLauncher()
+        case .smartZoom: smartZoom()
+        case .snippets: if let onSnippets { DispatchQueue.main.async { MainActor.assumeIsolated { onSnippets() } } }
         // A moment later, or letting go of the button would wake it again.
         case .sleepDisplay: queue.asyncAfter(deadline: .now() + 0.8) { Self.launch("/usr/bin/pmset", ["displaysleepnow"]) }
         default: break
         }
+    }
+
+    /// What two taps with two fingers send: zoom to what's under the pointer, or back.
+    private func smartZoom() {
+        guard let e = CGEvent(source: source), let type = CGEventType(rawValue: 29), let kind = CGEventField(rawValue: 110) else { return }
+        e.type = type
+        // Not in Apple's headers: 22 is the gesture that zooms in and out again.
+        e.setIntegerValueField(kind, value: 22)
+        if let here = CGEvent(source: nil)?.location { e.location = here }
+        e.post(tap: .cgSessionEventTap)
     }
 
     private func media(_ key: Int) {

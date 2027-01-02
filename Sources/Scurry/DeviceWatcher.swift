@@ -1,4 +1,6 @@
+import ScurryCore
 import Foundation
+import ScurryCore
 import IOKit.hid
 
 /// Hears from macOS when a mouse or keyboard is connected or taken away, so nothing has to keep looking.

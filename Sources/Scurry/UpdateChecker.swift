@@ -1,8 +1,9 @@
 import Foundation
 import ScurryCore
+import Sparkle
 import SwiftUI
 
-/// The only thing in Scurry that goes online. It asks GitHub for the newest version number and sends nothing about this Mac.
+/// Asks GitHub for the newest version number, and sends nothing about this Mac. Only Installer, below, goes online besides this.
 @MainActor final class UpdateChecker: ObservableObject {
     enum State: Equatable { case idle, checking, upToDate, failed }
 
@@ -83,6 +84,37 @@ import SwiftUI
     }
 }
 
+/// Downloads and installs a new version, but only when someone clicks Update. It never looks for one by itself.
+/// The download has to carry the signature of Scurry's own key, or Sparkle refuses it.
+@MainActor enum Installer {
+    private static var sparkle: SPUStandardUpdaterController?
+    /// Homebrew keeps its own record of what it installed, so those Macs keep updating with Homebrew.
+    static let usesHomebrew = ["/opt/homebrew", "/usr/local"].contains { FileManager.default.fileExists(atPath: $0 + "/Caskroom/scurry") }
+    static let command = "brew upgrade scurry"
+    static func update() {
+        guard Bundle.main.object(forInfoDictionaryKey: "SUPublicEDKey") != nil else { NSWorkspace.shared.open(Links.download); return }
+        if sparkle == nil {
+            sparkle = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
+            sparkle?.updater.sendsSystemProfile = false
+        }
+        NSApp.activate()
+        sparkle?.checkForUpdates(nil)
+    }
+}
+
+/// Update, or the Homebrew command on Macs that got Scurry that way.
+struct UpdateButton: View {
+    var version: AppVersion
+    @Local var isCopied = false
+    var body: some View {
+        if Installer.usesHomebrew {
+            Button(isCopied ? "Copied" : "Copy the Homebrew command", systemImage: isCopied ? "checkmark" : "doc.on.doc") {
+                NSPasteboard.general.clearContents(); NSPasteboard.general.setString(Installer.command, forType: .string); isCopied = true
+            }.buttonStyle(PillButtonStyle(prominent: true)).help(Installer.command)
+        } else { Button("Update to \(version.description)", systemImage: "arrow.down") { Installer.update() }.buttonStyle(PillButtonStyle(prominent: true)) }
+    }
+}
+
 /// On the Home page, until it's put away or Scurry is updated.
 struct UpdateCard: View {
     @ObservedObject var updates: UpdateChecker
@@ -92,11 +124,11 @@ struct UpdateCard: View {
                 Image(systemName: "arrow.down.circle.fill").face(.system(size: 24, weight: .bold)).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Scurry \(v.description) is available").face(.headline)
-                    Text("You have \(UpdateChecker.current). Your settings stay when you replace the app.").foregroundStyle(Color.secondaryText).fixedSize(horizontal: false, vertical: true)
+                    Text("You have \(UpdateChecker.current). Your settings stay.").foregroundStyle(Color.secondaryText).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 12)
                 Button("Later") { withAnimation(.smooth) { updates.hideCard() } }.buttonStyle(PillButtonStyle())
-                Link(destination: Links.download) { Label("Get it", systemImage: "arrow.up.right") }.buttonStyle(PillButtonStyle(prominent: true))
+                UpdateButton(version: v)
             }.card()
         }
     }
@@ -114,7 +146,7 @@ struct VersionCard: View {
                 }
                 Spacer(minLength: 12)
                 if let v = updates.newer {
-                    Link(destination: Links.download) { Label("Get \(v.description)", systemImage: "arrow.up.right") }.buttonStyle(PillButtonStyle(prominent: true))
+                    UpdateButton(version: v)
                 } else {
                     Button("Check now", systemImage: "arrow.clockwise") { updates.check() }.buttonStyle(PillButtonStyle()).disabled(updates.state == .checking)
                 }
@@ -123,18 +155,18 @@ struct VersionCard: View {
             Toggle(isOn: $updates.isOn) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Tell me about new versions")
-                    Text("Once a day, Scurry asks GitHub for the newest version number. It sends nothing about you, and never installs anything.").face(.callout).foregroundStyle(Color.secondaryText).fixedSize(horizontal: false, vertical: true)
+                    Text("Once a day, Scurry asks GitHub for the newest version number. It sends nothing about you, and installs a version only when you click Update.").face(.callout).foregroundStyle(Color.secondaryText).fixedSize(horizontal: false, vertical: true)
                 }
             }.toggleStyle(TrailingSwitchStyle())
         }.card()
     }
     private var status: String {
-        if let v = updates.newer { return "Version \(v.description) is available." }
+        if let v = updates.newer { return L("Version \(v.description) is available.") }
         return switch updates.state {
-        case .idle: "Made for macOS 14 or later."
-        case .checking: "Checking…"
-        case .upToDate: "You have the latest version."
-        case .failed: "Couldn't reach GitHub. Try again later."
+        case .idle: L("Made for macOS 14 or later.")
+        case .checking: L("Checking…")
+        case .upToDate: L("You have the latest version.")
+        case .failed: L("Couldn't reach GitHub. Try again later.")
         }
     }
 }
@@ -144,10 +176,10 @@ struct VersionLabel: View {
     @ObservedObject var updates: UpdateChecker
     var body: some View {
         if let v = updates.newer {
-            Link(destination: Links.download) {
+            Button { if Installer.usesHomebrew { NSWorkspace.shared.open(Links.download) } else { Installer.update() } } label: {
                 Label("Get \(v.description)", systemImage: "arrow.down.circle.fill").fontWeight(.semibold).foregroundStyle(.white)
                     .padding(.horizontal, 10).padding(.vertical, 4).background(Theme.fill, in: Capsule()).contentShape(Capsule())
-            }.buttonStyle(.plain).help("You have \(UpdateChecker.current). Opens Scurry's download page.")
+            }.buttonStyle(.plain).help("You have \(UpdateChecker.current). Click to get the new one.")
         } else {
             Text("Version \(UpdateChecker.current)").foregroundStyle(Color.secondaryText)
         }

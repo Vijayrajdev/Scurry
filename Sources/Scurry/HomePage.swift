@@ -1,12 +1,13 @@
 import ScurryCore
 import SwiftUI
 
-/// Your desk: the monitor, the keyboard and the mouse. Choose the one you want to change.
+/// Your desk: the Mac with its trackpad, the monitor, the keyboard and the mouse. Choose the one you want to change.
 struct HomePage: View {
     @EnvironmentObject var model: AppModel
     @Binding var page: Page
     @ObservedObject var displays: DisplayController
     @ObservedObject var keyboards: KeyboardController
+    @ObservedObject var pad: TrackpadController
     @Local var pointed: Page.Area? = nil
     @Environment(\.uiScale) private var scale
 
@@ -19,17 +20,19 @@ struct HomePage: View {
             VStack(spacing: 14 * k) {
                 VStack(spacing: 2) {
                     // The footer already says that Scurry is on.
-                    Text(model.status == .active ? "Choose what you want to change" : model.status.title).face(.system(size: 17, weight: .bold)).contentTransition(.opacity)
+                    Text(model.status == .active ? L("Choose what you want to change") : model.status.title).face(.system(size: 17, weight: .bold)).contentTransition(.opacity)
                     if model.status != .active { Text(explanation).foregroundStyle(Color.secondaryText).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true) }
                 }.accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader).allowsHitTesting(false)
                 if model.status == .needsPermission { Button("Open Accessibility settings") { model.requestPermission() }.buttonStyle(PillButtonStyle(prominent: true)) }
                 if model.updates.card != nil { UpdateCard(updates: model.updates).modifier(OverRoom()) }
                 if !model.otherMouseApps.isEmpty {
-                    Notice(symbol: "exclamationmark.triangle", title: "\(model.otherMouseApps.formatted(.list(type: .and))) \(model.otherMouseApps.count == 1 ? "is" : "are") running too",
-                           detail: "Two apps changing the same mouse can make scrolling jumpy and buttons act twice. Quit one, or turn off what they share.").modifier(OverRoom())
+                    Notice(symbol: "exclamationmark.triangle", title: L("Also running: \(model.otherMouseApps.formatted(.list(type: .and)))"),
+                           detail: L("Two apps changing the same mouse can make scrolling jumpy and buttons act twice. Quit one, or turn off what they share.")).modifier(OverRoom())
                 }
                 Spacer(minLength: 0)
-                HStack(spacing: 14 * k) {
+                // In the order they stand on the desk.
+                HStack(spacing: (scale.isCompact ? 10 : 14) * k) {
+                    place(.trackpad, trackpadState)
                     place(.displays, displayState)
                     place(.keyboard, keyboardState)
                     place(.mouse, mouseState)
@@ -45,13 +48,13 @@ struct HomePage: View {
         return Button { go(area) } label: {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(area == .displays ? "Displays" : area.rawValue).face(.system(size: 15, weight: .semibold))
-                    Text(detail).foregroundStyle(Color.secondaryText).multilineTextAlignment(.leading).lineLimit(2)
-                }
-                Spacer(minLength: 4)
-                Image(systemName: "chevron.right").face(.system(size: 11, weight: .semibold)).foregroundStyle(Color.secondaryText).accessibilityHidden(true)
+                    Text(area.title).face(.system(size: 15, weight: .semibold))
+                    Text(detail).foregroundStyle(Color.secondaryText).multilineTextAlignment(.leading).lineLimit(3)
+                }.frame(maxHeight: .infinity, alignment: .top)
+                Spacer(minLength: 0)
+                if !scale.isCompact { Image(systemName: "chevron.right").face(.system(size: 11, weight: .semibold)).foregroundStyle(Color.secondaryText).accessibilityHidden(true) }
             }
-            .padding(.horizontal, 18 * scale.layout).padding(.vertical, 14 * scale.layout).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading).contentShape(shape)
+            .padding(.horizontal, (scale.isCompact ? 14 : 18) * scale.layout).padding(.vertical, 14 * scale.layout).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading).contentShape(shape)
         }
         .buttonStyle(.plain).glass(shape, interactive: true)
         .overlay(shape.strokeBorder(Theme.accent, lineWidth: 2).opacity(pointed == area ? 1 : 0))
@@ -60,31 +63,35 @@ struct HomePage: View {
     private func go(_ area: Page.Area) { page = area.pages[0] }
 
     private var changedKeys: Set<Key> { Set(model.isPaused ? [] : keyboards.keyboards.flatMap { model.config.keyboard.swaps(for: $0.keyboard) }.map(\.from)) }
+    private var trackpadState: String {
+        guard pad.hasTrackpad else { return L("No trackpad is connected") }
+        let n = model.config.trackpad.count
+        return n == 0 ? L("Gestures off") : L("Gestures: \(n)")
+    }
     private var displayState: String {
-        guard model.config.displays.isOn else { return "Left to macOS" }
-        guard let s = displays.adjustable.first(where: { !$0.isBuiltIn }) else { return displays.isLooking ? "Looking for monitors…" : "No external monitor" }
-        return s.levels.brightness.map { "\(s.name), \($0.percent) brightness" } ?? s.name
+        guard model.config.displays.isOn else { return L("Left to macOS") }
+        guard let s = displays.adjustable.first(where: { !$0.isBuiltIn }) else { return displays.isLooking ? L("Looking for monitors…") : L("No external monitor") }
+        return s.levels.brightness.map { L("\(s.name), \($0.percent) brightness") } ?? s.name
     }
     private var keyboardState: String {
         let c = model.config.keyboard
-        guard c.isOn else { return "Left to macOS" }
-        guard let k = keyboards.keyboards.first(where: { !$0.keyboard.isBuiltIn }) else { return c.shortcuts.isEmpty ? "No external keyboard" : count(c.shortcuts.count, "shortcut") }
+        guard c.isOn else { return L("Left to macOS") }
+        guard let k = keyboards.keyboards.first(where: { !$0.keyboard.isBuiltIn }) else { return c.shortcuts.isEmpty ? L("No external keyboard") : L("Shortcuts: \(c.shortcuts.count)") }
         let n = c.swaps(for: k.keyboard).count
-        return "\(k.name), " + (n == 0 ? "no keys changed" : count(n, "key") + " changed")
+        return n == 0 ? L("\(k.name), no keys changed") : n == 1 ? L("\(k.name), 1 key changed") : L("\(k.name), \(n) keys changed")
     }
     private var mouseState: String {
         let n = model.config.defaultProfile.mappings.filter { ($0.button == 2 || model.config.hasSideButtons) && $0.action != .disabled }.count
         let feel = (model.config.defaultProfile.scroll ?? ScrollSettings())
-        return "\(feel.smooth ? "Smooth" : "Standard") scrolling, \(count(n, "gesture"))"
+        return feel.smooth ? L("Smooth scrolling, gestures: \(n)") : L("Standard scrolling, gestures: \(n)")
     }
-    private func count(_ n: Int, _ word: String) -> String { "\(n) \(word)\(n == 1 ? "" : "s")" }
 
     private var explanation: String {
         switch model.status {
-        case .active: "Choose what you want to change."
-        case .paused: "Your mouse, keyboards and displays are as macOS has them."
-        case .needsPermission: "macOS needs your permission before Scurry can change what your mouse does."
-        case .failed: "Turn Scurry off and on again in System Settings, under Privacy & Security, Accessibility."
+        case .active: L("Choose what you want to change.")
+        case .paused: L("Your mouse, keyboards and displays are as macOS has them.")
+        case .needsPermission: L("macOS needs your permission before Scurry can change what your mouse does.")
+        case .failed: L("Turn Scurry off and on again in System Settings, under Privacy & Security, Accessibility.")
         }
     }
 }
@@ -116,10 +123,10 @@ struct GeneralPage: View {
     @Local var confirmsRemoval = false
     var body: some View {
         PageStack {
-            PageHeader(title: "General", subtitle: "How Scurry itself behaves.")
+            PageHeader(title: L("General"), subtitle: L("How Scurry itself behaves."))
             VStack(alignment: .leading, spacing: 18) {
                 Toggle("Open Scurry at login", isOn: Binding(get: { model.launchesAtLogin }, set: model.setLaunchAtLogin))
-                option("Show icon in the menu bar", "If you hide it, open Scurry from Applications or Spotlight to get back here.", $model.showsMenuBarIcon)
+                option(L("Show icon in the menu bar"), L("If you hide it, open Scurry from Applications or Spotlight to get back here."), $model.showsMenuBarIcon)
                 HStack {
                     VStack(alignment: .leading, spacing: 2) { Text("Text size"); Text("For the words and controls in Scurry's own windows.").face(.callout).foregroundStyle(Color.secondaryText) }.accessibilityHidden(true)
                     Spacer(minLength: 12)

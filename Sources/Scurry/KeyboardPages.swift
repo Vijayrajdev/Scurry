@@ -7,11 +7,11 @@ private struct KeyboardNotes: View {
     @EnvironmentObject var model: AppModel
     @ObservedObject var keyboards: KeyboardController
     var body: some View {
-        if model.isPaused, model.config.keyboard.isOn { Notice(symbol: "pause.circle", title: "Scurry is paused", detail: "Every key does what it did before. Resume Scurry to use your changes.") }
+        if model.isPaused, model.config.keyboard.isOn { Notice(symbol: "pause.circle", title: L("Scurry is paused"), detail: L("Every key does what it did before. Resume Scurry to use your changes.")) }
         if keyboards.otherApps.contains(OtherApps.takesKeyboards) {
-            Notice(symbol: "exclamationmark.triangle", title: "Karabiner-Elements is running too", detail: "It takes hold of whole keyboards, so Scurry leaves their keys to it. Shortcuts still work.")
+            Notice(symbol: "exclamationmark.triangle", title: L("Karabiner-Elements is running too"), detail: L("It takes hold of whole keyboards, so Scurry leaves their keys to it. Shortcuts still work."))
         } else if !keyboards.otherApps.isEmpty {
-            Notice(symbol: "exclamationmark.triangle", title: "\(keyboards.otherApps.formatted(.list(type: .and))) \(keyboards.otherApps.count == 1 ? "is" : "are") running too", detail: "If a key does two things, change it in only one app.")
+            Notice(symbol: "exclamationmark.triangle", title: L("Also running: \(keyboards.otherApps.formatted(.list(type: .and)))"), detail: L("If a key does two things, change it in only one app."))
         }
     }
 }
@@ -29,7 +29,7 @@ struct KeysPage: View {
 
     var body: some View {
         PageStack {
-            PageHeader(title: "Keyboard", subtitle: "Make any keyboard feel at home on your Mac. Scurry never sees what you type.")
+            PageHeader(title: L("Keyboard"), subtitle: L("Make any keyboard feel at home on your Mac. Scurry never sees what you type."))
             KeyboardNotes(keyboards: keyboards)
             if let k = shown {
                 let s = model.config.keyboard[k.keyboard, k.name]
@@ -49,17 +49,18 @@ struct KeysPage: View {
                 }.card().disabled(!model.config.keyboard.isOn)
                 VStack(alignment: .leading, spacing: 18) {
                     if !k.keyboard.isBuiltIn {
-                        option("Swap Alt and the Windows key", "Command sits beside the space bar, as it does on a Mac keyboard.", setting(k, \.swapsAlt))
-                        option("Use F1 to F12 as on a MacBook", "Brightness, Mission Control, Spotlight, playback and volume. F5 and F6 stay as they are. On Apple's own keyboards, use System Settings instead.", setting(k, \.mediaRow))
+                        option(L("Swap Alt and the Windows key"), L("Command sits beside the space bar, as it does on a Mac keyboard."), setting(k, \.swapsAlt))
+                        option(L("Use F1 to F12 as on a MacBook"), L("Brightness, Mission Control, Spotlight, playback and volume. F5 and F6 stay as they are. On Apple's own keyboards, use System Settings instead."), setting(k, \.mediaRow))
                     } else {
                         Text("This is your MacBook's own keyboard. Nothing changes on it unless you choose a key above.").foregroundStyle(Color.secondaryText)
                     }
+                    LanguageRow(keyboard: k, keyboards: keyboards)
                 }.toggleStyle(TrailingSwitchStyle()).card().disabled(!model.config.keyboard.isOn)
             } else {
-                Notice(symbol: "keyboard", title: "No keyboard is connected", detail: "Connect one and it appears here.")
+                Notice(symbol: "keyboard", title: L("No keyboard is connected"), detail: L("Connect one and it appears here."))
             }
             Beside(alignment: .center, spacing: 14) {
-                option("Change keyboards with Scurry", "Turn this off to leave every key and shortcut to macOS. Your mouse and displays aren't affected.", $model.config.keyboard.isOn).toggleStyle(TrailingSwitchStyle())
+                option(L("Change keyboards with Scurry"), L("Turn this off to leave every key and shortcut to macOS. Your mouse and displays aren't affected."), $model.config.keyboard.isOn).toggleStyle(TrailingSwitchStyle())
                 Button("Put every key back") { key = nil; keyboards.reset() }.buttonStyle(PillButtonStyle()).disabled(model.config.keyboard.keyboards.isEmpty)
             }.card()
         }
@@ -73,7 +74,7 @@ struct KeysPage: View {
     }
 
     private func about(_ k: ConnectedKeyboard) -> String {
-        [k.keyboard.isBuiltIn ? "" : k.isBluetooth ? "Bluetooth" : k.connection, (bluetooth.details[k.name]?.battery ?? k.battery).map { "\($0)% battery" } ?? ""].filter { !$0.isEmpty }.joined(separator: ", ")
+        [k.keyboard.isBuiltIn ? "" : k.isBluetooth ? L("Bluetooth") : k.connection, (bluetooth.details[k.name]?.battery ?? k.battery).map { "\($0)% battery" } ?? ""].filter { !$0.isEmpty }.joined(separator: ", ")
     }
     private func setting(_ k: ConnectedKeyboard, _ path: WritableKeyPath<KeyboardSettings, Bool>) -> Binding<Bool> {
         Binding(get: { model.config.keyboard[k.keyboard, k.name][keyPath: path] }, set: { v in change(k) { $0[keyPath: path] = v } })
@@ -95,7 +96,7 @@ struct KeysPage: View {
                 let now = s.all.first { $0.from == key }?.to ?? key
                 KeyCap(text: key.name)
                 Text("acts as").foregroundStyle(Color.secondaryText)
-                Menu(now == .spare ? "the Scurry key" : now.name) {
+                Menu(now == .spare ? L("the Scurry key") : now.name) {
                     ForEach(Key.groups, id: \.name) { g in Menu(g.name) { ForEach(g.keys, id: \.self) { t in Button(t.name) { pick(k, key, t) } } } }
                     Menu("Media and Mac keys") { ForEach(Key.media, id: \.self) { t in Button(t.name) { pick(k, key, t) } } }
                     Divider()
@@ -167,8 +168,8 @@ struct KeyboardPicture: View {
                     .overlay { if isOn { shape.strokeBorder(Theme.accent, lineWidth: 2) } }
                     .contentShape(shape)
             }
-            .buttonStyle(.plain).help(to.map { "\(key.name) acts as \($0 == .spare ? "the Scurry key" : $0.name)" } ?? key.name)
-            .accessibilityLabel(to.map { "\(key.name), acts as \($0 == .spare ? "the Scurry key" : $0.name)" } ?? key.name).accessibilityAddTraits(isOn ? .isSelected : [])
+            .buttonStyle(.plain).help(to.map { L("\(key.name) acts as \($0 == .spare ? L("the Scurry key") : $0.name)") } ?? key.name)
+            .accessibilityLabel(to.map { L("\(key.name), acts as \($0 == .spare ? L("the Scurry key") : $0.name)") } ?? key.name).accessibilityAddTraits(isOn ? .isSelected : [])
         } else {
             Text("fn").face(.system(size: 11, weight: .medium)).foregroundStyle(Color.secondaryText).frame(width: width, height: height).background(Theme.raised.opacity(0.5), in: shape).help("macOS keeps this key for itself")
         }
@@ -228,10 +229,10 @@ struct KeyTester: View {
     @ObservedObject var keyboards: KeyboardController
     @Environment(\.dismiss) private var dismiss
     @Local var monitor: Any? = nil
-    @Local var key = "Press any key"
-    @Local var detail = "You'll see what your Mac gets, after any changes."
+    @Local var key = L("Press any key")
+    @Local var detail = L("You'll see what your Mac gets, after any changes.")
     var body: some View {
-        SheetFrame(title: "Test keys") {
+        SheetFrame(title: L("Test keys")) {
             VStack(spacing: 6) {
                 Text(key).face(.system(size: 26, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.5)
                 Text(detail).foregroundStyle(Color.secondaryText)
@@ -252,7 +253,7 @@ struct KeyTester: View {
                     show(k.name, e.keyCode, e)
                 default:
                     guard e.subtype.rawValue == 8, (e.data1 >> 8) & 0xFF == 0xA else { return e }
-                    key = "A media key"; detail = "Brightness, volume or playback, number \((e.data1 >> 16) & 0xFFFF)"
+                    key = L("A media key"); detail = L("Brightness, volume or playback, number \((e.data1 >> 16) & 0xFFFF)")
                     return e
                 }
                 return nil
@@ -263,7 +264,30 @@ struct KeyTester: View {
     private func show(_ name: String, _ code: UInt16, _ e: NSEvent) {
         key = name
         let held = ModifierKey.allCases.filter { ModifierSet(flags: UInt64(e.modifierFlags.rawValue)).contains($0.set) }.map(\.title)
-        detail = "Mac key code \(code)" + (held.isEmpty ? "" : ", with \(held.formatted(.list(type: .and)))")
+        detail = L("Mac key code \(code)") + (held.isEmpty ? "" : ", with \(held.formatted(.list(type: .and)))")
+    }
+}
+
+/// The layout or language macOS types with while this keyboard is connected.
+private struct LanguageRow: View {
+    var keyboard: ConnectedKeyboard
+    @ObservedObject var keyboards: KeyboardController
+    @EnvironmentObject var model: AppModel
+    @Local var all: [InputSources.Source] = []
+    var body: some View {
+        let now = model.config.keyboard[keyboard.keyboard, keyboard.name].inputSource
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Type with")
+                Text("Scurry switches to this layout or language when the keyboard connects, and back when it's gone.").face(.callout).foregroundStyle(Color.secondaryText).fixedSize(horizontal: false, vertical: true)
+            }.accessibilityHidden(true)
+            Spacer(minLength: 12)
+            Picker("Type with", selection: Binding(get: { now }, set: { keyboards.setInputSource($0, keyboard) })) {
+                Text("No change").tag(String?.none)
+                ForEach(all) { Text($0.name).tag(String?.some($0.id)) }
+                if let now, !all.contains(where: { $0.id == now }) { Text("Not on this Mac").tag(String?.some(now)) }
+            }.labelsHidden().fixedSize().quiet()
+        }.onAppear { all = InputSources.all() }
     }
 }
 
@@ -272,8 +296,8 @@ struct KeyCheck: ViewModifier {
     @ObservedObject var keyboards: KeyboardController
     func body(content: Content) -> some View {
         content.sheet(isPresented: Binding(get: { keyboards.check != nil }, set: { _ in })) {
-            SheetFrame(title: "Keep these keys?") {
-                Text("Try typing. If something is wrong, do nothing, and the keys go back in \(keyboards.check?.seconds ?? 0) second\(keyboards.check?.seconds == 1 ? "" : "s").")
+            SheetFrame(title: L("Keep these keys?")) {
+                Text("Try typing. If something is wrong, do nothing, and the keys go back in \(keyboards.check?.seconds ?? 0) s.")
                     .monospacedDigit().foregroundStyle(Color.secondaryText).fixedSize(horizontal: false, vertical: true)
                 KeyTry()
                 HStack { Spacer()
@@ -286,7 +310,7 @@ struct KeyCheck: ViewModifier {
 }
 private struct KeyTry: View {
     @Local var text = ""
-    var body: some View { InputField(prompt: "Type here to try", text: $text, symbol: "keyboard") }
+    var body: some View { InputField(prompt: L("Type here to try"), text: $text, symbol: "keyboard") }
 }
 
 /// Keys and combinations that do something anywhere.
@@ -299,9 +323,9 @@ struct ShortcutsPage: View {
     var body: some View {
         let c = model.config.keyboard, hasWindows = KeyboardConfig.windowSet.allSatisfy { w in c.shortcuts.contains { $0.combo.plain == w.combo.plain && $0.bundleID == nil } }
         PageStack {
-            PageHeader(title: "Shortcuts", subtitle: "Press a key or a combination to do anything Scurry can.")
+            PageHeader(title: L("Shortcuts"), subtitle: L("Press a key or a combination to do anything Scurry can."))
             KeyboardNotes(keyboards: keyboards)
-            if !model.hasPermission { Notice(symbol: "hand.raised", title: "Shortcuts need Accessibility permission", detail: "Allow it on the Home page. Changed keys work without it.") }
+            if !model.hasPermission { Notice(symbol: "hand.raised", title: L("Shortcuts need Accessibility permission"), detail: L("Allow it on the Home page. Changed keys work without it.")) }
             VStack(alignment: .leading, spacing: 14) {
                 HStack(spacing: 10) {
                     Text("Your shortcuts").face(.system(size: 15, weight: .semibold))
@@ -319,11 +343,13 @@ struct ShortcutsPage: View {
                     if s.id != c.shortcuts.last?.id { Divider() }
                 } }
             }.card()
+            SequencesCard(keyboards: keyboards)
             VStack(alignment: .leading, spacing: 18) {
                 Text("From Windows, and for safety").face(.system(size: 15, weight: .semibold))
-                option("Home and End move along the line", "To the start and the end of it, as in Windows. Terminals and remote desktops keep their own.", config.lineKeys)
-                option("Hold ⌘Q to quit", "A quick press does nothing, so a slip can't close your work. Hold it for a second.", config.holdToQuit)
+                option(L("Home and End move along the line"), L("To the start and the end of it, as in Windows. Terminals and remote desktops keep their own."), config.lineKeys)
+                option(L("Hold ⌘Q to quit"), L("A quick press does nothing, so a slip can't close your work. Hold it for a second."), config.holdToQuit)
             }.toggleStyle(TrailingSwitchStyle()).card()
+            LinksCard()
             Text("macOS tells Scurry only when one of these shortcuts is pressed. It doesn't pass on anything else you type.").face(.callout).foregroundStyle(Color.secondaryText)
         }
         .disabled(!c.isOn)
@@ -340,6 +366,7 @@ struct ShortcutsPage: View {
             Image(systemName: s.action.symbol).face(.system(size: 13, weight: .medium)).sized(width: 20).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text(s.action.title).lineLimit(1)
+                if let h = s.held { Text("Held: \(h.title)").face(.callout).foregroundStyle(Color.secondaryText).lineLimit(1) }
                 if let id = s.bundleID { Text("Only in \(appName(Opener.app("", id)?.path ?? id))").face(.callout).foregroundStyle(Color.secondaryText) }
                 if keyboards.unavailable.contains(s.id) { Text("Something else already uses this").face(.callout).foregroundStyle(Color.secondaryText) }
             }
@@ -356,22 +383,24 @@ struct ShortcutEditor: View {
     @Local var shortcut: KeyShortcut
     /// In the Scurry key's layer a single key is enough, and modifiers don't count.
     var isLayer = false
+    /// The second of two presses.
+    var isSecond = false
     @ObservedObject var keyboards: KeyboardController
     var done: (KeyShortcut) -> Void
     @Local var monitor: Any? = nil
     @Local var recording = true
     @Local var system: Set<KeyStroke> = []
     @Environment(\.dismiss) private var dismiss
-    init(shortcut: KeyShortcut, isLayer: Bool = false, keyboards: KeyboardController, done: @escaping (KeyShortcut) -> Void) {
-        _shortcut = Local(wrappedValue: shortcut); self.isLayer = isLayer; self.keyboards = keyboards; self.done = done
+    init(shortcut: KeyShortcut, isLayer: Bool = false, isSecond: Bool = false, keyboards: KeyboardController, done: @escaping (KeyShortcut) -> Void) {
+        _shortcut = Local(wrappedValue: shortcut); self.isLayer = isLayer || isSecond; self.isSecond = isSecond; self.keyboards = keyboards; self.done = done
         _recording = Local(wrappedValue: shortcut.combo.keyCode == .max)
     }
 
     var body: some View {
         let isSet = shortcut.combo.keyCode != .max
-        SheetFrame(title: isLayer ? "With the Scurry key held" : "Shortcut") {
+        SheetFrame(title: isSecond ? L("After the first press") : isLayer ? L("With the Scurry key held") : L("Shortcut")) {
             Button { recording = true } label: {
-                Text(recording ? (isLayer ? "Press a key" : "Press the keys") : shortcut.combo.label).face(.system(size: 24, weight: .semibold)).foregroundStyle(recording ? Color.secondaryText : .ink)
+                Text(recording ? (isLayer ? L("Press a key") : L("Press the keys")) : shortcut.combo.label).face(.system(size: 24, weight: .semibold)).foregroundStyle(recording ? Color.secondaryText : .ink)
                     .frame(maxWidth: .infinity).sized(height: 76).background(Theme.well, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .overlay { if recording { RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Theme.accent, lineWidth: 2) } }.contentShape(Rectangle())
             }.buttonStyle(.plain).accessibilityHint("Click to record different keys")
@@ -379,6 +408,12 @@ struct ShortcutEditor: View {
             else if isSet, !isLayer, system.contains(shortcut.combo.plain) { Label("macOS uses this for something. Scurry may not get it until you turn that off in System Settings.", systemImage: "info.circle").foregroundStyle(Color.secondaryText).fixedSize(horizontal: false, vertical: true) }
             LabeledContent("Does") {
                 ActionMenu(action: Binding(get: { shortcut.action }, set: { shortcut.action = $0 ?? .disabled })) { Label(shortcut.action.title, systemImage: shortcut.action.symbol).lineLimit(1).frame(maxWidth: 240).padding(.horizontal, 12).sized(height: 30).background(Theme.raised, in: Capsule()) }
+            }
+            if !isSecond {
+                LabeledContent("When held") {
+                    ActionMenu(action: Binding(get: { shortcut.held }, set: { shortcut.held = $0 == .disabled ? nil : $0 })) { Label(shortcut.held?.title ?? L("The same"), systemImage: shortcut.held?.symbol ?? "equal").lineLimit(1).frame(maxWidth: 240).padding(.horizontal, 12).sized(height: 30).background(Theme.raised, in: Capsule()) }
+                }
+                if shortcut.held != nil { Text("Hold for 0.4 seconds. The first action then waits until you let go, and doesn't repeat.").face(.callout).foregroundStyle(Color.secondaryText).fixedSize(horizontal: false, vertical: true) }
             }
             if !isLayer {
                 LabeledContent("In") {
@@ -415,13 +450,80 @@ struct ShortcutEditor: View {
 
     private var problem: String? {
         guard shortcut.combo.keyCode != .max else { return nil }
-        if isLayer { return model.config.keyboard.layer.contains { $0.id != shortcut.id && $0.combo.keyCode == shortcut.combo.keyCode } ? "This key already has a job." : nil }
+        if isSecond { return shortcut.combo.keyCode == 53 ? L("Escape cancels, so it can't be one of these.") : model.config.keyboard.sequences.contains { $0.id != shortcut.id && $0.combo.keyCode == shortcut.combo.keyCode } ? L("This key already has a job.") : nil }
+        if isLayer { return model.config.keyboard.layer.contains { $0.id != shortcut.id && $0.combo.keyCode == shortcut.combo.keyCode } ? L("This key already has a job.") : nil }
         switch model.config.keyboard.conflict(shortcut) {
-        case .needsModifier: return "Hold ⌘, ⌃ or ⌥ as well, or this key couldn't type any more."
-        case .taken: return "You already have a shortcut with these keys."
-        case .pressesItself: return "This action presses the same keys, so it would set itself off again."
+        case .needsModifier: return L("Hold ⌘, ⌃ or ⌥ as well, or this key couldn't type any more.")
+        case .taken: return L("You already have a shortcut with these keys.")
+        case .pressesItself: return L("This action presses the same keys, so it would set itself off again.")
         case nil: return nil
         }
+    }
+}
+
+/// For Apple's Shortcuts app: links that control displays.
+private struct LinksCard: View {
+    @EnvironmentObject var model: AppModel
+    @Local var showsAll = false
+    private static let examples: [(LocalizedStringKey, String)] = [
+        ("Set the brightness of the display under the pointer", "scurry://brightness?level=40"), ("Change one display, by name", "scurry://brightness?level=+10&display=NAME"), ("Every monitor at once", "scurry://brightness?level=70&display=all"),
+        ("Contrast and volume", "scurry://volume?level=30"), ("Use a preset", "scurry://preset?name=Evening"), ("Switch the input (asks first)", "scurry://input?to=HDMI1"),
+        ("Follow the MacBook, or stop", "scurry://follow?on=1"), ("Black out, or bring back", "scurry://blackout"), ("Face light", "scurry://facelight"), ("Pause or resume Scurry", "scurry://pause"),
+    ]
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            option(L("Let Apple's Shortcuts control Scurry"), L("Add an Open URLs action with one of these links, for a Focus, a time or Siri. Websites can open links too, so there are none that could lose your work."), $model.allowsLinks).toggleStyle(TrailingSwitchStyle())
+            DisclosureGroup("Links you can use", isExpanded: $showsAll) {
+                VStack(alignment: .leading, spacing: 9) {
+                    ForEach(Self.examples, id: \.1) { e in
+                        HStack(alignment: .firstTextBaseline) {
+                            VStack(alignment: .leading, spacing: 1) { Text(e.0); Text(e.1).face(.callout.mono()).foregroundStyle(Color.secondaryText).textSelection(.enabled) }
+                            Spacer(minLength: 8)
+                            Button("Copy") { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(e.1, forType: .string) }.quiet().accessibilityLabel("Copy \(e.1)")
+                        }
+                    }
+                }.padding(.top, 10)
+            }
+        }.card()
+    }
+}
+
+/// Shortcuts of two presses: one to start, and one to choose.
+private struct SequencesCard: View {
+    @EnvironmentObject var model: AppModel
+    @ObservedObject var keyboards: KeyboardController
+    @Local var editing: KeyShortcut? = nil
+    @Local var picksStarter = false
+    var body: some View {
+        let c = model.config.keyboard
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 10) {
+                Text("Two presses").face(.system(size: 15, weight: .semibold))
+                Spacer()
+                Button(c.starter.map { "First: \($0.label)" } ?? "Choose the first press…") { picksStarter = true }.buttonStyle(PillButtonStyle())
+                Button("Add a second…") { editing = KeyShortcut(KeyCombo(keyCode: .max, modifiers: 0, label: ""), .system(.missionControl)) }.buttonStyle(PillButtonStyle(prominent: true)).disabled(c.starter == nil || c.sequences.count >= KeyboardConfig.limit)
+            }
+            Text("Press a combination such as ⌃Space, then one key. Scurry shows the choices, and waits a second and a half.").foregroundStyle(Color.secondaryText).fixedSize(horizontal: false, vertical: true)
+            if let s = c.starter, !s.canBeShortcut { Label("Hold ⌘, ⌃ or ⌥ for the first press.", systemImage: "exclamationmark.triangle") }
+            else if let s = c.starter, Hotkeys.system().contains(s.plain) { Label("macOS uses \(s.label) for something. Turn that off in System Settings > Keyboard > Keyboard Shortcuts, or choose another.", systemImage: "info.circle").foregroundStyle(Color.secondaryText).fixedSize(horizontal: false, vertical: true) }
+            VStack(spacing: 0) { ForEach(c.sequences) { s in
+                Divider()
+                HStack(spacing: 12) {
+                    HStack(spacing: 6) { KeyCap(text: c.starter?.label ?? "…"); KeyCap(text: s.combo.label) }.frame(width: 170, alignment: .leading)
+                    Image(systemName: s.action.symbol).face(.system(size: 13, weight: .medium)).sized(width: 20).accessibilityHidden(true)
+                    Text(s.action.title).lineLimit(1)
+                    Spacer(minLength: 0)
+                    Button("Edit…") { editing = s }.quiet().accessibilityLabel("Edit \(s.combo.label)")
+                    Button("Remove \(s.combo.label)", systemImage: "minus.circle") { withAnimation(.smooth) { model.config.keyboard.sequences.removeAll { $0.id == s.id } } }.labelStyle(.iconOnly).buttonStyle(.plain)
+                }.padding(.vertical, 8)
+            } }
+        }.card()
+        .sheet(item: $editing) { s in
+            ShortcutEditor(shortcut: s, isSecond: true, keyboards: keyboards) { new in
+                withAnimation(.smooth) { if let i = model.config.keyboard.sequences.firstIndex(where: { $0.id == new.id }) { model.config.keyboard.sequences[i] = new } else { model.config.keyboard.sequences.append(new) } }
+            }
+        }
+        .sheet(isPresented: $picksStarter) { KeySheet { model.config.keyboard.starter = $0 }.onAppear { keyboards.recorder(isOpen: true) }.onDisappear { keyboards.recorder(isOpen: false) } }
     }
 }
 
@@ -433,7 +535,7 @@ struct ScurryKeyPage: View {
     var body: some View {
         let c = model.config.keyboard
         PageStack {
-            PageHeader(title: "Scurry key", subtitle: "Hold one key, and the others get a second job.")
+            PageHeader(title: L("Scurry key"), subtitle: L("Hold one key, and the others get a second job."))
             KeyboardNotes(keyboards: keyboards)
             VStack(alignment: .leading, spacing: 18) {
                 Text("Which key").face(.system(size: 15, weight: .semibold))
@@ -456,7 +558,7 @@ struct ScurryKeyPage: View {
                         Spacer()
                         Button("Add a key…") { editing = KeyShortcut(KeyCombo(keyCode: .max, modifiers: 0, label: ""), .system(.missionControl)) }.buttonStyle(PillButtonStyle(prominent: true)).disabled(c.layer.count >= KeyboardConfig.limit)
                     }
-                    option("H, J, K and L are arrow keys", "Left, down, up and right, without moving your hand. ⇧, ⌥ and ⌘ work with them too.", $model.config.keyboard.layerArrows).toggleStyle(TrailingSwitchStyle())
+                    option(L("H, J, K and L are arrow keys"), L("Left, down, up and right, without moving your hand. ⇧, ⌥ and ⌘ work with them too."), $model.config.keyboard.layerArrows).toggleStyle(TrailingSwitchStyle())
                     VStack(spacing: 0) { ForEach(c.layer) { s in
                         Divider()
                         HStack(spacing: 12) {
@@ -469,7 +571,15 @@ struct ScurryKeyPage: View {
                         }.padding(.vertical, 8)
                     } }
                 }.card()
-                option("Show a guide when you hold it", "Hold the key still for a moment to see everything it can do.", $model.config.keyboard.showsGuide).toggleStyle(TrailingSwitchStyle()).card()
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("When you only tap it")
+                        Text("A quick press by itself, without another key.").face(.callout).foregroundStyle(Color.secondaryText)
+                    }
+                    Spacer(minLength: 12)
+                    TapMenu(action: $model.config.keyboard.tapped)
+                }.card()
+                option(L("Show a guide when you hold it"), L("Hold the key still for a moment to see everything it can do."), $model.config.keyboard.showsGuide).toggleStyle(TrailingSwitchStyle()).card()
             }.disabled(!c.usesLayer)
         }
         .disabled(!c.isOn)
@@ -478,6 +588,23 @@ struct ScurryKeyPage: View {
             ShortcutEditor(shortcut: s, isLayer: true, keyboards: keyboards) { new in
                 withAnimation(.smooth) { if let i = model.config.keyboard.layer.firstIndex(where: { $0.id == new.id }) { model.config.keyboard.layer[i] = new } else { model.config.keyboard.layer.append(new) } }
             }
+        }
+    }
+}
+
+/// What a tap does: the usual three, or anything else.
+private struct TapMenu: View {
+    @Binding var action: Action?
+    private static let escape = Action.key(KeyCombo(keyCode: 53, modifiers: 0, label: "Escape")), caps = Action.key(KeyCombo(keyCode: 57, modifiers: 0, label: "Caps Lock"))
+    var body: some View {
+        HStack(spacing: 10) {
+            Picker("When you only tap it", selection: Binding(get: { action }, set: { action = $0 })) {
+                Text("Nothing").tag(Action?.none)
+                Text("Escape").tag(Action?.some(Self.escape))
+                Text("Caps Lock").tag(Action?.some(Self.caps))
+                if let action, action != Self.escape, action != Self.caps { Text(action.title).tag(Action?.some(action)) }
+            }.labelsHidden().fixedSize().quiet()
+            ActionMenu(action: Binding(get: { action }, set: { action = $0 == .disabled ? nil : $0 })) { Text("Other…").pillLabel().background(Theme.raised, in: Capsule()) }
         }
     }
 }

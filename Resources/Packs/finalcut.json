@@ -1,0 +1,20 @@
+{
+  "id": "finalcut",
+  "name": "Final Cut Pro",
+  "bundleIDs": ["com.apple.FinalCut"],
+  "summary": "Cut and step through a timeline by the frame.",
+  "items": [
+    {"button": 3, "trigger": "click", "name": "Play or pause", "keyCode": 49, "keys": []},
+    {"button": 3, "trigger": "dragLeft", "name": "Undo", "system": "undo"},
+    {"button": 3, "trigger": "dragRight", "name": "Redo", "system": "redo"},
+    {"button": 3, "trigger": "dragUp", "name": "Fit the whole project", "keyCode": 6, "keys": ["shift"]},
+    {"button": 3, "trigger": "dragDown", "name": "Add a marker", "keyCode": 46, "keys": []},
+    {"button": 3, "trigger": "scrollUp", "name": "Previous frame", "keyCode": 123, "keys": []},
+    {"button": 3, "trigger": "scrollDown", "name": "Next frame", "keyCode": 124, "keys": []},
+    {"button": 4, "trigger": "click", "name": "Cut at the playhead", "keyCode": 11, "keys": ["command"]},
+    {"button": 4, "trigger": "dragLeft", "name": "Previous edit", "keyCode": 126, "keys": []},
+    {"button": 4, "trigger": "dragRight", "name": "Next edit", "keyCode": 125, "keys": []},
+    {"button": 4, "trigger": "dragUp", "name": "Set the start", "keyCode": 34, "keys": []},
+    {"button": 4, "trigger": "dragDown", "name": "Set the end", "keyCode": 31, "keys": []}
+  ]
+}

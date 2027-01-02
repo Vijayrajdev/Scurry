@@ -1,4 +1,58 @@
-# Changelog
+<p align="center">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/header-changelog-dark.svg"><img src="docs/header-changelog-light.svg" alt="Changelog" width="100%"></picture>
+</p>
+
+<p align="center">
+  <a href="README.md"><img src="https://img.shields.io/badge/Scurry-F000D8?style=flat-square" alt="Scurry"></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/Changelog-35006F?style=flat-square" alt="Changelog"></a>
+  <a href="docs/roadmap.md"><img src="https://img.shields.io/badge/Roadmap-35006F?style=flat-square" alt="Roadmap"></a>
+  <a href="docs/tested.md"><img src="https://img.shields.io/badge/Tested%20with-35006F?style=flat-square" alt="Tested with"></a>
+  <a href="CONTRIBUTING.md"><img src="https://img.shields.io/badge/Contributing-35006F?style=flat-square" alt="Contributing"></a>
+  <a href="SECURITY.md"><img src="https://img.shields.io/badge/Security-35006F?style=flat-square" alt="Security"></a>
+</p>
+
+## 4.0.0 (2 January 2027)
+
+Scurry now looks after your trackpad too, speaks eight languages and can update itself.
+
+**New: Trackpad.** Everything starts off, so nothing changes until you choose it.
+- **Slide along an edge** to change the brightness or volume, move through a video, change track or switch apps.
+- **Hold or double-tap a corner** for any action. Double taps are available when Tap to click is off.
+- **Three-finger tap** for a middle click or anything else.
+- **Swipe a title bar** to snap its window.
+- **On the Home page**, choose the Trackpad card or the MacBook on the desk.
+- **Fewer accidents.** Palms are ignored, edges rest while you type, and you can turn it all off in some apps.
+
+**Displays**
+- **Sharp sizes** draw more points than the monitor has, so text on a 1440p or 4K monitor is smoother.
+- **Disconnect** a display, as if its cable were out. ⌃⌥⌘0, or quitting Scurry, brings it back.
+- **Extra brightness** for MacBook Pro screens that can go past the usual white. It rests when the Mac is hot or the battery is low.
+
+**Keyboard**
+- **A second action when you hold a shortcut**, and shortcuts with **two presses**, such as ⌃Space and then a key.
+- **Snippets.** Keep text you use often in a small menu, with the date or the clipboard filled in.
+- **Type with.** Choose the layout or language macOS uses while a keyboard is connected.
+
+**Mouse**
+- **Logitech extras.** Use the gesture button, set the sensor's DPI and give the thumb wheel a job on MX mice, without another app.
+- **Ready-made buttons** for Blender, Excel, Figma, Final Cut Pro and Visual Studio Code.
+- **Spaces follow your hand.** Dragging to the next Space can move it with you, as on a trackpad. Turn it on under **Sensitivity**.
+- **Two new actions:** Smart zoom and Do Not Disturb.
+
+**Everywhere**
+- **Eight languages:** English, Chinese (Simplified), French, German, Hindi, Japanese, Spanish and Tamil. The translations are new, so [tell us](https://github.com/Vijayrajdev/Scurry/issues/new) if something reads oddly.
+- **Updates with one click.** Scurry downloads a new version, checks its signature and installs it, only when you click **Update**. To get 4.0.0 itself, download it once.
+- **Lighter.** In the background, Scurry now wakes less often and looks for windows only while the wheel is in use. The 3D desk takes less memory, and gives it back when you leave the Home page.
+- **Links for Apple's Shortcuts**, such as `scurry://preset?name=Evening`, so a Focus or Siri can change your displays. They're off until you allow them.
+
+**Fixed**
+- Pressing Caps Lock could make Scurry quit if it was using the Mac's brightness and volume keys.
+- On the first day of a month, a schedule could replace a level you had changed by hand.
+- Scroll bars could show in lists when a mouse was connected.
+- In full screen, the bar at the top looks the same as it does in a window.
+- The names of pages in the View menu follow your language.
+
+**Good to know:** Logitech extras, Extra brightness and Spaces that follow your hand are new and depend on your hardware. See [what Scurry has been tested with](docs/tested.md).
 
 ## 3.0.0 (2 January 2027)
 

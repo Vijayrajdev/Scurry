@@ -41,21 +41,21 @@ public struct Key: RawRepresentable, Codable, Hashable, Sendable {
         forwardDelete: "Forward Delete", insert: "Insert", home: "Home", end: "End", pageUp: "Page Up", pageDown: "Page Down",
         printScreen: "Print Screen", scrollLock: "Scroll Lock", pause: "Pause", menu: "Menu", numLock: "Num Lock", grave: "` and ~",
         Key(0x2D): "- and _", Key(0x2E): "= and +", Key(0x2F): "[", Key(0x30): "]", Key(0x31): "\\", Key(0x33): ";", Key(0x34): "'",
-        Key(0x36): ",", Key(0x37): ".", Key(0x38): "/", Key(0x4F): "Right arrow", Key(0x50): "Left arrow", Key(0x51): "Down arrow", Key(0x52): "Up arrow",
-        brightnessDown: "Brightness down", brightnessUp: "Brightness up", missionControl: "Mission Control", spotlight: "Spotlight",
-        previousTrack: "Previous track", playPause: "Play or pause", nextTrack: "Next track", mute: "Mute", volumeDown: "Volume down", volumeUp: "Volume up",
-        nothing: "Nothing",
+        Key(0x36): ",", Key(0x37): ".", Key(0x38): "/", Key(0x4F): L("Right arrow"), Key(0x50): L("Left arrow"), Key(0x51): L("Down arrow"), Key(0x52): L("Up arrow"),
+        brightnessDown: L("Brightness down"), brightnessUp: L("Brightness up"), missionControl: L("Mission Control"), spotlight: L("Spotlight"),
+        previousTrack: L("Previous track"), playPause: L("Play or pause"), nextTrack: L("Next track"), mute: L("Mute"), volumeDown: L("Volume down"), volumeUp: L("Volume up"),
+        nothing: L("Nothing"),
     ]
 
     /// Keys people can change, and what they can become, in the order menus show them.
     public static let groups: [(name: String, keys: [Key])] = [
-        ("Modifier keys", [capsLock, control, option, command, shift, rightControl, rightOption, rightCommand, rightShift]),
-        ("Editing", [escape, tab, returnKey, delete, forwardDelete, space]),
-        ("Moving", [home, end, pageUp, pageDown, Key(0x50), Key(0x4F), Key(0x52), Key(0x51)]),
-        ("Extra", [insert, printScreen, scrollLock, pause, menu, numLock]),
+        (L("Modifier keys"), [capsLock, control, option, command, shift, rightControl, rightOption, rightCommand, rightShift]),
+        (L("Editing"), [escape, tab, returnKey, delete, forwardDelete, space]),
+        (L("Moving"), [home, end, pageUp, pageDown, Key(0x50), Key(0x4F), Key(0x52), Key(0x51)]),
+        (L("Extra"), [insert, printScreen, scrollLock, pause, menu, numLock]),
         ("F keys", (1...12).map(f)),
-        ("Letters", letters),
-        ("Numbers and signs", digits + [0x35, 0x2D, 0x2E, 0x2F, 0x30, 0x31, 0x33, 0x34, 0x36, 0x37, 0x38].map { Key($0) }),
+        (L("Letters"), letters),
+        (L("Numbers and signs"), digits + [0x35, 0x2D, 0x2E, 0x2F, 0x30, 0x31, 0x33, 0x34, 0x36, 0x37, 0x38].map { Key($0) }),
     ]
     public static let media = [brightnessDown, brightnessUp, missionControl, spotlight, previousTrack, playPause, nextTrack, mute, volumeDown, volumeUp]
     public static let sources = Set(groups.flatMap(\.keys))

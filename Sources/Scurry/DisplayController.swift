@@ -40,6 +40,10 @@ struct Screen: Identifiable, Equatable {
     private unowned let model: AppModel
     private var links: [CGDirectDisplayID: MonitorLink] = [:]
     private let covers = ScreenCovers(), bar = LevelBar()
+    /// Displays Scurry has disconnected, and their names.
+    @Published private(set) var off: [CGDirectDisplayID: String] = [:]
+    private var sharp: [CGDirectDisplayID: VirtualScreen] = [:]
+    let extra = ExtraLightController()
     private var keys: MediaKeys!
     private var rescueKey: RescueKey!
     private var looking: Task<Void, Never>?, glides: [CGDirectDisplayID: Task<Void, Never>] = [:]
@@ -89,6 +93,7 @@ struct Screen: Identifiable, Equatable {
         observers.append(work.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in MainActor.assumeIsolated { self?.clearCovers(); self?.timer?.invalidate(); self?.timer = nil } })
         Speaker.watch { [weak self] in MainActor.assumeIsolated { self?.speakerChanged() } }
         speaker = Speaker.current()
+        bringBackLeftOver()
         seen = Self.online()
         settingsChanged()
         if isActive { look(.returned, after: 0) }
@@ -102,6 +107,7 @@ struct Screen: Identifiable, Equatable {
         lookAtApp()
         refreshAsked()
         refreshTimer()
+        extra.want(isActive ? settings.extraBrightness : nil)
         for s in screens { dim(s) }
     }
 
@@ -110,6 +116,7 @@ struct Screen: Identifiable, Equatable {
         looking?.cancel(); looking = nil; isLooking = false
         let wasBorrowed = frontBrightness != nil || lit != nil
         clearCovers()
+        reconnectAll(); removeSharp(); extra.stop()
         frontBrightness = nil
         if wasBorrowed { restoreNow() }
         glides.values.forEach { $0.cancel() }; glides = [:]
@@ -120,6 +127,7 @@ struct Screen: Identifiable, Equatable {
     /// For quitting. Anything only meant for a while is put back first.
     func shutDown() {
         timer?.invalidate(); keys?.stop(); rescueKey?.set(false)
+        reconnectAll(); removeSharp(); extra.stop()
         glides.values.forEach { $0.cancel() }
         covers.hideAll()
         if frontBrightness != nil || lit != nil { lit = nil; frontBrightness = nil; restoreNow() }
@@ -131,10 +139,14 @@ struct Screen: Identifiable, Equatable {
     private static func online() -> Set<CGDirectDisplayID> {
         var ids = [CGDirectDisplayID](repeating: 0, count: 16), n: UInt32 = 0
         CGGetOnlineDisplayList(16, &ids, &n)
-        return Set(ids.prefix(Int(n)))
+        // Not the ones Scurry makes itself.
+        return Set(ids.prefix(Int(n)).filter { CGDisplayVendorNumber($0) != VirtualScreen.vendor })
     }
 
     private func screensChanged() {
+        // A picture nobody copies would be a screen that isn't there.
+        for d in sharp.keys where !Self.online().contains(d) { sharp[d] = nil }
+        if !off.isEmpty, Self.online().isEmpty { reconnectAll() }
         covers.refit(); black = Set(covers.displays(.black)); if let l = lit, !covers.has(.light, l) { lit = nil }
         guard isActive else { seen = Self.online(); return }
         let now = Self.online()
@@ -180,9 +192,9 @@ struct Screen: Identifiable, Equatable {
         var found: [Screen] = [], outside: [CGDirectDisplayID] = []
         for d in ids {
             let id = MonitorID(vendor: CGDisplayVendorNumber(d), model: CGDisplayModelNumber(d), serial: CGDisplaySerialNumber(d))
-            var s = Screen(display: d, monitor: id, name: "", isBuiltIn: CGDisplayIsBuiltin(d) != 0, isMirrored: CGDisplayIsInMirrorSet(d) != 0)
+            var s = Screen(display: d, monitor: id, name: "", isBuiltIn: CGDisplayIsBuiltin(d) != 0, isMirrored: CGDisplayIsInMirrorSet(d) != 0 && !DisplayMode.isSharpened(d))
             let own = CGDisplayMirrorsDisplay(d) == kCGNullDirectDisplay ? NSScreen.showing(d)?.localizedName : nil
-            s.name = own ?? settings[id]?.name ?? (s.isBuiltIn ? "Built-in display" : "External display")
+            s.name = own ?? settings[id]?.name ?? (s.isBuiltIn ? L("Built-in display") : L("External display"))
             if let b = HiddenFunctions.brightness(d) { s.control = .mac; s.levels.brightness = b } else if !s.isBuiltIn { outside.append(d) }
             found.append(s)
         }
@@ -194,7 +206,7 @@ struct Screen: Identifiable, Equatable {
             for (i, d) in outside.enumerated() {
                 guard let c = pairs[i] else { continue }
                 links[d] = cables[c].link
-                if let n = cables[c].edid?.name, let j = found.firstIndex(where: { $0.display == d }), found[j].name == "External display" { found[j].name = n }
+                if let n = cables[c].edid?.name, let j = found.firstIndex(where: { $0.display == d }), found[j].name == L("External display") { found[j].name = n }
             }
         }
         let now = links, asked = Date()
@@ -250,6 +262,7 @@ struct Screen: Identifiable, Equatable {
             dim(s)
         }
         if settings.keepsLayout { restoreLayout() }
+        restoreSharp()
     }
 
     // MARK: Brightness
@@ -463,11 +476,11 @@ struct Screen: Identifiable, Equatable {
         return Sun(latitude: p.latitude, longitude: p.longitude, day: day, offsetMinutes: zone.secondsFromGMT(for: date) / 60) ?? .typical
     }
     private func runSchedule() {
-        let now = Date(), c = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: now)
+        let now = Date(), c = Calendar.current.dateComponents([.hour, .minute], from: now)
         let minute = c.hour! * 60 + c.minute!, sun = Self.sun(now)
         guard let moment = DisplayMoment.current(settings.moments, at: minute, sun: sun), let p = settings.presets.first(where: { $0.id == moment.preset }) else { return }
         // Each moment acts once, so a level changed by hand stays until the next one.
-        let began = moment.time(sun) <= minute ? c.day! : c.day! - 1, mark = "\(moment.id) \(moment.preset) \(c.year!)-\(c.month!)-\(began)"
+        let mark = moment.mark(at: now, sun: sun)
         guard UserDefaults.standard.string(forKey: "displayMoment") != mark, !monitors.isEmpty else { return }
         UserDefaults.standard.set(mark, forKey: "displayMoment")
         use(p, byHand: false)
@@ -515,14 +528,14 @@ struct Screen: Identifiable, Equatable {
         if covers.has(.black, d) { covers.hide(.black, d); black = Set(covers.displays(.black)); return }
         guard isActive, let here = NSScreen.showing(d)?.display else { return }
         guard NSScreen.screens.contains(where: { $0.display != here && !black.contains($0.display ?? 0) }) else {
-            model.message = screens.count > 1 ? "Your displays show the same picture, so blacking one out would leave you with nothing to see. Turn off mirroring in System Settings > Displays first." : "This is the only display in use, so Scurry won't black it out."
+            model.message = screens.count > 1 ? L("Your displays show the same picture, so blacking one out would leave you with nothing to see. Turn off mirroring in System Settings > Displays first.") : L("This is the only display in use, so Scurry won't black it out.")
             return
         }
         if !settings.hasSeenBlackout {
             let a = NSAlert()
-            a.messageText = "Black out \(screen(d)?.name ?? "this display")?"
-            a.informativeText = "To bring it back, click the black screen. To bring every display back from anywhere, press \(RescueKey.title)."
-            a.addButton(withTitle: "Black Out"); a.addButton(withTitle: "Cancel")
+            a.messageText = L("Black out \(screen(d)?.name ?? "this display")?")
+            a.informativeText = L("To bring it back, click the black screen. To bring every display back from anywhere, press \(RescueKey.title).")
+            a.addButton(withTitle: L("Black Out")); a.addButton(withTitle: L("Cancel"))
             NSApp.activate()
             guard a.runModal() == .alertFirstButtonReturn else { return }
             settings.hasSeenBlackout = true
@@ -549,6 +562,8 @@ struct Screen: Identifiable, Equatable {
     /// Makes every screen easy to see again, whatever was done to it.
     func rescue() {
         clearCovers()
+        reconnectAll()
+        if settings.extraBrightness != nil { settings.extraBrightness = nil }
         frontBrightness = nil
         if settings.automatic != .off { settings.automatic = .off }
         for s in monitors {
@@ -567,19 +582,19 @@ struct Screen: Identifiable, Equatable {
         let code = saved(s).code(i)
         guard screen(s.display)?.values[.input]?.now != code else { return }
         let a = NSAlert()
-        a.messageText = "Switch \(s.name) to \(i.title)?"
-        a.informativeText = "This Mac's picture will leave that monitor. To come back, use the monitor's own buttons. Some monitors also let you switch back from here."
-        a.addButton(withTitle: "Switch"); a.addButton(withTitle: "Cancel")
+        a.messageText = L("Switch \(s.name) to \(i.title)?")
+        a.informativeText = L("This Mac's picture will leave that monitor. To come back, use the monitor's own buttons. Some monitors also let you switch back from here.")
+        a.addButton(withTitle: L("Switch")); a.addButton(withTitle: L("Cancel"))
         NSApp.activate()
         guard a.runModal() == .alertFirstButtonReturn else { return }
         setRaw(.input, code, s)
     }
     func restart(_ s: Screen) {
-        Task { if await !DisplayMode.restart(s.display) { model.message = "\(s.name) offers only one mode, so Scurry can't restart its picture. Unplug its cable and plug it in again." } }
+        Task { if await !DisplayMode.restart(s.display) { model.message = L("\(s.name) offers only one mode, so Scurry can't restart its picture. Unplug its cable and plug it in again.") } }
     }
     func setMode(_ m: DisplayMode, _ s: Screen) {
         NSApp.activate()
-        if !DisplayMode.tryOut(m, on: s.display, name: s.name) { model.message = "macOS didn't accept that resolution." }
+        if !DisplayMode.tryOut(m, on: s.display, name: s.name) { model.message = L("macOS didn't accept that resolution.") }
         objectWillChange.send()
     }
 
@@ -595,7 +610,7 @@ struct Screen: Identifiable, Equatable {
         guard let old = settings.layout(for: Set(screens.map(\.monitor))) else { keepLayout(); return }
         guard Set(old) != Set(layout), old.contains(where: { $0.x == 0 && $0.y == 0 }) else { return }
         let places = screens.compactMap { s in old.first { $0.monitor == s.monitor }.map { (s.display, $0) } }
-        DisplayMode.configure(true) { c in places.allSatisfy { CGConfigureDisplayOrigin(c, $0, Int32(clamping: $1.x), Int32(clamping: $1.y)) == .success } }
+        DisplayMode.configure(true) { c in places.allSatisfy { CGConfigureDisplayOrigin(c, sharp[$0]?.id ?? $0, Int32(clamping: $1.x), Int32(clamping: $1.y)) == .success } }
     }
 
     // MARK: Keys and mouse
@@ -620,7 +635,7 @@ struct Screen: Identifiable, Equatable {
         let takesKeys = a.takesKeys
         asked.withLock { [a] in $0 = a }
         if takesKeys && model.hasPermission { keys?.start() } else { keys?.stop() }
-        rescueKey?.set(isActive && !monitors.isEmpty)
+        rescueKey?.set(isActive && (!monitors.isEmpty || !off.isEmpty || settings.extraBrightness != nil))
     }
 
     /// From a mouse button or the wheel. Returns false if macOS should do it instead. Any thread.
@@ -633,7 +648,7 @@ struct Screen: Identifiable, Equatable {
             if sound(up, a.step, a.isOn ? a.targets.speaker : nil) { return true }
             guard let c = Speaker.change(up: up, percent: a.step) else { return false }
             showSound(c); return true
-        case .contrastUp, .contrastDown, .nextInput, .nextPreset, .blackout, .faceLight:
+        case .contrastUp, .contrastDown, .nextInput, .nextPreset, .blackout, .faceLight, .displayOff, .displaysOn, .extraBright:
             if a.isOn { Task { @MainActor in self.perform(action) } }
             return true
         default: return false
@@ -674,6 +689,36 @@ struct Screen: Identifiable, Equatable {
         }
         return true
     }
+    /// Several steps at once, for a finger sliding along the trackpad.
+    func slideBrightness(_ steps: Int, percent: Int) {
+        func moved(_ v: Double) -> Double { (0..<abs(steps)).reduce(v) { l, _ in LevelStep.next(l, up: steps > 0, percent: percent) } }
+        let point = CGEvent(source: nil)?.location ?? .zero, ids = isActive ? asked.withLock { $0.targets }.screens(at: point) : []
+        let some = adjustable.filter { ids.contains($0.monitor) }
+        for s in some { setBrightness(moved(s.levels.brightness ?? 0), s, showsBar: true) }
+        // The MacBook's own screen, and others that macOS looks after.
+        guard some.isEmpty, let d = NSScreen.underPointer?.display, let now = HiddenFunctions.brightness(d) else { return }
+        let new = moved(now)
+        HiddenFunctions.setBrightness(d, new)
+        update(d) { $0.levels.brightness = new }
+        bar.show("sun.max.fill", screen(d)?.name ?? NSScreen.underPointer?.localizedName ?? "", new, on: d)
+    }
+    func slideVolume(_ steps: Int, percent: Int) {
+        let a = asked.withLock { $0 }
+        if isActive, let id = a.targets.speaker, let s = monitors.first(where: { $0.monitor == id }) {
+            setVolume((0..<abs(steps)).reduce(s.levels.volume ?? 0) { l, _ in LevelStep.next(l, up: steps > 0, percent: percent) }, s, showsBar: true); return
+        }
+        Self.soundQueue.async {
+            var last: Speaker.Change?
+            for _ in 0..<abs(steps) { last = Speaker.change(up: steps > 0, percent: percent) ?? last }
+            if let last { self.showSound(last) }
+        }
+    }
+    func slideKeyboardLight(_ steps: Int, percent: Int) {
+        guard let now = KeyboardLight.level, let d = NSScreen.underPointer?.display else { return }
+        let new = (0..<abs(steps)).reduce(now) { l, _ in LevelStep.next(l, up: steps > 0, percent: percent) }
+        KeyboardLight.level = new
+        bar.show("light.max", L("Keyboard light"), new, on: d)
+    }
     /// The display under the pointer. A mirrored or only monitor counts from anywhere.
     private var pointed: Screen? {
         let here = NSScreen.underPointer?.display
@@ -683,12 +728,138 @@ struct Screen: Identifiable, Equatable {
         switch action {
         case .contrastUp, .contrastDown:
             if let s = pointed, let c = s.levels.contrast { setContrast(LevelStep.next(c, up: action == .contrastUp, percent: settings.stepPercent), s, showsBar: true) }
-        case .nextPreset: if let p = settings.preset(after: activePreset) { use(p); for s in monitors { bar.show("slider.horizontal.3", p.name, p.levels(for: s.monitor).brightness ?? 0, on: s.display) } }
+        case .nextPreset: if let p = settings.preset(after: activePreset) { use(p); for s in monitors { bar.show("slider.horizontal.3", p.title, p.levels(for: s.monitor).brightness ?? 0, on: s.display) } }
         case .nextInput: if let s = pointed, let now = s.values[.input]?.now, let next = saved(s).input(after: now) { switchInput(next, s) }
         case .blackout: if let d = NSScreen.underPointer?.display { toggleBlackout(d) }
         case .faceLight: if let d = lit ?? pointed?.display ?? NSScreen.underPointer?.display { toggleFaceLight(d) }
+        case .displayOff: if let here = NSScreen.underPointer?.display { disconnect(screens.first { NSScreen.showing($0.display)?.display == here }?.display ?? here) }
+        case .displaysOn: reconnectAll()
+        case .extraBright: if ExtraLightController.isPossible { settings.extraBrightness = settings.extraBrightness == nil ? 1.4 : nil }
         default: break
         }
+    }
+
+    // MARK: Disconnecting
+
+    /// The displays someone could turn off now.
+    func canDisconnect(_ d: CGDirectDisplayID) -> Bool {
+        guard DisplaySwitch.isPossible, isActive, screen(d)?.isMirrored != true else { return false }
+        return DisplaysOff.canTurnOff(d, on: Self.online().subtracting(black))
+    }
+    func disconnect(_ d: CGDirectDisplayID) {
+        let name = screen(d)?.name ?? L("this display")
+        guard canDisconnect(d) else { model.message = L("\(name) is the only display you can see now, so Scurry won't disconnect it."); return }
+        setSharp(nil, on: d)
+        off[d] = name; saveOff()
+        guard DisplaySwitch.set(d, on: false) else { off[d] = nil; saveOff(); model.message = L("macOS didn't let Scurry disconnect \(name)."); return }
+        refreshAsked()
+        if !settings.hasSeenDisplayOff {
+            guard DisplayMode.keeps(L("Keep \(name) disconnected?\n\nTo bring it back at any time, use the Displays page or press \(RescueKey.title).")) else { reconnect(d); return }
+            settings.hasSeenDisplayOff = true
+        }
+    }
+    func reconnect(_ d: CGDirectDisplayID) {
+        guard off[d] != nil else { return }
+        DisplaySwitch.set(d, on: true)
+        off[d] = nil; saveOff(); refreshAsked()
+    }
+    func reconnectAll() { for d in off.keys.sorted() { reconnect(d) } }
+    private func saveOff() {
+        UserDefaults.standard.set(off.keys.map { Int($0) }, forKey: "displaysOff")
+        DisplaySwitch.guardAgainstCrash(off.keys.sorted())
+    }
+    /// From last time, if Scurry and its helper both ended suddenly.
+    private func bringBackLeftOver() {
+        for d in UserDefaults.standard.array(forKey: "displaysOff") as? [Int] ?? [] { if let d = UInt32(exactly: d) { DisplaySwitch.set(d, on: true) } }
+        UserDefaults.standard.removeObject(forKey: "displaysOff")
+    }
+
+    // MARK: Sharp sizes
+
+    func sharpChoices(_ s: Screen) -> [SharpSize] {
+        guard VirtualScreen.isPossible, !s.isBuiltIn, !s.isMirrored else { return [] }
+        let native = DisplayMode.all(s.display).filter(\.isNative).max { $0.mode.pixelWidth < $1.mode.pixelWidth }?.mode
+        // While a monitor copies a sharp picture, its own list is different, so remember what it was.
+        if sharp[s.display] == nil, let native { pixels[s.display] = (native.pixelWidth, native.pixelHeight) }
+        return pixels[s.display].map { SharpSize.choices(pixelWidth: $0.0, pixelHeight: $0.1) } ?? []
+    }
+    private var pixels: [CGDirectDisplayID: (Int, Int)] = [:]
+    /// Someone chose a size. Goes back by itself unless they say it's fine.
+    func chooseSharp(_ size: SharpSize?, _ s: Screen) {
+        let old = saved(s).sharp
+        guard size != old || (size != nil) != (sharp[s.display] != nil) else { return }
+        guard setSharp(size, on: s.display) else { model.message = L("macOS didn't make a sharp picture for \(s.name)."); return }
+        if size != nil, !DisplayMode.keeps(L("Keep this size on \(s.name)?")) { setSharp(old, on: s.display); return }
+        remember(s) { $0.sharp = size }
+    }
+    @discardableResult private func setSharp(_ size: SharpSize?, on d: CGDirectDisplayID) -> Bool {
+        let old = sharp[d]
+        guard let size else {
+            guard old != nil else { return true }
+            DisplayMode.configure(false) { CGConfigureDisplayMirrorOfDisplay($0, d, kCGNullDirectDisplay) == .success }
+            sharp[d] = nil
+            return true
+        }
+        guard let s = screen(d), !s.isMirrored else { return false }
+        let hertz = DisplayMode.current(d)?.mode.refreshRate ?? 0, place = CGDisplayBounds(d), isMain = CGDisplayIsMain(d) != 0 || (old.map { CGDisplayIsMain($0.id) != 0 } ?? false)
+        // If this ever brings Scurry down, it isn't tried again by itself.
+        UserDefaults.standard.set(true, forKey: "sharpTrying")
+        defer { Task { try? await Task.sleep(for: .seconds(6)); UserDefaults.standard.removeObject(forKey: "sharpTrying") } }
+        guard let new = VirtualScreen(name: s.name, width: size.width, height: size.height, hertz: hertz > 1 ? hertz : 60, millimetres: CGDisplayScreenSize(d), serial: d &+ 1) else { return false }
+        let done = DisplayMode.configure(false) { c in
+            CGConfigureDisplayMirrorOfDisplay(c, d, new.id) == .success && (isMain || CGConfigureDisplayOrigin(c, new.id, Int32(clamping: Int(place.minX)), Int32(clamping: Int(place.minY))) == .success)
+        }
+        if done { sharp[d] = new }
+        return done
+    }
+    private func restoreSharp() {
+        if UserDefaults.standard.bool(forKey: "sharpTrying") {
+            for s in monitors where saved(s).sharp != nil && sharp[s.display] == nil { remember(s) { $0.sharp = nil } }
+            UserDefaults.standard.removeObject(forKey: "sharpTrying"); return
+        }
+        for s in monitors where sharp[s.display] == nil && off[s.display] == nil { if let size = saved(s).sharp { _ = sharpChoices(s); setSharp(size, on: s.display) } }
+    }
+    private func removeSharp() { for d in Array(sharp.keys) { setSharp(nil, on: d) } }
+
+    // MARK: Links
+
+    /// The displays a link means: one by name, or the one under the pointer.
+    private func meant(_ name: String?) -> [Screen] {
+        guard let name else { return [pointed ?? monitors.first].compactMap { $0 } }
+        if name.lowercased() == "all" { return monitors }
+        return LinkCommand.match(name, in: screens.map(\.name)).map { [screens[$0]] } ?? []
+    }
+    /// Returns why not, or nil.
+    func follow(_ c: LinkCommand) -> String? {
+        guard isActive else { return L("Scurry isn't controlling displays just now.") }
+        let none = L("No connected display matches that link.")
+        func new(_ now: Double?, _ a: LinkCommand.Amount) -> Double { switch a { case .to(let v): min(max(v, 0), 1); case .by(let v): min(max((now ?? 0) + v, 0), 1) } }
+        switch c {
+        case .level(.volume, let amount, nil) where speaking == nil:
+            guard Speaker.set({ new($0, amount) }) else { return L("The volume can't be changed from here.") }
+        case .level(let level, let amount, let name):
+            let all = level == .volume && name == nil ? [speaking].compactMap { $0 } : meant(name)
+            guard !all.isEmpty else { return none }
+            for s in all {
+                switch level {
+                case .brightness: setBrightness(new(s.levels.brightness, amount), s, showsBar: true)
+                case .contrast: if s.levels.contrast != nil { setContrast(new(s.levels.contrast, amount), s, showsBar: true) }
+                case .volume: if s.levels.volume != nil { setVolume(new(s.levels.volume, amount), s, showsBar: true) }
+                }
+            }
+        case .preset(let name):
+            guard let p = settings.presets.first(where: { $0.name.localizedCaseInsensitiveCompare(name) == .orderedSame || $0.title.localizedCaseInsensitiveCompare(name) == .orderedSame || $0.id == name.lowercased() }) else { return L("There's no preset called “\(name)”.") }
+            use(p)
+        case .input(let i, let name):
+            guard let s = meant(name).first else { return none }
+            switchInput(i, s)
+        case .follow(let on): settings.automatic = on ?? (settings.automatic != .follow) ? .follow : .off
+        case .blackout(let name): guard let s = meant(name).first else { return none }; toggleBlackout(s.display)
+        case .faceLight(let name): guard let s = meant(name).first else { return none }; toggleFaceLight(s.display)
+        case .rescue: rescue()
+        case .pause: break
+        }
+        return nil
     }
 
     // MARK: Tuning

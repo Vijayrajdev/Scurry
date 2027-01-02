@@ -32,14 +32,16 @@ final class DeskView: SCNView {
     var covered: (top: CGFloat, bottom: CGFloat) = (0, 0) { didSet { needsLayout = true } }
     var onPoint: (Page.Area?) -> Void = { _ in }, onSelect: (Page.Area) -> Void = { _ in }
     var pointed: Page.Area? { didSet { if pointed != oldValue { desk.lift(pointed, moves: !still); if let pointed, !still { desk.show(pointed) } } } }
-    /// Kept while the window is open, so coming back to Home shows the room at once and it wakes up only the first time.
+    /// Kept for a moment after leaving Home, so coming back shows the room at once. Then its memory is given back.
     static var kept: DeskView?
-    private var entered = false, timer: Timer?, turn = 0, quietUntil = Date.distantPast
+    /// The room wakes up only the first time in each window.
+    private static var entered = false
+    private var leaving: Task<Void, Never>?, timer: Timer?, turn = 0, quietUntil = Date.distantPast
 
     init() {
         super.init(frame: .zero, options: nil)
         scene = desk.scene; pointOfView = desk.camera
-        antialiasingMode = .multisampling4X
+        antialiasingMode = .multisampling4X; preferredFramesPerSecond = 60
         rendersContinuously = false; allowsCameraControl = false; autoenablesDefaultLighting = false
         setAccessibilityElement(false)
     }
@@ -48,18 +50,28 @@ final class DeskView: SCNView {
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         guard window != nil else { return stop() }
-        if !entered { entered = true; if !still { desk.enter() } }
+        leaving?.cancel()
+        if !Self.entered { Self.entered = true; if !still { desk.enter() } }
         quietUntil = Date().addingTimeInterval(3)
         timer?.invalidate()
         let t = Timer(timeInterval: 5, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.idle() } }
         t.tolerance = 1; RunLoop.main.add(t, forMode: .common); timer = t
     }
-    func stop() { timer?.invalidate(); timer = nil }
+    func stop() {
+        timer?.invalidate(); timer = nil
+        leaving?.cancel()
+        leaving = Task { [weak self] in
+            guard (try? await Task.sleep(for: .seconds(20))) != nil, let self, window == nil, Self.kept === self else { return }
+            Self.kept = nil; DeskModel.forgetPictures(); Memory.giveBack()
+        }
+    }
+    /// For when the window closes.
+    static func forget() { kept?.leaving?.cancel(); kept = nil; entered = false; DeskModel.forgetPictures(); Memory.giveBack() }
 
     /// Now and then, one thing on the desk shows what it can do. Only while you're looking at this window.
     private func idle() {
         guard !still, pointed == nil, let window, window.isKeyWindow, window.occlusionState.contains(.visible), Date() > quietUntil else { return }
-        desk.show([.mouse, .keyboard, .displays][turn % 3]); turn += 1
+        desk.show([.mouse, .keyboard, .trackpad, .displays][turn % 4]); turn += 1
     }
 
     /// Keeps the whole desk in view, whatever shape the page is.
@@ -70,21 +82,37 @@ final class DeskView: SCNView {
         trackingAreas.filter { $0.owner === self }.forEach(removeTrackingArea)
         addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect], owner: self))
     }
-    private func area(_ event: NSEvent) -> Page.Area? {
-        let hits = hitTest(convert(event.locationInWindow, from: nil), options: [.searchMode: SCNHitTestSearchMode.closest.rawValue, .categoryBitMask: DeskModel.solid])
+    private func area(_ place: NSPoint) -> Page.Area? {
+        let hits = hitTest(convert(place, from: nil), options: [.searchMode: SCNHitTestSearchMode.closest.rawValue, .categoryBitMask: DeskModel.solid])
         var node = hits.first?.node
         while let n = node { if let a = desk.area(n) { return a }; node = n.parent }
         return nil
     }
+    private var lastLook = 0.0, looksAgain = false
+    /// A mouse can report a thousand times a second. Looking 30 times is enough, and the last place always counts.
     override func mouseMoved(with event: NSEvent) {
-        let p = convert(event.locationInWindow, from: nil), a = area(event)
+        let wait = lastLook + 1 / 30 - event.timestamp
+        guard wait > 0 else { lastLook = event.timestamp; return follow(event.locationInWindow) }
+        guard !looksAgain else { return }
+        looksAgain = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in MainActor.assumeIsolated { self?.lookAgain() } }
+    }
+    private func lookAgain() {
+        looksAgain = false
+        guard let window, window.isKeyWindow else { return }
+        let place = window.mouseLocationOutsideOfEventStream
+        guard bounds.contains(convert(place, from: nil)) else { return }
+        lastLook = ProcessInfo.processInfo.systemUptime; follow(place)
+    }
+    private func follow(_ place: NSPoint) {
+        let p = convert(place, from: nil), a = area(place)
         if !still { desk.look(x: p.x / max(bounds.width, 1) * 2 - 1, y: p.y / max(bounds.height, 1) * 2 - 1) }
         if a != pointed { onPoint(a) }
         (a == nil ? NSCursor.arrow : .pointingHand).set()
     }
     override func mouseExited(with event: NSEvent) { onPoint(nil); NSCursor.arrow.set(); if !still { desk.look(x: 0, y: 0) } }
     override func mouseDown(with event: NSEvent) {}
-    override func mouseUp(with event: NSEvent) { if let a = area(event) { onSelect(a) } }
+    override func mouseUp(with event: NSEvent) { if let a = area(event.locationInWindow) { onSelect(a) } }
     override func scrollWheel(with event: NSEvent) { nextResponder?.scrollWheel(with: event) }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
@@ -93,9 +121,9 @@ final class DeskView: SCNView {
 @MainActor final class DeskModel {
     static let solid = 2
     let scene = SCNScene(), camera = SCNNode()
-    private let eye = SCNNode(), monitor = SCNNode(), laptop = SCNNode(), lid = SCNNode(), keyboard = SCNNode(), mouse = SCNNode()
+    private let eye = SCNNode(), monitor = SCNNode(), laptop = SCNNode(), lid = SCNNode(), finger = SCNNode(), keyboard = SCNNode(), mouse = SCNNode()
     private let screen = SCNMaterial(), shell = SCNMaterial(), cap = SCNMaterial(), hot = SCNMaterial(), mouseSkin = SCNMaterial(), wheelSkin = SCNMaterial(), pageSkin = SCNMaterial(), photoSkin = SCNMaterial(), frame = SCNMaterial()
-    private let wall = SCNMaterial(), slat = SCNMaterial(), top = SCNMaterial(), mat = SCNMaterial(), leaf = SCNMaterial(), shade = SCNMaterial(), glow = SCNMaterial(), cable = SCNMaterial(), laptopScreen = SCNMaterial(), laptopKeys = SCNMaterial(), books = [SCNMaterial(), SCNMaterial(), SCNMaterial()]
+    private let wall = SCNMaterial(), slat = SCNMaterial(), top = SCNMaterial(), pad = SCNMaterial(), fingertip = SCNMaterial(), mat = SCNMaterial(), leaf = SCNMaterial(), shade = SCNMaterial(), glow = SCNMaterial(), cable = SCNMaterial(), laptopScreen = SCNMaterial(), laptopKeys = SCNMaterial(), books = [SCNMaterial(), SCNMaterial(), SCNMaterial()]
     private var letters: [SCNNode] = []
     private let word = SCNMaterial(), wordSide = SCNMaterial()
     private let sun = SCNLight(), bulb = SCNLight()
@@ -113,7 +141,7 @@ final class DeskView: SCNView {
         camera.position = SCNVector3(0, 0, 150); eye.addChildNode(camera); look(x: 0, y: 0, duration: 0)
     }
 
-    func area(_ n: SCNNode) -> Page.Area? { n === monitor || n === laptop ? .displays : n === keyboard ? .keyboard : n === mouse ? .mouse : nil }
+    func area(_ n: SCNNode) -> Page.Area? { n === laptop ? .trackpad : n === monitor ? .displays : n === keyboard ? .keyboard : n === mouse ? .mouse : nil }
     private func node(_ a: Page.Area) -> SCNNode? { a == .displays ? monitor : a == .keyboard ? keyboard : a == .mouse ? mouse : nil }
 
     // MARK: Building
@@ -129,13 +157,13 @@ final class DeskView: SCNView {
         let n = SCNNode(geometry: SCNPlane(width: w, height: d)); n.geometry?.materials = [m]; n.eulerAngles.x = -.pi / 2; n.position = p; n.renderingOrder = -10
         scene.rootNode.addChildNode(n); shadows[a] = m
     }
-    private static let blob = NSImage(size: NSSize(width: 256, height: 256), flipped: false) { _ in
+    private static var blob: NSImage { once("blob") { NSImage(size: NSSize(width: 256, height: 256), flipped: false) { _ in
         let c = NSGraphicsContext.current!.cgContext
         let stops: [CGFloat] = [0, 0.2, 0.4, 0.6, 0.8, 1]
         let colors = stops.map { NSColor.white.withAlphaComponent(pow(1 - $0, 1.6)).cgColor } as CFArray
         c.drawRadialGradient(CGGradient(colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors, locations: stops)!, startCenter: .init(x: 128, y: 128), startRadius: 0, endCenter: .init(x: 128, y: 128), endRadius: 128, options: [])
         return true
-    }
+    } } }
 
     private func buildMonitor() {
         metal(shell, rough: 0.36, metal: 0.55); metal(frame, rough: 0.25)
@@ -250,7 +278,7 @@ final class DeskView: SCNView {
 
     private func buildLights() {
         scene.lightingEnvironment.contents = Self.studio
-        sun.type = .directional; sun.castsShadow = true; sun.shadowMode = .forward; sun.shadowRadius = 8; sun.shadowSampleCount = 24; sun.shadowMapSize = CGSize(width: 4096, height: 4096)
+        sun.type = .directional; sun.castsShadow = true; sun.shadowMode = .forward; sun.shadowRadius = 4; sun.shadowSampleCount = 16; sun.shadowMapSize = CGSize(width: 2048, height: 2048)
         sun.orthographicScale = 90; sun.automaticallyAdjustsShadowProjection = true
         let s = SCNNode(); s.light = sun; s.position = SCNVector3(-60, 95, 80); s.look(at: SCNVector3(0, 0, 0)); scene.rootNode.addChildNode(s)
         bulb.type = .spot; bulb.color = NSColor(srgbRed: 1, green: 0.86, blue: 0.97, alpha: 1); bulb.spotInnerAngle = 20; bulb.spotOuterAngle = 110; bulb.attenuationStartDistance = 10; bulb.attenuationEndDistance = 95
@@ -346,12 +374,16 @@ final class DeskView: SCNView {
     }
 
     private func buildLaptop() {
-        metal(laptopKeys, rough: 0.6); metal(laptopScreen, rough: 0.22)
+        metal(laptopKeys, rough: 0.6); metal(pad, rough: 0.5); metal(laptopScreen, rough: 0.22)
         laptop.position = SCNVector3(-53, 0, 3); laptop.eulerAngles.y = 0.42; scene.rootNode.addChildNode(laptop)
         func flat(_ n: SCNNode, _ x: Double, _ y: Double, _ z: Double) { n.eulerAngles.x = -.pi / 2; n.position = SCNVector3(x, y, z); laptop.addChildNode(n) }
         flat(slab(32, 22, 0.9, radius: 1.5, edge: 0.2, shell), 0, 0.55, 0)
         laptopKeys.diffuse.contents = Self.laptopKeyboard; flat(slab(27.6, 11, 0.06, radius: 0.6, edge: 0, laptopKeys), 0, 1.0, -3.4)
-        flat(slab(12, 7, 0.05, radius: 0.6, edge: 0, top), 0, 1.0, 6.2)
+        flat(slab(12, 7, 0.05, radius: 0.6, edge: 0, pad), 0, 1.0, 6.2)
+        // A fingertip of light, for showing a slide along the trackpad's edge.
+        fingertip.lightingModel = .constant; fingertip.diffuse.contents = Self.magenta
+        finger.geometry = SCNCylinder(radius: 0.9, height: 0.12); finger.geometry?.materials = [fingertip]; finger.opacity = 0; finger.position = SCNVector3(-5, 1.1, 8.6); laptop.addChildNode(finger)
+        shadow(.trackpad, 46, 34, at: SCNVector3(-53, 0.03, 3))
         lid.position = SCNVector3(0, 1.0, -10.6); lid.eulerAngles.x = -0.36; laptop.addChildNode(lid)
         let back = slab(32, 21, 0.5, radius: 1.5, edge: 0.15, shell); back.position = SCNVector3(0, 10.6, -0.1); lid.addChildNode(back)
         let black = slab(31.4, 20.4, 0.04, radius: 1.2, edge: 0, frame); black.position = SCNVector3(0, 10.6, 0.17); lid.addChildNode(black)
@@ -405,6 +437,7 @@ final class DeskView: SCNView {
         mouseSkin.diffuse.contents = Self.mousePicture(dark: dark)
         wall.diffuse.contents = dark ? c(0.25, 0.02, 0.52) : c(0.99, 0.98, 1)
         slat.diffuse.contents = dark ? c(0.21, 0.01, 0.46) : c(0.97, 0.95, 1)
+        pad.diffuse.contents = dark ? c(0.30, 0.10, 0.52) : c(0.96, 0.95, 0.98)
         top.diffuse.contents = dark ? c(0.30, 0.10, 0.52) : c(0.96, 0.95, 0.98)
         mat.diffuse.contents = dark ? c(0.11, 0.01, 0.25) : c(0.80, 0.75, 0.90)
         leaf.diffuse.contents = dark ? c(0.50, 0.30, 0.82) : c(0.52, 0.34, 0.80)
@@ -450,6 +483,8 @@ final class DeskView: SCNView {
                 node(a)?.position.y = (a == .displays ? 0 : 0.3) + (on ? 1.4 : 0)
                 m.diffuse.contents = on ? Self.magenta : NSColor.black
             }
+            // The Mac stays where it is, because its cable does.
+            pad.emission.contents = area == .trackpad ? NSColor(srgbRed: 0.55, green: 0, blue: 0.5, alpha: 1) : NSColor.black
         }
     }
     /// What Scurry does for each thing.
@@ -469,6 +504,11 @@ final class DeskView: SCNView {
                     move(0.5) { page.position = SCNVector3(14.4 * side, -0.2, 3.4); photo.position = SCNVector3(-14.4 * side, -0.2, 3.4) }
                 }
             }
+        case .trackpad:
+            // A finger slides up the edge, and the screen follows it.
+            move(0) { finger.position = SCNVector3(-5, 1.1, 8.6) }
+            move(0.25) { finger.opacity = 1; laptopScreen.emission.intensity = 0.3 }
+            after(0.25) { [self] in move(0.9, CAMediaTimingFunction(name: .easeInEaseOut), { finger.position.z = 3.8; laptopScreen.emission.intensity = 1 }) { [self] in move(0.3) { finger.opacity = 0 } } }
         case .displays:
             move(0.55, CAMediaTimingFunction(name: .easeInEaseOut), { light(0.3) }) { [self] in move(0.9, CAMediaTimingFunction(name: .easeInEaseOut)) { light(1) } }
         default: break
@@ -509,6 +549,14 @@ final class DeskView: SCNView {
 
     // MARK: Pictures
 
+    /// Pictures are drawn once and shared, then let go with the window.
+    private static var shelf: [String: NSImage] = [:]
+    static func once(_ name: String, _ make: () -> NSImage) -> NSImage {
+        if let i = shelf[name] { return i }
+        let i = make(); shelf[name] = i; return i
+    }
+    static func forgetPictures() { shelf = [:] }
+
     static func draw(_ w: CGFloat, _ h: CGFloat, _ f: @escaping (CGContext) -> Void) -> NSImage {
         let c = CGContext(data: nil, width: Int(w), height: Int(h), bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
         NSGraphicsContext.saveGraphicsState(); NSGraphicsContext.current = NSGraphicsContext(cgContext: c, flipped: false); f(c); NSGraphicsContext.restoreGraphicsState()
@@ -519,7 +567,7 @@ final class DeskView: SCNView {
         c.drawLinearGradient(CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: [from, to] as CFArray, locations: nil)!, start: a, end: b, options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
     }
     /// Folds of silk, in the two colours of Scurry. SCNShape lays pictures on in its own units, so this one is set to fill.
-    private static let wallpaper = silk(1600, 900)
+    private static var wallpaper: NSImage { once("wallpaper") { silk(1600, 900) } }
     static func silk(_ w: CGFloat, _ h: CGFloat) -> NSImage {
         draw(w, h) { c in
             fade(c, rgb(0.13, 0, 0.32), rgb(0.42, 0, 0.58), .zero, CGPoint(x: w, y: h))
@@ -534,7 +582,7 @@ final class DeskView: SCNView {
             }
         }
     }
-    private static let photoPicture = draw(620, 590) { c in
+    private static var photoPicture: NSImage { once("photoPicture") { draw(620, 590) { c in
         fade(c, rgb(0.98, 0.45, 0.86), rgb(0.33, 0, 0.62), CGPoint(x: 0, y: 130), CGPoint(x: 0, y: 590))
         c.setFillColor(rgb(1, 0.93, 0.99)); c.fillEllipse(in: CGRect(x: 345, y: 290, width: 130, height: 130))
         for (i, hill) in [(250, 90, 0.72, 0.5), (170, 70, 0.46, 0.34), (80, 60, 0.2, 0.18)].enumerated() {
@@ -543,9 +591,9 @@ final class DeskView: SCNView {
             p.addLine(to: CGPoint(x: 620, y: 0)); p.addLine(to: .zero); p.closeSubpath()
             c.saveGState(); c.addPath(p); c.clip(); fade(c, rgb(hill.2 * 0.5, 0, hill.3), rgb(hill.2, 0, hill.3 + 0.2), .zero, CGPoint(x: 300, y: y + 90)); c.restoreGState()
         }
-    }
+    } } }
     /// A page to scroll. Top and bottom meet, so it can go on for ever.
-    private static let pagePicture = draw(620, 1180) { c in
+    private static var pagePicture: NSImage { once("pagePicture") { draw(620, 1180) { c in
         c.setFillColor(rgb(1, 1, 1)); c.fill(CGRect(x: 0, y: 0, width: 620, height: 1180))
         func bar(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ color: CGColor) { c.setFillColor(color); c.addPath(CGPath(roundedRect: CGRect(x: x, y: 1180 - y - h, width: w, height: h), cornerWidth: min(h / 2, 22), cornerHeight: min(h / 2, 22), transform: nil)); c.fillPath() }
         for i in 0..<2 {
@@ -555,25 +603,25 @@ final class DeskView: SCNView {
             bar(44, y + 222, 532, 200, i == 0 ? rgb(0.94, 0, 0.85) : rgb(0.38, 0.1, 0.7))
             for (n, w) in [532, 470, 510].enumerated() { bar(44, y + 456 + CGFloat(n) * 34, CGFloat(w), 14, rgb(0.21, 0, 0.44, 0.2)) }
         }
-    }
-    static let halo = draw(512, 340) { c in
+    } } }
+    static var halo: NSImage { once("halo") { draw(512, 340) { c in
         let stops: [CGFloat] = [0, 0.3, 0.5, 0.7, 0.85, 1], colors = zip(stops, [1, 0.62, 0.34, 0.13, 0.04, 0]).map { rgb(0.62 * CGFloat($0.1), 0, 0.66 * CGFloat($0.1)) }
         c.setFillColor(rgb(0, 0, 0)); c.fill(CGRect(x: 0, y: 0, width: 512, height: 340)); c.translateBy(x: 256, y: 170); c.scaleBy(x: 1, y: 340 / 512)
         c.drawRadialGradient(CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: colors as CFArray, locations: stops)!, startCenter: .zero, startRadius: 0, endCenter: .zero, endRadius: 256, options: [])
-    }
-    private static let laptopPicture = draw(1000, 632) { c in
+    } } }
+    private static var laptopPicture: NSImage { once("laptopPicture") { draw(1000, 632) { c in
         silk(1000, 632).draw(in: NSRect(x: 0, y: 0, width: 1000, height: 632))
         c.setFillColor(rgb(1, 1, 1, 0.22)); c.addPath(CGPath(roundedRect: CGRect(x: 290, y: 22, width: 420, height: 78), cornerWidth: 24, cornerHeight: 24, transform: nil)); c.fillPath()
         for i in 0..<6 { c.setFillColor([rgb(0.94, 0, 0.85), rgb(1, 1, 1), rgb(0.55, 0.3, 0.95)][i % 3]); c.addPath(CGPath(roundedRect: CGRect(x: 308 + i * 66, y: 34, width: 54, height: 54), cornerWidth: 14, cornerHeight: 14, transform: nil)); c.fillPath() }
-    }
-    private static let laptopKeyboard = draw(1000, 400) { c in
+    } } }
+    private static var laptopKeyboard: NSImage { once("laptopKeyboard") { draw(1000, 400) { c in
         c.setFillColor(rgb(0.07, 0.01, 0.15)); c.fill(CGRect(x: 0, y: 0, width: 1000, height: 400)); c.setFillColor(rgb(0.2, 0.08, 0.34))
         for r in 0..<6 { for k in 0..<14 where !(r == 0 && (5...8).contains(k)) { c.addPath(CGPath(roundedRect: CGRect(x: 14 + k * 70, y: 14 + r * 63, width: 62, height: 54), cornerWidth: 9, cornerHeight: 9, transform: nil)) } }
         c.addPath(CGPath(roundedRect: CGRect(x: 364, y: 14, width: 272, height: 54), cornerWidth: 9, cornerHeight: 9, transform: nil)); c.fillPath()
-    }
-    private static let ridges = draw(512, 32) { c in
+    } } }
+    private static var ridges: NSImage { once("ridges") { draw(512, 32) { c in
         for i in 0..<32 { c.setFillColor(i % 2 == 0 ? rgb(0.94, 0, 0.85) : rgb(0.5, 0, 0.46)); c.fill(CGRect(x: i * 16, y: 0, width: 16, height: 32)) }
-    }
+    } } }
     private static func mousePicture(dark: Bool) -> NSImage {
         draw(840, 1440) { c in
             c.setFillColor(dark ? rgb(0.80, 0.77, 0.88) : rgb(0.84, 0.82, 0.90)); c.fill(CGRect(x: 0, y: 0, width: 840, height: 1440))
@@ -592,11 +640,11 @@ final class DeskView: SCNView {
         }
     }
     /// A photo studio: one wide light above, one at each side.
-    static let studio = draw(1024, 512) { c in
+    static var studio: NSImage { once("studio") { draw(1024, 512) { c in
         fade(c, rgb(0.20, 0.16, 0.26), rgb(0.80, 0.77, 0.86), .zero, CGPoint(x: 0, y: 512))
         func lamp(_ r: CGRect, _ v: CGFloat) { c.setShadow(offset: .zero, blur: 40, color: rgb(1, 1, 1, v)); c.setFillColor(rgb(1, 1, 1, v)); c.addPath(CGPath(roundedRect: r, cornerWidth: 20, cornerHeight: 20, transform: nil)); c.fillPath() }
         lamp(CGRect(x: 180, y: 400, width: 660, height: 80), 1); lamp(CGRect(x: 90, y: 230, width: 80, height: 170), 0.9); lamp(CGRect(x: 850, y: 230, width: 70, height: 170), 0.7)
-    }
+    } } }
 }
 
 /// A flat piece with rounded corners and soft edges, standing up and facing you.

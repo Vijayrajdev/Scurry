@@ -1,3 +1,4 @@
+import ScurryCore
 import Foundation
 
 /// Addresses and contact details used by the app.

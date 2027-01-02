@@ -18,6 +18,8 @@ public struct KeyboardSettings: Codable, Hashable, Identifiable, Sendable {
     /// The key that opens Scurry's own layer while it's held.
     public var layerKey: Key?
     public var swaps: [KeySwap] = []
+    /// The identifier of the layout or language to type with while this keyboard is connected.
+    public var inputSource: String?
     public var id: KeyboardID { keyboard }
     public init(keyboard: KeyboardID, name: String) { self.keyboard = keyboard; self.name = name }
 
@@ -47,6 +49,8 @@ public struct KeyShortcut: Codable, Hashable, Identifiable, Sendable {
     public var id = UUID()
     public var combo: KeyCombo
     public var action: Action
+    /// What holding the keys does instead. nil means there's no difference.
+    public var held: Action?
     /// Only while this app is in front. nil is every app.
     public var bundleID: String?
     public init(_ combo: KeyCombo, _ action: Action, bundleID: String? = nil) { self.combo = combo; self.action = action; self.bundleID = bundleID }
@@ -75,6 +79,13 @@ public struct KeyboardConfig: Codable, Equatable, Sendable {
     public var layer: [KeyShortcut] = []
     /// Holding the layer key shows what it can do.
     public var showsGuide = true
+    /// What a quick tap of the layer key does. nil is nothing.
+    public var tapped: Action?
+    /// Pressed first, for shortcuts made of two presses.
+    public var starter: KeyCombo?
+    /// What the second press does, after the starter. Modifiers don't count here.
+    public var sequences: [KeyShortcut] = []
+    public var snippets: [Snippet] = []
     public init() {}
 
     public init(from d: Decoder) throws {
@@ -87,6 +98,10 @@ public struct KeyboardConfig: Codable, Equatable, Sendable {
         layerArrows = try c.decodeIfPresent(Bool.self, forKey: .layerArrows) ?? true
         layer = try c.decodeIfPresent([KeyShortcut].self, forKey: .layer) ?? []
         showsGuide = try c.decodeIfPresent(Bool.self, forKey: .showsGuide) ?? true
+        tapped = try c.decodeIfPresent(Action.self, forKey: .tapped)
+        starter = try c.decodeIfPresent(KeyCombo.self, forKey: .starter)
+        sequences = try c.decodeIfPresent([KeyShortcut].self, forKey: .sequences) ?? []
+        snippets = try c.decodeIfPresent([Snippet].self, forKey: .snippets) ?? []
     }
 
     public static let limit = 200
@@ -110,6 +125,18 @@ public struct KeyboardConfig: Codable, Equatable, Sendable {
         if let app { for s in shortcuts where s.bundleID == app && s.combo.canBeShortcut { found[s.combo.plain] = s } }
         return found.values.filter { $0.action != .passThrough }.sorted { ($0.combo.keyCode, $0.combo.modifiers) < ($1.combo.keyCode, $1.combo.modifiers) }
     }
+
+    /// The second presses to ask for after the starter. Escape always stops waiting, so it can't be one of them.
+    public var sequenceKeys: [KeyShortcut] {
+        guard isOn else { return [] }
+        var found: [UInt16: KeyShortcut] = [:]
+        for s in sequences where s.combo.keyCode != 53 && s.combo.keyCode != 79 { found[s.combo.keyCode] = s }
+        return found.values.sorted { $0.combo.keyCode < $1.combo.keyCode }
+    }
+    /// The starter, if it's any use.
+    public var activeStarter: KeyCombo? { isOn && !sequenceKeys.isEmpty ? starter.flatMap { $0.canBeShortcut ? $0 : nil } : nil }
+    /// How long the second press can take.
+    public static let sequenceTime = 1.5
 
     /// Home and End, alone and with Shift to select.
     static let lineShortcuts: [KeyShortcut] = [(115, 123, "⌘←"), (119, 124, "⌘→")].flatMap { from, to, label in
@@ -149,7 +176,8 @@ public struct KeyboardConfig: Codable, Equatable, Sendable {
     public func conflict(_ s: KeyShortcut) -> Conflict? {
         if !s.combo.canBeShortcut { return .needsModifier }
         if shortcuts.contains(where: { $0.id != s.id && $0.combo.plain == s.combo.plain && $0.bundleID == s.bundleID }) { return .taken }
-        if s.action.presses(s.combo.plain) { return .pressesItself }
+        if s.action.presses(s.combo.plain) || s.held?.presses(s.combo.plain) == true { return .pressesItself }
+        if let starter, starter.plain == s.combo.plain { return .taken }
         return nil
     }
 
@@ -167,7 +195,11 @@ public struct KeyboardConfig: Codable, Equatable, Sendable {
         var seen = Set<KeyboardID>()
         c.keyboards = c.keyboards.filter { seen.insert($0.keyboard).inserted }
         c.shortcuts = Array(c.shortcuts.filter { $0.combo.canBeShortcut && !$0.action.presses($0.combo.plain) }.prefix(Self.limit))
+        for i in c.shortcuts.indices { if let h = c.shortcuts[i].held, h.presses(c.shortcuts[i].combo.plain) { c.shortcuts[i].held = nil } }
         c.layer = Array(c.layer.prefix(Self.limit))
+        c.sequences = Array(c.sequences.prefix(Self.limit))
+        if let s = c.starter, !s.canBeShortcut { c.starter = nil }
+        c.snippets = c.snippets.prefix(Self.limit).map { var s = $0; s.text = String(s.text.prefix(Typing.limit)); s.name = String(s.name.prefix(80)); return s }
         return c
     }
 }

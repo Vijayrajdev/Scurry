@@ -1,4 +1,6 @@
+import ScurryCore
 import AppKit
+import ScurryCore
 import SwiftUI
 
 /// A level as one thick capsule that fills with light. Words on top change colour exactly where the light reaches.
@@ -97,7 +99,7 @@ struct LevelBarView: View {
                 Image(systemName: current.symbol).font(.system(size: 21, weight: .semibold)).frame(width: 30).contentTransition(.symbolEffect(.replace))
                 Text(current.name).font(.system(size: 14, weight: .semibold)).lineLimit(1)
                 Spacer(minLength: 10)
-                Text(current.level?.percent ?? "Muted").font(.system(size: 20, weight: .bold, design: .rounded)).monospacedDigit().contentTransition(.numericText(value: current.level ?? 0)).fixedSize()
+                Text(current.level?.percent ?? L("Muted")).font(.system(size: 20, weight: .bold, design: .rounded)).monospacedDigit().contentTransition(.numericText(value: current.level ?? 0)).fixedSize()
             }.padding(.leading, 14).padding(.trailing, 20)
         }
         .frame(width: 312, height: 52).padding(6)

@@ -124,8 +124,8 @@ struct PointerPage: View {
     @Namespace private var chosen
     @Environment(\.uiScale) private var scale
     static let presets: [(String, String, String, Double)] = [
-        ("Steady", "Half speed", "tortoise.fill", PointerGain.speed(0.5)), ("Quick", "Fastest in macOS", "hare.fill", PointerGain.speed(1)),
-        ("Extra", "Twice as fast", "bolt.fill", PointerGain.speed(2)), ("Ultra", "Three times as fast", "bolt.horizontal.fill", PointerGain.speed(3))]
+        (L("Steady"), L("Half speed"), "tortoise.fill", PointerGain.speed(0.5)), (L("Quick"), L("Fastest in macOS"), "hare.fill", PointerGain.speed(1)),
+        (L("Extra"), L("Twice as fast"), "bolt.fill", PointerGain.speed(2)), (L("Ultra"), L("Three times as fast"), "bolt.horizontal.fill", PointerGain.speed(3))]
 
     /// Speed and acceleration for the mouse being edited, or for every mouse.
     private var own: Binding<PointerChoice> {
@@ -153,11 +153,12 @@ struct PointerPage: View {
         // What a mouse falls back on when it has no choice of its own.
         let usual = model.editedMouse == nil ? PointerChoice() : model.config.pointer(for: nil)
         PageStack {
-            PageHeader(title: "Pointer", subtitle: model.editedMouseName.map { "Only with \($0)." } ?? "Your mouse, and how far the pointer travels.")
+            PageHeader(title: L("Pointer"), subtitle: model.editedMouseName.map { L("Only with \($0).") } ?? L("Your mouse, and how far the pointer travels."))
             if mice.isEmpty {
                 Label("No mouse is connected.", systemImage: "computermouse").face(.title3).card().reveal(1)
             }
             ForEach(mice) { m in MouseCard(mouse: m, details: bluetooth.details[m.name], isInUse: mice.count > 1 && lastUsed == m.mouse, bluetooth: bluetooth).reveal(1) }
+            LogitechCard(logitech: model.logitech)
             if isBlind, !model.config.mice.isEmpty {
                 Label("macOS isn't saying which mouse is being used, so buttons and scrolling follow Every mouse while more than one is connected. Pointer settings still work for each.", systemImage: "questionmark.circle")
                     .fixedSize(horizontal: false, vertical: true).card()
@@ -175,11 +176,11 @@ struct PointerPage: View {
                             .foregroundStyle(Color.secondaryText).monospacedDigit()
                     }
                 }.toggleStyle(TrailingSwitchStyle())
-                SliderRow(title: "Pointer speed", low: "Slower", high: "Faster", value: speed, range: PointerGain.range, spoken: timesSpoken).disabled(!isOn)
-                option("Pointer acceleration", accelerates ? "Faster movements travel further. Turn this off for design work and games." : "Off. The same hand movement always moves the pointer the same distance.",
+                SliderRow(title: L("Pointer speed"), low: L("Slower"), high: L("Faster"), value: speed, range: PointerGain.range, spoken: timesSpoken).disabled(!isOn)
+                option(L("Pointer acceleration"), accelerates ? L("Faster movements travel further. Turn this off for design work and games.") : L("Off. The same hand movement always moves the pointer the same distance."),
                        Binding(get: { accelerates }, set: { on in withAnimation(.smooth) { own.wrappedValue.acceleration = on == (usual.acceleration ?? PointerSpeed.systemAcceleration) ? nil : on } }))
                     .toggleStyle(TrailingSwitchStyle())
-                Text("This works like changing DPI. The sensor's own DPI is stored inside the mouse, so only its DPI button or its maker's app can change that number.")
+                Text("This works like changing DPI. The sensor's own DPI is stored inside the mouse, so only its DPI button, its maker's app or Logitech extras can change that number.")
                     .face(.callout).foregroundStyle(Color.secondaryText).fixedSize(horizontal: false, vertical: true)
             }.card().reveal(3)
         }
@@ -218,18 +219,18 @@ struct MouseCard: View {
                     if isInUse { Text("In use").face(.callout.bold()).padding(.horizontal, 10).padding(.vertical, 4).foregroundStyle(.white).background(Theme.fill, in: Capsule()).transition(.opacity) }
                 }
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), alignment: .leading), count: 3), alignment: .leading, spacing: 12 * scale.layout) {
-                    fact("Maker", mouse.maker)
-                    fact("Connection", mouse.isBluetooth ? "Bluetooth" : mouse.connection)
-                    fact("Updates", mouse.interval > 0 ? "\(1_000_000 / mouse.interval) times a second" : "")
-                    fact("Model", details?.model ?? "")
-                    fact("Firmware", details?.firmware ?? (mouse.version > 0 ? String(format: "%X.%02X", mouse.version >> 8, mouse.version & 0xFF) : ""))
-                    fact("Device ID", String(format: "%04X:%04X", mouse.vendor, mouse.product))
+                    fact(L("Maker"), mouse.maker)
+                    fact(L("Connection"), mouse.isBluetooth ? L("Bluetooth") : mouse.connection)
+                    fact(L("Updates"), mouse.interval > 0 ? L("\(1_000_000 / mouse.interval) times a second") : "")
+                    fact(L("Model"), details?.model ?? "")
+                    fact(L("Firmware"), details?.firmware ?? (mouse.version > 0 ? String(format: "%X.%02X", mouse.version >> 8, mouse.version & 0xFF) : ""))
+                    fact(L("Device ID"), String(format: "%04X:%04X", mouse.vendor, mouse.product))
                 }
             }.frame(maxWidth: .infinity, alignment: .leading)
             batteryView
         }
             if mouse.vendor != 0 || mouse.product != 0 {
-                option("Give this mouse its own settings", "Its own pointer, buttons and scrolling. Anything you don't change follows every mouse.", Binding(
+                option(L("Give this mouse its own settings"), L("Its own pointer, buttons and scrolling. Anything you don't change follows every mouse."), Binding(
                     get: { model.config.hasOwnSettings(mouse.mouse) },
                     set: { on in
                         if on { withAnimation(.smooth) { model.config.addMouse(mouse.mouse, name: mouse.name); model.editedMouse = mouse.mouse } }

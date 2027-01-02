@@ -57,7 +57,7 @@ struct UIScale: Equatable {
 
 enum TextSize: Double, CaseIterable {
     case standard = 1, large = 1.2, larger = 1.4
-    var title: String { switch self { case .standard: "Standard"; case .large: "Large"; case .larger: "Larger" } }
+    var title: String { switch self { case .standard: L("Standard"); case .large: L("Large"); case .larger: L("Larger") } }
     /// The smallest window everything still fits in.
     var smallestWindow: CGSize { CGSize(width: 720 * rawValue, height: 540 * rawValue) }
 }
@@ -205,6 +205,8 @@ struct PillButtonStyle: PrimitiveButtonStyle {
 extension View {
     /// For pop-up menus and small buttons: words in the page's own colour, which is easier to read than the accent.
     func quiet() -> some View { tint(Theme.pair(light: NSColor(Theme.purple), dark: .white)) }
+    /// A menu as wide as the room it gets, so menus below each other line up.
+    @ViewBuilder func wide() -> some View { if #available(macOS 26, *) { buttonSizing(.flexible) } else { self } }
     /// A menu that looks like the buttons beside it. macOS draws menus with a fill of their own, so this one is plain on glass.
     func pillMenu() -> some View { menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().glass(Capsule(), interactive: true) }
     func pillLabel() -> some View { padding(.horizontal, 12).frame(height: 28).contentShape(Capsule()) }
@@ -229,19 +231,29 @@ extension EnvironmentValues { var page: Binding<Page>? { get { self[PageKey.self
 /// The page's name, and a switch to the pages that belong with it.
 struct PageHeader: View {
     var title: String, subtitle: String
+    /// Tamil and Hindi letters reach further below the line.
+    private static let gap: CGFloat = Words.areTall ? 10 : 2
     @Environment(\.page) private var page
+    @Environment(\.uiScale) private var scale
     var body: some View {
-        Beside(alignment: .center, spacing: 16) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).face(.title).lineLimit(1)
-                Text(subtitle).face(.system(size: 14)).foregroundStyle(Color.secondaryText).fixedSize(horizontal: false, vertical: true)
-            }.accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
-            if let page, page.wrappedValue.siblings.count > 1 {
-                Spacer(minLength: 0)
-                Picker("Show", selection: page) { ForEach(page.wrappedValue.siblings) { Text($0.rawValue).tag($0) } }
-                    .pickerStyle(.segmented).labelsHidden().fixedSize().controlSize(.large)
+        if let page, page.wrappedValue.siblings.count > 1 {
+            // Side by side, or one above the other when the names are too long for that.
+            ViewThatFits(in: .horizontal) {
+                if !scale.isCompact { HStack(spacing: 16) { words; tabs(page) } }
+                VStack(alignment: .leading, spacing: 16) { words; tabs(page) }
             }
-        }
+        } else { words }
+    }
+    private var words: some View {
+        VStack(alignment: .leading, spacing: Self.gap) {
+            Text(title).face(.title).lineLimit(1).fixedSize()
+            Text(subtitle).face(.system(size: 14)).foregroundStyle(Color.secondaryText).fixedSize(horizontal: false, vertical: true)
+                .frame(idealWidth: 220, maxWidth: .infinity, alignment: .leading)
+        }.accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
+    }
+    private func tabs(_ page: Binding<Page>) -> some View {
+        Picker("Show", selection: page) { ForEach(page.wrappedValue.siblings) { Text($0.title).tag($0) } }
+            .pickerStyle(.segmented).labelsHidden().fixedSize().controlSize(.large)
     }
 }
 
@@ -314,7 +326,7 @@ struct FineStep: View {
                 .background(Theme.raised, in: Circle()).contentShape(Circle())
         }
         .buttonStyle(.plain).buttonRepeatBehavior(.enabled).disabled(up ? value >= 1 : value <= 0)
-        .accessibilityLabel("\(up ? "Raise" : "Lower") \(label) by 1 percent")
+        .accessibilityLabel(up ? L("Raise \(label) by 1 percent") : L("Lower \(label) by 1 percent"))
     }
 }
 
@@ -360,4 +372,11 @@ struct ChoiceTile: View {
         }
         .buttonStyle(TileButtonStyle()).accessibilityAddTraits(isOn ? .isSelected : [])
     }
+}
+
+/// Scroll bars stay out of sight, unless someone has told macOS always to show them.
+enum ScrollBars {
+    static let areShown = UserDefaults.standard.string(forKey: "AppleShowScrollBars") == "Always"
+    static var visibility: ScrollIndicatorVisibility { areShown ? .visible : .never }
+    @MainActor static var room: CGFloat { areShown ? NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy) : 0 }
 }

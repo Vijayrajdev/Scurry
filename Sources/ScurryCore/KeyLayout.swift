@@ -94,7 +94,8 @@ extension SystemAction {
         case .back, .forward, .playPause, .nextTrack, .previousTrack, .volumeUp, .volumeDown, .mute,
              .closeWindow, .minimize, .hideApp, .quitApp, .previousApp, .appLauncher,
              .middleClick, .button4Click, .button5Click, .brightnessUp, .brightnessDown, .sleepDisplay,
-             .contrastUp, .contrastDown, .nextInput, .nextPreset, .blackout, .faceLight: nil
+             .contrastUp, .contrastDown, .nextInput, .nextPreset, .blackout, .faceLight,
+             .displayOff, .displaysOn, .extraBright, .smartZoom, .snippets: nil
         }
     }
 }

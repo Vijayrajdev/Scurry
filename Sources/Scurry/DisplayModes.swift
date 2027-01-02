@@ -34,16 +34,21 @@ struct DisplayMode: Identifiable, Equatable {
     @MainActor static func tryOut(_ m: DisplayMode, on d: CGDirectDisplayID, name: String) -> Bool {
         guard let old = current(d), old != m else { return true }
         guard set(m, on: d, keeping: false) else { return false }
+        set(keeps(L("Keep this resolution on \(name)?")) ? m : old, on: d, keeping: true)
+        return true
+    }
+    /// Asks, and answers no by itself after 15 seconds.
+    @MainActor static func keeps(_ question: String) -> Bool {
         let alert = NSAlert()
-        alert.messageText = "Keep this resolution on \(name)?"
-        alert.informativeText = "If you can't see this, wait. It goes back by itself in 15 seconds."
-        alert.addButton(withTitle: "Go Back"); alert.addButton(withTitle: "Keep")
+        alert.messageText = question
+        alert.informativeText = L("If you can't see this, wait. It goes back by itself in 15 seconds.")
+        alert.addButton(withTitle: L("Go Back")); alert.addButton(withTitle: L("Keep"))
         let timer = Timer(timeInterval: 15, repeats: false) { _ in MainActor.assumeIsolated { NSApp.abortModal() } }
         RunLoop.main.add(timer, forMode: .modalPanel)
+        NSApp.activate()
         let keeps = alert.runModal() == .alertSecondButtonReturn
         timer.invalidate(); alert.window.orderOut(nil)
-        set(keeps ? m : old, on: d, keeping: true)
-        return true
+        return keeps
     }
 
     /// Starts the picture again by leaving its mode for a moment, which wakes most monitors that stay black.
@@ -56,6 +61,9 @@ struct DisplayMode: Identifiable, Equatable {
         return set(now, on: d, keeping: true)
     }
 
+    /// Copies a picture that Scurry draws for it alone.
+    static func isSharpened(_ d: CGDirectDisplayID) -> Bool { let s = CGDisplayMirrorsDisplay(d); return s != kCGNullDirectDisplay && CGDisplayVendorNumber(s) == VirtualScreen.vendor }
+
     static func check(_ d: CGDirectDisplayID) -> DisplayCheck {
         var c = DisplayCheck()
         let all = all(d)
@@ -67,7 +75,7 @@ struct DisplayMode: Identifiable, Equatable {
         let mm = CGDisplayScreenSize(d); c.inches = hypot(mm.width, mm.height) / 25.4
         c.isBuiltIn = CGDisplayIsBuiltin(d) != 0
         // The source of a mirrored set runs as it likes. The others follow it.
-        c.isMirrored = CGDisplayMirrorsDisplay(d) != kCGNullDirectDisplay
+        c.isMirrored = CGDisplayMirrorsDisplay(d) != kCGNullDirectDisplay && !isSharpened(d)
         return c
     }
 }

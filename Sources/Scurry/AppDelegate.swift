@@ -1,4 +1,6 @@
+import ScurryCore
 import AppKit
+import ScurryCore
 import Combine
 import SwiftUI
 
@@ -21,6 +23,7 @@ import SwiftUI
             other.activate(); NSApp.terminate(nil); return
         }
         model = AppModel()
+        model.showWindow = { [weak self] in self?.showWindow() }
         NSApp.mainMenu = makeMainMenu()
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         statusItem.button?.target = self
@@ -38,13 +41,17 @@ import SwiftUI
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool { showWindow(); return true }
+    /// Links that Shortcuts, or anything else, opens. The first one asks.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        for url in urls.prefix(5) { if model != nil { model.open(url) } else { DispatchQueue.main.async { [weak self] in self?.model?.open(url) } } }
+    }
     func applicationWillTerminate(_ notification: Notification) { model?.saveNow(); model?.handBack(); model?.finishRemoving() }
 
     /// The S when on, a fainter one when paused, and a hand when something needs doing.
     private func updateIcon() {
         let name = switch model.status { case .active: "on"; case .paused: "paused"; default: "hand.raised.fill" }
         let newer = model.updates.newer
-        let title = model.status.title + (newer.map { ". Version \($0) is available" } ?? "")
+        let title = newer.map { L("\(model.status.title). Version \($0.description) is available") } ?? model.status.title
         guard let b = statusItem.button, b.image?.name() != name || b.toolTip != title else { return }
         let symbol = name == "hand.raised.fill" ? NSImage(systemSymbolName: name, accessibilityDescription: nil) : ScurryMark.menuBar(isOn: name == "on")
         let image = newer == nil ? symbol : symbol.map(Self.dotted)
@@ -98,16 +105,16 @@ import SwiftUI
         menu.removeAllItems()
         let info = NSMenuItem(title: model.status.title, action: nil, keyEquivalent: ""); info.isEnabled = false
         menu.addItem(info)
-        if let v = model.updates.newer { add(menu, "Get Scurry \(v)…", #selector(getUpdate), "") }
+        if let v = model.updates.newer { add(menu, L("Get Scurry \(v)…"), #selector(getUpdate), "") }
         menu.addItem(.separator())
         if model.status == .active || model.status == .paused {
-            add(menu, model.isPaused ? "Resume" : "Pause", #selector(togglePause), "")
+            add(menu, model.isPaused ? L("Resume") : L("Pause"), #selector(togglePause), "")
         }
-        add(menu, "Open Scurry…", #selector(showWindow), "")
-        add(menu, "Settings…", #selector(showGeneral), ",")
-        add(menu, "Send Feedback…", #selector(showSupport), "")
+        add(menu, L("Open Scurry…"), #selector(showWindow), "")
+        add(menu, L("Settings…"), #selector(showGeneral), ",")
+        add(menu, L("Send Feedback…"), #selector(showSupport), "")
         menu.addItem(.separator())
-        menu.addItem(withTitle: "Quit Scurry", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        menu.addItem(withTitle: L("Quit Scurry"), action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
     }
 
     private func add(_ menu: NSMenu, _ title: String, _ action: Selector, _ key: String) {
@@ -115,7 +122,7 @@ import SwiftUI
     }
 
     private func addPage(_ menu: NSMenu, _ p: Page) {
-        let item = menu.addItem(withTitle: p.rawValue, action: #selector(showPage(_:)), keyEquivalent: p.number.map(String.init) ?? "")
+        let item = menu.addItem(withTitle: p.title, action: #selector(showPage(_:)), keyEquivalent: p.number.flatMap { $0 < 10 ? String($0) : nil } ?? "")
         item.target = self; item.representedObject = p.rawValue
     }
 
@@ -123,7 +130,7 @@ import SwiftUI
 
     @objc private func togglePause() { model.isPaused.toggle() }
 
-    @objc private func getUpdate() { NSWorkspace.shared.open(Links.download) }
+    @objc private func getUpdate() { if Installer.usesHomebrew { NSWorkspace.shared.open(Links.download) } else { Installer.update() } }
 
     @objc private func showGuide() { model.showsGuide = true; showWindow() }
 
@@ -187,7 +194,7 @@ import SwiftUI
         model.engine.trySettings(nil)
         model.practise(nil)
         window = nil
-        DeskView.kept = nil
+        DeskView.forget(); MouseStage.seen = ""
         model.isFullScreen = false
         NSApp.setActivationPolicy(.accessory)
     }
@@ -199,10 +206,10 @@ import SwiftUI
             for (t, a, k) in items { menu.addItem(withTitle: t, action: a, keyEquivalent: k) }
             item.submenu = menu; main.addItem(item)
         }
-        submenu("Scurry", [("Settings…", #selector(showGeneral), ","), ("Pause or Resume", #selector(togglePause), "p"), ("Setup Guide…", #selector(showGuide), ""), ("Send Feedback…", #selector(showSupport), ""), ("Hide Scurry", #selector(NSApplication.hide(_:)), "h"), ("Quit Scurry", #selector(NSApplication.terminate(_:)), "q")])
-        submenu("Edit", [("Undo", Selector(("undo:")), "z"), ("Cut", #selector(NSText.cut(_:)), "x"), ("Copy", #selector(NSText.copy(_:)), "c"),
-                         ("Paste", #selector(NSText.paste(_:)), "v"), ("Select All", #selector(NSText.selectAll(_:)), "a")])
-        submenu("View", [("Enter or Exit Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f")])
+        submenu("Scurry", [(L("Settings…"), #selector(showGeneral), ","), (L("Pause or Resume"), #selector(togglePause), "p"), (L("Setup Guide…"), #selector(showGuide), ""), (L("Send Feedback…"), #selector(showSupport), ""), (L("Hide Scurry"), #selector(NSApplication.hide(_:)), "h"), (L("Quit Scurry"), #selector(NSApplication.terminate(_:)), "q")])
+        submenu(L("Edit"), [(L("Undo"), Selector(("undo:")), "z"), (L("Cut"), #selector(NSText.cut(_:)), "x"), (L("Copy"), #selector(NSText.copy(_:)), "c"),
+                         (L("Paste"), #selector(NSText.paste(_:)), "v"), (L("Select All"), #selector(NSText.selectAll(_:)), "a")])
+        submenu(L("View"), [(L("Enter or Exit Full Screen"), #selector(NSWindow.toggleFullScreen(_:)), "f")])
         if let view = main.items.last?.submenu {
             view.items.first?.keyEquivalentModifierMask = [.command, .control]
             view.addItem(.separator())
@@ -212,7 +219,7 @@ import SwiftUI
             }
             for p in Page.footer where p != .general { addPage(view, p) }
         }
-        submenu("Window", [("Close", #selector(NSWindow.performClose(_:)), "w"), ("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m")])
+        submenu(L("Window"), [(L("Close"), #selector(NSWindow.performClose(_:)), "w"), (L("Minimize"), #selector(NSWindow.performMiniaturize(_:)), "m")])
         return main
     }
 }

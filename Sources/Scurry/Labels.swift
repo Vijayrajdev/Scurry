@@ -2,7 +2,7 @@ import AppKit
 import ScurryCore
 import SwiftUI
 
-func buttonName(_ n: Int) -> String { n == 2 ? "Middle button" : "Button \(n + 1)" }
+func buttonName(_ n: Int) -> String { n == 2 ? L("Middle button") : n == LogitechSettings.button ? L("Gesture button") : L("Button \(n + 1)") }
 
 func appName(_ path: String) -> String {
     FileManager.default.displayName(atPath: path).replacingOccurrences(of: ".app", with: "")
@@ -11,20 +11,20 @@ func appName(_ path: String) -> String {
 extension Trigger {
     var title: String {
         switch self {
-        case .click: "Click"
-        case .doubleClick: "Double-click"
-        case .hold: "Hold"
-        case .dragLeft: "Hold + drag left"
-        case .dragRight: "Hold + drag right"
-        case .dragUp: "Hold + drag up"
-        case .dragDown: "Hold + drag down"
-        case .scrollUp: "Hold + scroll up"
-        case .scrollDown: "Hold + scroll down"
-        case .withMiddle: "Hold + press the wheel"
-        case .withButton4: "Hold + press Button 4"
-        case .withButton5: "Hold + press Button 5"
-        case .tiltLeft: "Tilt the wheel left"
-        case .tiltRight: "Tilt the wheel right"
+        case .click: L("Click")
+        case .doubleClick: L("Double-click")
+        case .hold: L("Hold")
+        case .dragLeft: L("Hold + drag left")
+        case .dragRight: L("Hold + drag right")
+        case .dragUp: L("Hold + drag up")
+        case .dragDown: L("Hold + drag down")
+        case .scrollUp: L("Hold + scroll up")
+        case .scrollDown: L("Hold + scroll down")
+        case .withMiddle: L("Hold + press the wheel")
+        case .withButton4: L("Hold + press Button 4")
+        case .withButton5: L("Hold + press Button 5")
+        case .tiltLeft: L("Tilt the wheel left")
+        case .tiltRight: L("Tilt the wheel right")
         }
     }
     var symbol: String {
@@ -47,106 +47,111 @@ extension Trigger {
 
 extension SystemAction {
     static let groups: [(String, [SystemAction])] = [
-        ("Navigation", [.back, .forward, .missionControl, .appExpose, .spaceLeft, .spaceRight, .showDesktop, .spotlight, .appLauncher, .previousApp]),
-        ("Editing", [.copy, .paste, .cut, .undo, .redo, .selectAll, .emoji, .lookUp]),
-        ("Tabs and zoom", [.nextTab, .previousTab, .newTab, .closeTab, .reopenTab, .reload, .zoomIn, .zoomOut, .zoomReset]),
-        ("Apps and screen", [.closeWindow, .minimize, .hideApp, .quitApp, .screenshot, .screenshotToolbar, .sleepDisplay, .lockScreen]),
-        ("Displays", [.brightnessUp, .brightnessDown, .contrastUp, .contrastDown, .nextPreset, .nextInput, .blackout, .faceLight]),
-        ("Mouse clicks", [.middleClick, .button4Click, .button5Click]),
-        ("Media", [.playPause, .nextTrack, .previousTrack, .volumeUp, .volumeDown, .mute]),
+        (L("Navigation"), [.back, .forward, .missionControl, .appExpose, .spaceLeft, .spaceRight, .showDesktop, .spotlight, .appLauncher, .previousApp]),
+        (L("Editing"), [.copy, .paste, .cut, .undo, .redo, .selectAll, .emoji, .lookUp, .snippets]),
+        (L("Tabs and zoom"), [.nextTab, .previousTab, .newTab, .closeTab, .reopenTab, .reload, .zoomIn, .zoomOut, .zoomReset, .smartZoom]),
+        (L("Apps and screen"), [.closeWindow, .minimize, .hideApp, .quitApp, .screenshot, .screenshotToolbar, .sleepDisplay, .lockScreen]),
+        (L("Displays"), [.brightnessUp, .brightnessDown, .contrastUp, .contrastDown, .nextPreset, .nextInput, .blackout, .faceLight, .displayOff, .displaysOn, .extraBright]),
+        (L("Mouse clicks"), [.middleClick, .button4Click, .button5Click]),
+        (L("Media"), [.playPause, .nextTrack, .previousTrack, .volumeUp, .volumeDown, .mute]),
     ]
     var title: String {
         switch self {
-        case .back: "Back"
-        case .forward: "Forward"
-        case .missionControl: "Mission Control"
-        case .appExpose: "App Exposé"
-        case .spaceLeft: "Space to the left"
-        case .spaceRight: "Space to the right"
-        case .showDesktop: "Show desktop"
-        case .spotlight: "Spotlight"
-        case .copy: "Copy"
-        case .paste: "Paste"
-        case .undo: "Undo"
-        case .newTab: "New tab"
-        case .closeTab: "Close tab"
-        case .reopenTab: "Reopen closed tab"
-        case .screenshot: "Screenshot of an area"
-        case .screenshotToolbar: "Screenshot toolbar"
-        case .lockScreen: "Lock screen"
-        case .playPause: "Play or pause"
-        case .nextTrack: "Next track"
-        case .previousTrack: "Previous track"
-        case .volumeUp: "Volume up"
-        case .volumeDown: "Volume down"
-        case .mute: "Mute"
-        case .zoomIn: "Zoom in"
-        case .zoomOut: "Zoom out"
-        case .zoomReset: "Actual size"
-        case .cut: "Cut"
-        case .redo: "Redo"
-        case .selectAll: "Select all"
-        case .emoji: "Emoji and symbols"
-        case .lookUp: "Look up the word"
-        case .nextTab: "Next tab"
-        case .previousTab: "Previous tab"
-        case .reload: "Reload"
-        case .closeWindow: "Close window"
-        case .minimize: "Minimise window"
-        case .hideApp: "Hide app"
-        case .quitApp: "Quit app"
-        case .previousApp: "Previous app"
-        case .appLauncher: if #available(macOS 26, *) { "Apps" } else { "Launchpad" }
-        case .middleClick: "Middle click"
-        case .button4Click: "Button 4 click"
-        case .button5Click: "Button 5 click"
-        case .brightnessUp: "Brightness up"
-        case .brightnessDown: "Brightness down"
-        case .sleepDisplay: "Turn the display off"
-        case .contrastUp: "Contrast up"
-        case .contrastDown: "Contrast down"
-        case .nextInput: "Next input"
-        case .nextPreset: "Next display preset"
-        case .blackout: "Black out the display"
-        case .faceLight: "Face light"
+        case .back: L("Back")
+        case .forward: L("Forward")
+        case .missionControl: L("Mission Control")
+        case .appExpose: L("App Exposé")
+        case .spaceLeft: L("Space to the left")
+        case .spaceRight: L("Space to the right")
+        case .showDesktop: L("Show desktop")
+        case .spotlight: L("Spotlight")
+        case .copy: L("Copy")
+        case .paste: L("Paste")
+        case .undo: L("Undo")
+        case .newTab: L("New tab")
+        case .closeTab: L("Close tab")
+        case .reopenTab: L("Reopen closed tab")
+        case .screenshot: L("Screenshot of an area")
+        case .screenshotToolbar: L("Screenshot toolbar")
+        case .lockScreen: L("Lock screen")
+        case .playPause: L("Play or pause")
+        case .nextTrack: L("Next track")
+        case .previousTrack: L("Previous track")
+        case .volumeUp: L("Volume up")
+        case .volumeDown: L("Volume down")
+        case .mute: L("Mute")
+        case .zoomIn: L("Zoom in")
+        case .zoomOut: L("Zoom out")
+        case .zoomReset: L("Actual size")
+        case .cut: L("Cut")
+        case .redo: L("Redo")
+        case .selectAll: L("Select all")
+        case .emoji: L("Emoji and symbols")
+        case .lookUp: L("Look up the word")
+        case .nextTab: L("Next tab")
+        case .previousTab: L("Previous tab")
+        case .reload: L("Reload")
+        case .closeWindow: L("Close window")
+        case .minimize: L("Minimise window")
+        case .hideApp: L("Hide app")
+        case .quitApp: L("Quit app")
+        case .previousApp: L("Previous app")
+        case .appLauncher: if #available(macOS 26, *) { L("Apps") } else { L("Launchpad") }
+        case .middleClick: L("Middle click")
+        case .button4Click: L("Button 4 click")
+        case .button5Click: L("Button 5 click")
+        case .brightnessUp: L("Brightness up")
+        case .brightnessDown: L("Brightness down")
+        case .sleepDisplay: L("Turn the display off")
+        case .contrastUp: L("Contrast up")
+        case .contrastDown: L("Contrast down")
+        case .nextInput: L("Next input")
+        case .nextPreset: L("Next display preset")
+        case .blackout: L("Black out the display")
+        case .faceLight: L("Face light")
+        case .displayOff: L("Disconnect the display")
+        case .displaysOn: L("Reconnect every display")
+        case .extraBright: L("Extra brightness")
+        case .smartZoom: L("Smart zoom")
+        case .snippets: L("Show my snippets")
         }
     }
 }
 
 extension SnapPosition {
     static let groups: [(String, [SnapPosition])] = [
-        ("Halves", [.leftHalf, .rightHalf, .topHalf, .bottomHalf]),
-        ("Quarters", [.topLeft, .topRight, .bottomLeft, .bottomRight]),
-        ("Thirds", [.leftThird, .centerThird, .rightThird, .leftTwoThirds, .rightTwoThirds]),
-        ("Sixths", [.topLeftSixth, .topCenterSixth, .topRightSixth, .bottomLeftSixth, .bottomCenterSixth, .bottomRightSixth]),
+        (L("Halves"), [.leftHalf, .rightHalf, .topHalf, .bottomHalf]),
+        (L("Quarters"), [.topLeft, .topRight, .bottomLeft, .bottomRight]),
+        (L("Thirds"), [.leftThird, .centerThird, .rightThird, .leftTwoThirds, .rightTwoThirds]),
+        (L("Sixths"), [.topLeftSixth, .topCenterSixth, .topRightSixth, .bottomLeftSixth, .bottomCenterSixth, .bottomRightSixth]),
     ]
     static let others: [SnapPosition] = [.maximize, .center, .previousDisplay, .nextDisplay, .restore]
     var title: String {
         switch self {
-        case .leftHalf: "Left half"
-        case .rightHalf: "Right half"
-        case .topHalf: "Top half"
-        case .bottomHalf: "Bottom half"
-        case .topLeft: "Top left quarter"
-        case .topRight: "Top right quarter"
-        case .bottomLeft: "Bottom left quarter"
-        case .bottomRight: "Bottom right quarter"
-        case .leftThird: "Left third"
-        case .centerThird: "Centre third"
-        case .rightThird: "Right third"
-        case .maximize: "Fill screen"
-        case .center: "Centre"
-        case .nextDisplay: "Next display"
-        case .previousDisplay: "Previous display"
-        case .restore: "Restore previous size"
-        case .leftTwoThirds: "Left two thirds"
-        case .rightTwoThirds: "Right two thirds"
-        case .topLeftSixth: "Top left sixth"
-        case .topCenterSixth: "Top centre sixth"
-        case .topRightSixth: "Top right sixth"
-        case .bottomLeftSixth: "Bottom left sixth"
-        case .bottomCenterSixth: "Bottom centre sixth"
-        case .bottomRightSixth: "Bottom right sixth"
+        case .leftHalf: L("Left half")
+        case .rightHalf: L("Right half")
+        case .topHalf: L("Top half")
+        case .bottomHalf: L("Bottom half")
+        case .topLeft: L("Top left quarter")
+        case .topRight: L("Top right quarter")
+        case .bottomLeft: L("Bottom left quarter")
+        case .bottomRight: L("Bottom right quarter")
+        case .leftThird: L("Left third")
+        case .centerThird: L("Centre third")
+        case .rightThird: L("Right third")
+        case .maximize: L("Fill screen")
+        case .center: L("Centre")
+        case .nextDisplay: L("Next display")
+        case .previousDisplay: L("Previous display")
+        case .restore: L("Restore previous size")
+        case .leftTwoThirds: L("Left two thirds")
+        case .rightTwoThirds: L("Right two thirds")
+        case .topLeftSixth: L("Top left sixth")
+        case .topCenterSixth: L("Top centre sixth")
+        case .topRightSixth: L("Top right sixth")
+        case .bottomLeftSixth: L("Bottom left sixth")
+        case .bottomCenterSixth: L("Bottom centre sixth")
+        case .bottomRightSixth: L("Bottom right sixth")
         }
     }
 }
@@ -154,17 +159,17 @@ extension SnapPosition {
 extension Action {
     var title: String {
         switch self {
-        case .disabled: "Do nothing"
-        case .passThrough: "Use the button normally"
+        case .disabled: L("Do nothing")
+        case .passThrough: L("Use the button normally")
         case .key(let k): k.label
         case .system(let s): s.title
-        case .snap(let p): "Window: \(p.title)"
-        case .openApp(let path, let id): "Open \(appName(Opener.app(path, id)?.path ?? path))"
-        case .openFile(let path): "Open \(FileManager.default.displayName(atPath: path))"
-        case .openWebsite(let address): "Open \(Website.url(address)?.host() ?? address)"
-        case .typeText(let text): "Type “\(text.count > 24 ? text.prefix(24) + "…" : text[...])”"
-        case .shortcut(let name): "Shortcut: \(name)"
-        case .macro(let steps): "Macro, \(steps.count) step\(steps.count == 1 ? "" : "s")"
+        case .snap(let p): L("Window: \(p.title)")
+        case .openApp(let path, let id): L("Open \(appName(Opener.app(path, id)?.path ?? path))")
+        case .openFile(let path): L("Open \(FileManager.default.displayName(atPath: path))")
+        case .openWebsite(let address): L("Open \(Website.url(address)?.host() ?? address)")
+        case .typeText(let text): L("Type “\(text.count > 24 ? text.prefix(24) + "…" : text[...])”")
+        case .shortcut(let name): L("Shortcut: \(name)")
+        case .macro(let steps): steps.count == 1 ? L("Macro, 1 step") : L("Macro, \(steps.count) steps")
         }
     }
 }
@@ -234,6 +239,11 @@ extension Action {
             case .nextPreset: "slider.horizontal.3"
             case .blackout: "rectangle.fill"
             case .faceLight: "light.panel"
+            case .displayOff: "display.trianglebadge.exclamationmark"
+            case .displaysOn: "display.2"
+            case .extraBright: "sun.max.trianglebadge.exclamationmark"
+            case .smartZoom: "arrow.up.left.and.down.right.magnifyingglass"
+            case .snippets: "text.badge.plus"
             }
         }
     }
@@ -261,17 +271,17 @@ extension SnapPosition {
 extension AppModel.Status {
     var shortTitle: String {
         switch self {
-        case .active: "On"
-        case .paused: "Paused"
-        default: "Needs attention"
+        case .active: L("On")
+        case .paused: L("Paused")
+        default: L("Needs attention")
         }
     }
     var title: String {
         switch self {
-        case .active: "Scurry is on"
-        case .paused: "Paused"
-        case .needsPermission: "Accessibility permission needed"
-        case .failed: "Could not connect to the mouse"
+        case .active: L("Scurry is on")
+        case .paused: L("Paused")
+        case .needsPermission: L("Accessibility permission needed")
+        case .failed: L("Could not connect to the mouse")
         }
     }
     var symbol: String {

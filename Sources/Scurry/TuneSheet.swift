@@ -63,13 +63,13 @@ struct TuneSheet: View {
 
     private var title: String {
         switch step {
-        case .prepare: "Tune \(screen.name)"
-        case .signal: "Check the picture"
-        case .brightness: "Match the brightness"
-        case .white: "Match the white"
-        case .contrast: "Check the contrast"
-        case .profile: "Choose a colour profile"
-        case .compare: "Before and after"
+        case .prepare: L("Tune \(screen.name)")
+        case .signal: L("Check the picture")
+        case .brightness: L("Match the brightness")
+        case .white: L("Match the white")
+        case .contrast: L("Check the contrast")
+        case .profile: L("Choose a colour profile")
+        case .compare: L("Before and after")
         }
     }
 
@@ -100,23 +100,23 @@ struct TuneSheet: View {
 
     private var prepare: some View {
         VStack(alignment: .leading, spacing: 16) {
-            words("About five minutes. Place the monitor beside your MacBook, in the light you usually work in.")
-            item("slider.horizontal.3", "In the monitor's own menu, turn off dynamic contrast, eco mode and automatic brightness.")
-            item("paintpalette.fill", "In the same menu, choose its User, sRGB or P3 picture mode.")
-            item("moon.fill", "In System Settings > Displays, turn off True Tone and Night Shift for now. Both change what white looks like.")
-            words("The screens can be closely matched, but not identical. That depends on the monitor's panel. You can undo everything at the end, and Scurry always keeps the monitor's first settings.")
-            if !hasMac { words("This Mac has no screen of its own to match, so Scurry skips those steps.") }
+            words(L("About five minutes. Place the monitor beside your MacBook, in the light you usually work in."))
+            item("slider.horizontal.3", L("In the monitor's own menu, turn off dynamic contrast, eco mode and automatic brightness."))
+            item("paintpalette.fill", L("In the same menu, choose its User, sRGB or P3 picture mode."))
+            item("moon.fill", L("In System Settings > Displays, turn off True Tone and Night Shift for now. Both change what white looks like."))
+            words(L("The screens can be closely matched, but not identical. That depends on the monitor's panel. You can undo everything at the end, and Scurry always keeps the monitor's first settings."))
+            if !hasMac { words(L("This Mac has no screen of its own to match, so Scurry skips those steps.")) }
         }
     }
 
     private var signal: some View {
         let c = DisplayMode.check(screen.display)
         return VStack(alignment: .leading, spacing: 16) {
-            item("aspectratio.fill", "\(c.width) × \(c.height)\(c.isSharp ? ", sharp" : "")")
-            if c.hertz > 0 { item("waveform.path", "\(Int(c.hertz.rounded())) times a second") }
-            if c.isMirrored { item("rectangle.on.rectangle", "The monitor is copying another display. You can still match brightness and white, and its sharpness is best as a separate display.") }
-            else if !c.isNative { item("exclamationmark.triangle.fill", "It isn't using all its pixels, so it looks softer than it could. You can change that under Options, then come back.") }
-            else { item("checkmark.circle.fill", "It's using all its pixels.") }
+            item("aspectratio.fill", L("\(c.width) × \(c.height)\(c.isSharp ? L(", sharp") : "")"))
+            if c.hertz > 0 { item("waveform.path", L("\(Int(c.hertz.rounded())) times a second")) }
+            if c.isMirrored { item("rectangle.on.rectangle", L("The monitor is copying another display. You can still match brightness and white, and its sharpness is best as a separate display.")) }
+            else if !c.isNative { item("exclamationmark.triangle.fill", L("It isn't using all its pixels, so it looks softer than it could. You can change that under Options, then come back.")) }
+            else { item("checkmark.circle.fill", L("It's using all its pixels.")) }
         }
     }
 
@@ -126,16 +126,16 @@ struct TuneSheet: View {
 
     private var brightness: some View {
         VStack(alignment: .leading, spacing: 16) {
-            words("Round \(round + 1) of \(Self.rounds.count). Look at the grey on both screens, and move the slider until they're equally bright. Looking with half-closed eyes helps.")
+            words(L("Round \(round + 1) of \(Self.rounds.count). Look at the grey on both screens, and move the slider until they're equally bright. Looking with half-closed eyes helps."))
             patch(Color(white: 0.55))
-            SliderRow(title: "Monitor brightness", low: "Darker", high: "Brighter", value: Binding(get: { now.levels.brightness ?? 0 }, set: { displays.tryBrightness($0, now) }), range: 0...1)
-            if (now.levels.brightness ?? 0) >= 0.99 { words("That's the monitor's brightest. If the MacBook still looks brighter, this is as close as it gets.") }
+            SliderRow(title: L("Monitor brightness"), low: L("Darker"), high: L("Brighter"), value: Binding(get: { now.levels.brightness ?? 0 }, set: { displays.tryBrightness($0, now) }), range: 0...1)
+            if (now.levels.brightness ?? 0) >= 0.99 { words(L("That's the monitor's brightest. If the MacBook still looks brighter, this is as close as it gets.")) }
         }
     }
 
     private var white: some View {
         VStack(alignment: .leading, spacing: 16) {
-            words("Compare the white on both screens. How does the monitor look beside the MacBook? Choose until it looks right.")
+            words(L("Compare the white on both screens. How does the monitor look beside the MacBook? Choose until it looks right."))
             patch(.white)
             HStack(spacing: 10) {
                 ForEach(WhiteTint.allCases, id: \.self) { t in
@@ -152,15 +152,15 @@ struct TuneSheet: View {
 
     private var contrast: some View {
         VStack(alignment: .leading, spacing: 16) {
-            words("On the monitor, you should be able to make out every square. If the lightest ones are lost in the white, lower the contrast until they appear.")
+            words(L("On the monitor, you should be able to make out every square. If the lightest ones are lost in the white, lower the contrast until they appear."))
             ContrastPatch().sized(height: 190)
-            SliderRow(title: "Contrast", low: "Lower", high: "Higher", value: Binding(get: { now.levels.contrast ?? 0 }, set: { displays.setRaw(.contrast, now.values[.contrast]?.raw($0) ?? 0, now) }), range: 0...1)
+            SliderRow(title: L("Contrast"), low: L("Lower"), high: L("Higher"), value: Binding(get: { now.levels.contrast ?? 0 }, set: { displays.setRaw(.contrast, now.values[.contrast]?.raw($0) ?? 0, now) }), range: 0...1)
         }
     }
 
     private var profilePicker: some View {
         VStack(alignment: .leading, spacing: 16) {
-            words("A profile tells macOS which colours the monitor can show. If you have a colour meter, choose the profile it made. If you're not sure, leave this as it is.")
+            words(L("A profile tells macOS which colours the monitor can show. If you have a colour meter, choose the profile it made. If you're not sure, leave this as it is."))
             Picker("Colour profile", selection: Binding(get: { profile }, set: { choose($0) })) {
                 Text("The one it already had").tag(String?.none)
                 Divider()
@@ -171,7 +171,7 @@ struct TuneSheet: View {
 
     private var compare: some View {
         VStack(alignment: .leading, spacing: 16) {
-            words("Switch back and forth, and look at the white, the grey and the faces in a photo you know.")
+            words(L("Switch back and forth, and look at the white, the grey and the faces in a photo you know."))
             HStack(spacing: 12) { patch(.white); patch(Color(white: 0.55)); patch(Color(white: 0.2)) }
             Picker("Show", selection: Binding(get: { showsBefore }, set: { show(before: $0) })) { Text("Before").tag(true); Text("After").tag(false) }.pickerStyle(.segmented).labelsHidden().fixedSize()
         }
@@ -259,7 +259,7 @@ struct TuneSheet: View {
 }
 
 extension WhiteTint {
-    var title: String { switch self { case .blue: "Too blue"; case .yellow: "Too yellow"; case .green: "Too green"; case .pink: "Too pink" } }
+    var title: String { switch self { case .blue: L("Too blue"); case .yellow: L("Too yellow"); case .green: L("Too green"); case .pink: L("Too pink") } }
 }
 
 /// Squares close to white and close to black.

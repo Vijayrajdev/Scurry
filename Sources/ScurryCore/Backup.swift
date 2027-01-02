@@ -26,7 +26,7 @@ extension AppConfig {
         func fit(_ v: Double, _ r: ClosedRange<Double>) -> Double { min(max(v, r.lowerBound), r.upperBound) }
         func speed(_ v: Double?) -> Double? { v.map { fit($0, 0.1...PointerGain.speed(PointerGain.range.upperBound)) } }
         var c = self
-        c.pointerSpeed = speed(c.pointerSpeed); c.snapGap = c.snapGap; c.displays = c.displays.sanitized(); c.keyboard = c.keyboard.sanitized()
+        c.pointerSpeed = speed(c.pointerSpeed); c.snapGap = c.snapGap; c.displays = c.displays.sanitized(); c.keyboard = c.keyboard.sanitized(); c.trackpad = c.trackpad.sanitized(); c.logitech = c.logitech.sanitized()
         for i in c.mice.indices { c.mice[i].pointerSpeed = speed(c.mice[i].pointerSpeed) }
         func clean(_ p: Profile) -> Profile {
             var p = p
@@ -47,7 +47,7 @@ extension AppConfig {
 
     /// Every action, with the steps of macros on their own as well.
     public var everyAction: [Action] {
-        (allProfiles.flatMap(\.mappings).map(\.action) + (keyboard.shortcuts + keyboard.layer).map(\.action)).flatMap { a -> [Action] in
+        (allProfiles.flatMap(\.mappings).map(\.action) + keyboard.actions + trackpad.actions).flatMap { a -> [Action] in
             if case .macro(let steps) = a { return [a] + steps.map(\.action) }
             return [a]
         }
@@ -64,12 +64,16 @@ extension AppConfig {
         for i in mouseProfiles.indices { edit(&mouseProfiles[i]) }
         var k = keyboard
         for i in k.shortcuts.indices { k.shortcuts[i].action = all(k.shortcuts[i].action) }
-        for i in k.layer.indices { k.layer[i].action = all(k.layer[i].action) }
+        for i in k.shortcuts.indices { k.shortcuts[i].held = k.shortcuts[i].held.map(all) }
+        for i in k.layer.indices { k.layer[i].action = all(k.layer[i].action); k.layer[i].held = k.layer[i].held.map(all) }
+        for i in k.sequences.indices { k.sequences[i].action = all(k.sequences[i].action) }
+        k.tapped = k.tapped.map(all)
         keyboard = k
+        var t = trackpad; t.changeActions(all); trackpad = t
     }
 
     /// The parts that differ, for showing before a file replaces these settings.
-    public enum Part: CaseIterable, Sendable { case buttons, scrolling, pointer, apps, mice, gestures, snapping, displays, keyboard }
+    public enum Part: CaseIterable, Sendable { case buttons, scrolling, pointer, apps, mice, gestures, snapping, displays, keyboard, trackpad, logitech }
     public func differences(from old: AppConfig) -> [Part] {
         func plain(_ p: Profile) -> Set<Mapping> { Set(p.mappings.map { var m = $0; m.id = Self.noID; return m.withoutStepIDs }) }
         func same(_ a: [Profile], _ b: [Profile]) -> Bool {
@@ -82,10 +86,12 @@ extension AppConfig {
             case .pointer: pointerSpeed != old.pointerSpeed || acceleration != old.acceleration
             case .apps: !same(appProfiles, old.appProfiles)
             case .mice: mice != old.mice || !same(mouseProfiles, old.mouseProfiles)
-            case .gestures: gestures != old.gestures || holdsPointer != old.holdsPointer || showsGestures != old.showsGestures
+            case .gestures: gestures != old.gestures || holdsPointer != old.holdsPointer || showsGestures != old.showsGestures || spacesFollow != old.spacesFollow
             case .snapping: snapsUnderPointer != old.snapsUnderPointer || snapGap != old.snapGap || snapCycles != old.snapCycles || snapPreview != old.snapPreview
             case .displays: displays != old.displays
             case .keyboard: keyboard != old.keyboard
+            case .trackpad: trackpad != old.trackpad
+            case .logitech: logitech != old.logitech
             }
         }
     }

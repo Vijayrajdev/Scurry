@@ -18,26 +18,18 @@ struct ButtonsPage: View {
         let isDefault = profile.wrappedValue.isBase
         let actions = effective(profile.wrappedValue)
         PageStack {
-            PageHeader(title: "Buttons", subtitle: model.scope(profile.wrappedValue, app: "is in front") ?? "Pick a button, then choose what it does.")
+            PageHeader(title: L("Buttons"), subtitle: model.scope(profile.wrappedValue, underPointer: false) ?? L("Pick a button, then choose what it does."))
             ProfilePicker(profileID: $profileID)
-            Beside(alignment: .center, spacing: scale.isCompact ? 14 : 8) {
-                HStack(spacing: 10) {
-                    Picker("Button", selection: Binding(get: { selected }, set: select)) { ForEach(buttons(profile.wrappedValue), id: \.self) { Text(buttonName($0)).tag($0) } }
-                        .pickerStyle(.segmented).labelsHidden().fixedSize().controlSize(.large)
-                    Button("Find mine…") { detecting = true }.buttonStyle(PillButtonStyle())
-                }
-                Spacer(minLength: 0)
-                Picker("My mouse has", selection: Binding(get: { model.config.hasSideButtons }, set: setSideButtons)) {
-                    Text("Side buttons").tag(true)
-                    Text("Middle button only").tag(false)
-                }.fixedSize().quiet().accessibilityLabel("My mouse has")
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { choice(profile); Spacer(minLength: 0); hasSides }
+                VStack(alignment: .leading, spacing: 14) { choice(profile); hasSides }
             }.reveal(1)
             Beside(spacing: 26 * scale.layout) {
                 MouseStage(button: selected, actions: actions, onSelect: select).sized(width: 330, height: scale.isCompact ? 320 : 400)
                     .frame(maxWidth: scale.isCompact ? .infinity : nil).reveal(2)
                 VStack(alignment: .leading, spacing: 26 * scale.layout) {
                     VStack(alignment: .leading, spacing: 10) {
-                        HStack { Text("Click").face(.system(size: 15, weight: .semibold)); Spacer(); HeldKeyPicker(key: $key) }
+                        HeldKeyPicker(title: L("Click"), key: $key)
                         row(.click, actions, profile)
                         if let key { Text("With \(key.title) held. Anything you don't change works the same as without it.").face(.callout).foregroundStyle(Color.secondaryText) }
                     }
@@ -104,12 +96,28 @@ struct ButtonsPage: View {
         .sheet(isPresented: $detecting) { DetectSheet { n in if n > 2 { model.config.setSideButtons(true) }; select(n) } }
         .onAppear { if !model.config.hasSideButtons { selected = 2 } }
     }
+    private func choice(_ profile: Binding<Profile>) -> some View {
+        HStack(spacing: 10) {
+            Picker("Button", selection: Binding(get: { selected }, set: select)) { ForEach(buttons(profile.wrappedValue), id: \.self) { Text(buttonName($0)).tag($0) } }
+                .pickerStyle(.segmented).labelsHidden().fixedSize().controlSize(.large)
+            Button("Find mine…") { detecting = true }.buttonStyle(PillButtonStyle()).fixedSize()
+        }
+    }
+    private var hasSides: some View {
+        Picker("My mouse has", selection: Binding(get: { model.config.hasSideButtons }, set: setSideButtons)) {
+            Text("Side buttons").tag(true)
+            Text("Middle button only").tag(false)
+        }.fixedSize().quiet().accessibilityLabel("My mouse has")
+    }
 
     private func select(_ n: Int) { withAnimation(.spring(duration: 0.4, bounce: 0.3)) { selected = n } }
     private func setSideButtons(_ present: Bool) {
         withAnimation(.spring(duration: 0.4, bounce: 0.3)) { model.config.setSideButtons(present); if !present { selected = 2 } }
     }
-    private func buttons(_ p: Profile) -> [Int] { !model.config.hasSideButtons ? [2] : Set([2, 3, 4, selected] + p.mappings.map(\.button)).sorted() }
+    private func buttons(_ p: Profile) -> [Int] { 
+        let gesture = model.config.logitech.isOn ? [LogitechSettings.button] : []
+        return (!model.config.hasSideButtons ? Set([2] + gesture) : Set([2, 3, 4, selected] + p.mappings.map(\.button) + gesture)).subtracting(model.config.logitech.isOn ? [] : [LogitechSettings.button]).sorted()
+    }
 
     /// What the button does now, including anything inherited from All apps.
     private func effective(_ p: Profile) -> [Trigger: Action] {
@@ -157,7 +165,7 @@ struct ButtonsPage: View {
                     .sized(width: 32, height: 32).background(shown == nil || isSame ? Theme.raised : Theme.fill, in: Circle())
                 VStack(alignment: .leading, spacing: 1) {
                     if titled { Text(t.title).face(.callout).foregroundStyle(Color.secondaryText) }
-                    Text(shown?.title ?? (t == .click ? "Normal click" : "Nothing")).face(.headline).lineLimit(1).contentTransition(.opacity)
+                    Text(shown?.title ?? (t == .click ? L("Normal click") : L("Nothing"))).face(.headline).lineLimit(1).contentTransition(.opacity)
                 }
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.up.chevron.down").face(.system(size: 12, weight: .bold)).foregroundStyle(Color.secondaryText)
@@ -173,11 +181,11 @@ struct ButtonsPage: View {
 extension WheelSet {
     var title: String {
         switch self {
-        case .off: "Off"
-        case .volume: "Volume"
-        case .zoom: "Zoom"
-        case .tabs: "Tabs"
-        case .brightness: "Brightness"
+        case .off: L("Off")
+        case .volume: L("Volume")
+        case .zoom: L("Zoom")
+        case .tabs: L("Tabs")
+        case .brightness: L("Brightness")
         }
     }
 }
@@ -185,20 +193,20 @@ extension WheelSet {
 extension DragSet {
     var title: String {
         switch self {
-        case .pages: "Pages"
-        case .spaces: "Spaces"
-        case .windows: "Windows"
-        case .media: "Media"
-        case .off: "Off"
+        case .pages: L("Pages")
+        case .spaces: L("Spaces")
+        case .windows: L("Windows")
+        case .media: L("Media")
+        case .off: L("Off")
         }
     }
     var detail: String {
         switch self {
-        case .pages: "Back and forward"
-        case .spaces: "Switch desktops"
-        case .windows: "Snap to a side"
-        case .media: "Volume and tracks"
-        case .off: "Dragging does nothing"
+        case .pages: L("Back and forward")
+        case .spaces: L("Switch desktops")
+        case .windows: L("Snap to a side")
+        case .media: L("Volume and tracks")
+        case .off: L("Dragging does nothing")
         }
     }
     var symbol: String {
@@ -222,6 +230,9 @@ struct MouseStage: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private static let directions: [(Trigger, CGVector)] = [(.dragLeft, CGVector(dx: -1, dy: 0)), (.dragUp, CGVector(dx: 0, dy: -1)),
                                                             (.dragRight, CGVector(dx: 1, dy: 0)), (.dragDown, CGVector(dx: 0, dy: 1))]
+    private var shown: String { "\(button)\(drags.keys.map(\.rawValue).sorted())\(DragSet.matching(actions)?.rawValue ?? "")" }
+    /// The last set of directions that was played through.
+    @MainActor static var seen = ""
     private var drags: [Trigger: Action] { actions.filter { Trigger.drags.contains($0.key) && $0.value != .disabled } }
 
     var body: some View {
@@ -248,8 +259,11 @@ struct MouseStage: View {
             }
         }
         .accessibilityElement(children: .contain)
-        .task(id: "\(button)\(drags.keys.map(\.rawValue).sorted())\(DragSet.matching(actions)?.rawValue ?? "")") {
+        .task(id: shown) {
             active = nil
+            // Coming back to the page with nothing changed stays calm.
+            guard shown != Self.seen else { return }
+            Self.seen = shown
             guard !drags.isEmpty, (try? await Task.sleep(for: .milliseconds(450))) != nil else { return }
             for (t, _) in Self.directions where drags[t] != nil {
                 withAnimation(.spring(duration: 0.32, bounce: 0.35)) { active = t }
@@ -300,6 +314,7 @@ struct ActionMenu<Content: View>: View {
             Button("Open a website…", systemImage: "globe") { editor = .website }
             Button("Type text…", systemImage: "character.cursor.ibeam") { editor = .text }
             Button("Run an Apple Shortcut…", systemImage: "square.2.layers.3d") { editor = .shortcut }
+            Button("Do Not Disturb…", systemImage: "moon") { editor = .focus }
             if allowsMacro { Button("Macro…", systemImage: "list.number") { editor = .macro } }
             Divider()
             if allowsNormal { item(.passThrough) }
@@ -311,8 +326,9 @@ struct ActionMenu<Content: View>: View {
             switch e {
             case .key: KeySheet { action = .key($0) }
             case .shortcut: ShortcutSheet(name: { if case .shortcut(let n) = action { n } else { "" } }()) { action = .shortcut(name: $0) }
-            case .website: TextSheet(title: "Open a website", prompt: "apple.com", symbol: "globe", text: { if case .openWebsite(let s) = action { s } else { "" } }(), isValid: { Website.url($0) != nil }) { action = .openWebsite($0) }
-            case .text: TextSheet(title: "Type text", note: "Up to \(Typing.limit.formatted()) characters. Don't use this for passwords, because Scurry's settings file isn't encrypted.", lines: true, text: { if case .typeText(let s) = action { s } else { "" } }(), isValid: { !$0.isEmpty && $0.count <= Typing.limit }) { action = .typeText($0) }
+            case .website: TextSheet(title: L("Open a website"), prompt: "apple.com", symbol: "globe", text: { if case .openWebsite(let s) = action { s } else { "" } }(), isValid: { Website.url($0) != nil }) { action = .openWebsite($0) }
+            case .text: TextSheet(title: L("Type text"), note: L("Up to \(Typing.limit.formatted()) characters. Don't use this for passwords, because Scurry's settings file isn't encrypted."), lines: true, text: { if case .typeText(let s) = action { s } else { "" } }(), isValid: { !$0.isEmpty && $0.count <= Typing.limit }) { action = .typeText($0) }
+            case .focus: FocusSheet { action = .shortcut(name: $0) }
             case .macro: MacroSheet(steps: { if case .macro(let s) = action { s } else { [] } }()) { action = .macro($0) }
             }
         }
@@ -330,7 +346,7 @@ struct ActionMenu<Content: View>: View {
     }
 }
 
-enum ActionEditor: String, Identifiable { case key, shortcut, macro, website, text; var id: Self { self } }
+enum ActionEditor: String, Identifiable { case key, shortcut, macro, website, text, focus; var id: Self { self } }
 
 struct SheetFrame<Content: View>: View {
     var title: String, width: CGFloat = 460
@@ -343,7 +359,7 @@ struct SheetFrame<Content: View>: View {
         }
         .face(.body).padding(24).sized(width: width).foregroundStyle(.ink).tint(Theme.accent).background { Backdrop() }
         .controlSize(model.textSize == .larger ? .extraLarge : model.textSize == .large ? .large : .regular)
-        .scrollIndicators(.never)
+        .scrollIndicators(ScrollBars.visibility)
         .environment(\.uiScale, UIScale(zoom: model.textSize.rawValue))
     }
 }
@@ -355,7 +371,7 @@ struct DetectSheet: View {
     @Local var monitor: Any? = nil
 
     var body: some View {
-        SheetFrame(title: "Press a button on your mouse") {
+        SheetFrame(title: L("Press a button on your mouse")) {
             HStack { Spacer()
                 Image(systemName: "computermouse").face(.system(size: 44)).symbolEffect(.pulse)
                     .sized(width: 120, height: 120).background(Theme.well, in: Circle())
@@ -388,8 +404,8 @@ struct KeySheet: View {
     @Local var combo: KeyCombo? = nil
 
     var body: some View {
-        SheetFrame(title: "Press a keyboard shortcut") {
-            Text(combo?.label ?? "Waiting for keys…").face(.system(size: 26, weight: .semibold))
+        SheetFrame(title: L("Press a keyboard shortcut")) {
+            Text(combo?.label ?? L("Waiting for keys…")).face(.system(size: 26, weight: .semibold))
                 .frame(maxWidth: .infinity).padding(.vertical, 22).background(Theme.well, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             HStack { Spacer()
                 Button("Cancel") { dismiss() }
@@ -410,7 +426,7 @@ extension KeyCombo {
             (.control, .maskControl, "⌃"), (.option, .maskAlternate, "⌥"), (.shift, .maskShift, "⇧"), (.command, .maskCommand, "⌘")]
         var flags = CGEventFlags(), label = ""
         for (ns, cg, symbol) in parts where event.modifierFlags.contains(ns) { flags.insert(cg); label += symbol }
-        let key = names[event.keyCode] ?? event.characters(byApplyingModifiers: [])?.uppercased() ?? "Key \(event.keyCode)"
+        let key = names[event.keyCode] ?? event.characters(byApplyingModifiers: [])?.uppercased() ?? L("Key \(event.keyCode)")
         self.init(keyCode: event.keyCode, modifiers: flags.rawValue, label: label + key)
     }
 }
@@ -424,8 +440,8 @@ struct ShortcutSheet: View {
     init(name: String, done: @escaping (String) -> Void) { _name = Local(wrappedValue: name); self.done = done }
     var body: some View {
         let all = names ?? [], found = all.contains(name) || name.isEmpty ? all : all.filter { $0.localizedCaseInsensitiveContains(name) }
-        SheetFrame(title: "Run an Apple Shortcut") {
-            InputField(prompt: "Search, or type a name exactly", text: $name, symbol: "square.2.layers.3d")
+        SheetFrame(title: L("Run an Apple Shortcut")) {
+            InputField(prompt: L("Search, or type a name exactly"), text: $name, symbol: "square.2.layers.3d")
             ScrollView {
                 LazyVStack(spacing: 4) {
                     ForEach(found, id: \.self) { n in
@@ -440,7 +456,7 @@ struct ShortcutSheet: View {
                             .foregroundStyle(Color.secondaryText).padding(.top, 16)
                     }
                 }.padding(8)
-            }.sized(height: 200).background(Theme.well, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            }.scrollIndicators(ScrollBars.visibility).sized(height: 200).background(Theme.well, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             HStack { Spacer()
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
                 Button("Save") { done(name.trimmingCharacters(in: .whitespaces)); dismiss() }.keyboardShortcut(.defaultAction)
@@ -481,15 +497,15 @@ struct MacroSheet: View {
     @Environment(\.dismiss) private var dismiss
     init(steps: [MacroStep], done: @escaping ([MacroStep]) -> Void) { _steps = Local(wrappedValue: steps); self.done = done }
     var body: some View {
-        SheetFrame(title: "Macro") {
+        SheetFrame(title: L("Macro")) {
             Text("Steps run from top to bottom. To stop a macro, use its button again or pause Scurry.").foregroundStyle(Color.secondaryText).fixedSize(horizontal: false, vertical: true)
             ScrollView {
                 VStack(spacing: 8) {
                     ForEach($steps) { $step in
                         HStack {
                             VStack(spacing: 0) {
-                                move(step, -1, "Move step up", "chevron.up")
-                                move(step, 1, "Move step down", "chevron.down")
+                                move(step, -1, L("Move step up"), "chevron.up")
+                                move(step, 1, L("Move step down"), "chevron.down")
                             }
                             ActionMenu(action: Binding(get: { step.action }, set: { step.action = $0 ?? .disabled }), allowsMacro: false) {
                                 Label(step.action.title, systemImage: step.action.symbol).lineLimit(1).padding(.vertical, 4)
@@ -503,7 +519,7 @@ struct MacroSheet: View {
                         }
                     }
                 }
-            }.sized(height: 220)
+            }.scrollIndicators(ScrollBars.visibility).sized(height: 220)
             if countdown > 0 { Text("Click the window to try it in. Starting in \(countdown)…").face(.headline).contentTransition(.numericText()) }
             HStack {
                 Button("Add step", systemImage: "plus") { withAnimation(.smooth) { steps.append(MacroStep(action: .system(.copy))) } }.disabled(steps.count >= 50)

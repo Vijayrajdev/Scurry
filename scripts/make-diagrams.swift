@@ -1,4 +1,5 @@
-// Draws docs/architecture-{dark,light}.svg and docs/contributing-{dark,light}.svg, without a background, for GitHub's two themes.
+// Draws the charts docs/architecture and docs/contributing, without a background, and the header of every document, docs/header-*.
+// Each has a dark and a light file, for GitHub's two themes.
 // Run: swift scripts/make-diagrams.swift
 // Letters are outlines, so it looks the same on computers without Apple's fonts.
 import AppKit
@@ -97,6 +98,36 @@ try! out.write(to: URL(fileURLWithPath: file), atomically: true, encoding: .utf8
 print("Wrote \(file), \(out.utf8.count / 1024) KB")
 }
 
+/// The app's icon, small enough to sit inside each header.
+let icon: String = {
+    let size = 176, image = NSBitmapImageRep(data: try! Data(contentsOf: URL(fileURLWithPath: "site/icon.png")))!.cgImage!
+    let c = CGContext(data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    c.interpolationQuality = .high; c.draw(image, in: CGRect(x: 0, y: 0, width: size, height: size))
+    return NSBitmapImageRep(cgImage: c.makeImage()!).representation(using: .png, properties: [:])!.base64EncodedString()
+}()
+
+/// The top of a document: its name on the app's own colours, which drift slowly.
+func header(_ title: String, _ line: String, dark: Bool, to file: String) {
+    let words = text(title, 76, 142, 104, poster: true) + text(line, 80, 190, 25, .medium, opacity: 0.88)
+    let used = letters.values.filter { words.contains("\"#\($0.id)\"") && !$0.path.isEmpty }.sorted { $0.id < $1.id }.map { "<path id=\"\($0.id)\" d=\"\($0.path)\"/>" }.joined()
+    let out = """
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 250" role="img" aria-label="\(title)">
+    <style>.a,.b{animation:drift 14s ease-in-out infinite alternate}.b{animation-direction:alternate-reverse}@keyframes drift{from{transform:translateX(-50px)}to{transform:translateX(50px)}}@media (prefers-reduced-motion:reduce){.a,.b{animation:none}}</style>
+    <defs>
+    <radialGradient id="g"><stop stop-color="#F000D8" stop-opacity="\(dark ? 0.62 : 0.3)"/><stop offset="1" stop-color="#F000D8" stop-opacity="0"/></radialGradient>
+    <radialGradient id="h"><stop stop-color="\(dark ? "#F000D8" : "#8C05DB")" stop-opacity="\(dark ? 0.4 : 0.2)"/><stop offset="1" stop-color="\(dark ? "#F000D8" : "#8C05DB")" stop-opacity="0"/></radialGradient>
+    <clipPath id="c"><rect width="1280" height="250" rx="36"/></clipPath>
+    \(used)
+    </defs>
+    <g clip-path="url(#c)"><rect width="1280" height="250" fill="\(dark ? "#35006F" : "#fff")"/><ellipse class="a" cx="1180" cy="0" rx="640" ry="330" fill="url(#g)"/><ellipse class="b" cx="60" cy="260" rx="470" ry="230" fill="url(#h)"/></g>
+    <rect x="1" y="1" width="1278" height="248" rx="35" fill="none" stroke="\(dark ? "#fff" : "#35006F")" stroke-opacity="\(dark ? 0.16 : 0.18)" stroke-width="2"/>
+    <image href="data:image/png;base64,\(icon)" x="1046" y="45" width="160" height="160"/>
+    \(words)</svg>
+    """
+    try! out.write(to: URL(fileURLWithPath: file), atomically: true, encoding: .utf8)
+    print("Wrote \(file), \(out.utf8.count / 1024) KB")
+}
+
 for (theme, colour) in [("dark", "#fff"), ("light", "#35006F")] {
 ink = colour
 // MARK: How it works. Four columns, read from top to bottom.
@@ -113,13 +144,13 @@ chart += group(930, 172, "WHAT CHANGES")
 chart += group(1152, 412, "BEHIND THE SCENES")
 
 // What you use
-for (i, c) in [("Mouse wheel", "Up, down and sideways"), ("Extra buttons", "Click, hold and drag"), ("Keyboard", "Your shortcuts"), ("Sliders", "In the app and menu bar")].enumerated() {
+for (i, c) in [("Mouse wheel", "Up, down and sideways"), ("Extra buttons", "Click, hold and drag"), ("Keys and trackpad", "Your shortcuts and gestures"), ("Sliders", "In the app and menu bar")].enumerated() {
     chart += card(col[i], 212, w, h, c.0, [c.1], after: 0)
     chart += link("M\(n(mid[i])) 298V434")
 }
 // Scurry
 chart += card(col[0], 434, two, h, "Input engine", ["Hears only the wheel and extra buttons"], after: 0.7)
-chart += card(col[2], 434, w, h, "Shortcuts", ["Only the ones you choose"], after: 0.7)
+chart += card(col[2], 434, w, h, "Shortcuts", ["Only what you choose"], after: 0.7)
 chart += card(col[3], 434, w, h, "Display controls", ["Each monitor's own levels"], after: 2.1)
 chart += link("M197 520V566") + link("M492 520V566") + link("M787 520V589") + link("M1082 520V566")
 chart += choice(197, 632, ["Smooth", "scrolling on?"], after: 1.4)
@@ -147,7 +178,7 @@ chart += card(col[2], 992, two, h, "Your displays", ["Brightness, contrast and v
 // Behind the scenes, from left to right
 let chains = [
     [("Your settings", "Saved on this Mac"), ("Key layouts", "One for each keyboard"), ("macOS", "Changes the keys itself"), ("Your typing", "Scurry doesn't see it")],
-    [("Update check", "Once a day"), ("GitHub", "Only asked for a version"), ("New version?", "Scurry shows a note"), ("You decide", "Nothing installs itself")],
+    [("Update check", "Once a day"), ("GitHub", "Only asked for a version"), ("New version?", "Scurry shows a note"), ("You decide", "Installs when you click")],
 ]
 for (r, chain) in chains.enumerated() {
     let y = 1214 + Double(r) * 110
@@ -156,7 +187,7 @@ for (r, chain) in chains.enumerated() {
         chart += card(col[i], y, w, h, c.0, [c.1], after: Double(i) * 0.7)
     }
 }
-chart += card(col[0], 1434, w, h, "Clicks and trackpad", ["Left and right click too"], after: 0)
+chart += card(col[0], 1434, w, h, "Left and right click", ["Scurry ignores them"], after: 0)
 chart += link("M322 1477H957") + text("Stay as they are", 639.5, 1463, 16, .semibold, centred: true)
 chart += card(col[3], 1434, w, h, "Your apps", ["As without Scurry"], after: 2.1)
 
@@ -188,4 +219,8 @@ help += card(col[3], 1000, w, h, "Part of Scurry", ["In a coming release"], afte
 help += link("M787 1109V1132H197V1086") + label("Not yet, so push another change", 390, 1122)
 save(chart, height: 1590, label: "How Scurry works", to: "docs/architecture-\(theme).svg")
 save(help, height: 1190, label: "How to contribute", to: "docs/contributing-\(theme).svg")
+for (file, title, line) in [("changelog", "CHANGELOG", "What's new in each version"), ("security", "SECURITY", "How Scurry stays safe, and how to report a problem"), ("contribute", "CONTRIBUTING", "Ideas, bug reports and code are all welcome"),
+                            ("roadmap", "ROADMAP", "What might come next, and what won't"), ("tested", "TESTED WITH", "The Macs, mice, monitors and keyboards people have tried"), ("owner", "FOR THE OWNER", "Building Scurry and releasing a new version")] {
+    header(title, line, dark: theme == "dark", to: "docs/header-\(file)-\(theme).svg")
+}
 }

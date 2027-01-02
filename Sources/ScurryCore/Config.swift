@@ -18,6 +18,7 @@ public enum SystemAction: String, Codable, CaseIterable, Sendable {
     case nextTab, previousTab, reload, closeWindow, minimize, hideApp, quitApp, previousApp, appLauncher
     case middleClick, button4Click, button5Click, brightnessUp, brightnessDown, sleepDisplay
     case contrastUp, contrastDown, nextInput, nextPreset, blackout, faceLight
+    case displayOff, displaysOn, extraBright, smartZoom, snippets
 }
 
 public struct MacroStep: Codable, Hashable, Identifiable, Sendable {
@@ -325,6 +326,16 @@ public struct AppConfig: Codable, Equatable, Sendable {
     private var ownMice: [MouseSettings]?
     /// Mice with settings of their own.
     public var mice: [MouseSettings] { get { ownMice ?? [] } set { ownMice = newValue.isEmpty ? nil : newValue } }
+    private var pad: TrackpadSettings?
+    public var trackpad: TrackpadSettings { get { pad ?? TrackpadSettings() } set { pad = newValue == TrackpadSettings() ? nil : newValue } }
+    private var addedPacks: [AddedPack]?
+    /// Ready-made app settings someone added, so they can be taken out again.
+    public var packs: [AddedPack] { get { addedPacks ?? [] } set { addedPacks = newValue.isEmpty ? nil : newValue } }
+    private var slides: Bool?
+    /// Spaces move with the hand while a button is held, as on a trackpad.
+    public var spacesFollow: Bool { get { slides == true } set { slides = newValue ? true : nil } }
+    private var logi: LogitechSettings?
+    public var logitech: LogitechSettings { get { logi ?? LogitechSettings() } set { logi = newValue == LogitechSettings() ? nil : newValue } }
     private var byMouse: [Profile]?
     /// Buttons and scrolling for one mouse, in every app or in one.
     public var mouseProfiles: [Profile] { get { byMouse ?? [] } set { byMouse = newValue.isEmpty ? nil : newValue } }

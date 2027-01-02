@@ -13,7 +13,7 @@ struct CopyButton: View {
     var title: String, text: String, prominent = false
     @Local var copied = false
     var body: some View {
-        Button(copied ? "Copied" : title, systemImage: copied ? "checkmark" : "doc.on.doc") {
+        Button(copied ? L("Copied") : title, systemImage: copied ? "checkmark" : "doc.on.doc") {
             copyText(text)
             withAnimation(.smooth) { copied = true }
             Task { try? await Task.sleep(for: .seconds(2)); withAnimation(.smooth) { copied = false } }
@@ -22,7 +22,7 @@ struct CopyButton: View {
 }
 
 struct SupportPage: View {
-    enum Kind: String, CaseIterable { case idea = "Idea", problem = "Problem", other = "Other" }
+    enum Kind: String, CaseIterable { case idea = "Idea", problem = "Problem", other = "Other"; var title: String { L(key: rawValue) } }
     @Environment(\.openURL) private var openURL
     @Local var kind = Kind.idea
     @Local var message = ""
@@ -30,19 +30,19 @@ struct SupportPage: View {
 
     var body: some View {
         PageStack {
-            PageHeader(title: "Support", subtitle: "Share an idea, report a problem or say thanks.")
+            PageHeader(title: L("Support"), subtitle: L("Share an idea, report a problem or say thanks."))
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
                     Text("Send feedback").face(.system(size: 15, weight: .semibold))
                     Spacer()
-                    Picker("Type", selection: $kind) { ForEach(Kind.allCases, id: \.self) { Text($0.rawValue) } }.pickerStyle(.segmented).labelsHidden().fixedSize()
+                    Picker("Type", selection: $kind) { ForEach(Kind.allCases, id: \.self) { Text($0.title) } }.pickerStyle(.segmented).labelsHidden().fixedSize()
                 }
-                NoteField(label: "Your feedback", text: $message, height: 110)
+                NoteField(label: L("Your feedback"), text: $message, height: 110)
                 HStack(spacing: 12) {
                     if let mail = Links.email(subject: "Scurry feedback: \(kind.rawValue)", body: "\(message.prefix(6000))\n\n\(details)") {
                         Button("Email feedback", systemImage: "envelope.fill") { openURL(mail) }.buttonStyle(PillButtonStyle(prominent: true))
                     }
-                    CopyButton(title: "Copy feedback", text: "\(kind.rawValue): \(message)\n\n\(details)")
+                    CopyButton(title: L("Copy feedback"), text: "\(kind.rawValue): \(message)\n\n\(details)")
                     Spacer(minLength: 0)
                     Text("Adds \(details)").face(.caption).foregroundStyle(Color.secondaryText)
                 }.disabled(message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -57,7 +57,7 @@ struct SupportPage: View {
                     }.pickerStyle(.segmented).fixedSize().accessibilityLabel("Amount")
                     HStack(spacing: 12) {
                         Text(Links.upi).face(.body.mono()).textSelection(.enabled)
-                        CopyButton(title: "Copy UPI ID", text: Links.upi)
+                        CopyButton(title: L("Copy UPI ID"), text: Links.upi)
                     }
                 }
                 Spacer(minLength: 0)

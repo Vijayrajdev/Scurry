@@ -44,6 +44,8 @@ public struct MonitorSettings: Codable, Equatable, Sendable {
     public var lowest: Double { get { low ?? 0 } set { low = newValue > 0 ? min(newValue, 0.9) : nil; if highest < lowest + 0.1 { highest = lowest + 0.1 } } }
     public var highest: Double { get { high ?? 1 } set { high = newValue < 1 ? max(newValue, 0.1) : nil; if lowest > highest - 0.1 { lowest = highest - 0.1 } } }
     /// Part of "chosen displays".
+    /// The sharp size Scurry draws for this monitor, as a width and height in points. nil leaves it to macOS.
+    public var sharp: SharpSize?
     private var leftOut: Bool?
     public var isChosen: Bool { get { leftOut != true } set { leftOut = newValue ? nil : true } }
     private var inputCodes: [Int: Int]?
@@ -71,6 +73,7 @@ public struct MonitorSettings: Codable, Equatable, Sendable {
     func sanitized() -> MonitorSettings {
         var m = self
         m.levels = levels.fitted
+        if let s = sharp, !s.isSensible { m.sharp = nil }
         m.low = low.map { $0.isFinite ? min(max($0, 0), 0.9) : 0 }; m.high = high.map { $0.isFinite ? min(max($0, m.lowest + 0.1), 1) : 1 }
         m.colours = colours.map { WhiteTint.Colours(red: min(max($0.red, 0), 65535), green: min(max($0.green, 0), 65535), blue: min(max($0.blue, 0), 65535)) }
         m.inputCodes = inputCodes?.filter { (1...255).contains($0.value) }
@@ -81,6 +84,7 @@ public struct MonitorSettings: Codable, Equatable, Sendable {
 /// A set of levels to go back to, such as Evening.
 public struct DisplayPreset: Codable, Hashable, Identifiable, Sendable {
     public var id: String, name: String
+    public var title: String { L(key: name) }
     /// For any monitor without levels of its own here.
     public var brightness: Double
     public struct Own: Codable, Hashable, Sendable { public var monitor: MonitorID, levels: DisplayLevels }
@@ -145,6 +149,13 @@ extension DisplayMoment {
         let base = switch start { case .time: 0; case .sunrise: sun.rise; case .sunset: sun.set }
         return ((base + minutes) % 1440 + 1440) % 1440
     }
+    /// Names this start of this moment, so it acts only once. Before its time today, it began yesterday.
+    public func mark(at now: Date, sun: Sun, calendar: Calendar = .current) -> String {
+        let c = calendar.dateComponents([.hour, .minute], from: now), minute = (c.hour ?? 0) * 60 + (c.minute ?? 0)
+        let began = time(sun) <= minute ? now : calendar.date(byAdding: .day, value: -1, to: now) ?? now
+        let d = calendar.dateComponents([.year, .month, .day], from: began)
+        return "\(id) \(preset) \(d.year ?? 0)-\(d.month ?? 0)-\(d.day ?? 0)"
+    }
     /// The one in effect now: the latest to have started, or yesterday's last.
     public static func current(_ all: [DisplayMoment], at minute: Int, sun: Sun) -> DisplayMoment? {
         let sorted = all.enumerated().sorted { ($0.element.time(sun), $0.offset) < ($1.element.time(sun), $1.offset) }.map(\.element)
@@ -192,6 +203,12 @@ public struct DisplaySettings: Codable, Equatable, Sendable {
     /// 0 is cool, 1 is warm.
     public var faceLightWarmth = 0.35
     public var hasSeenBlackout = false
+    private var seenOff: Bool?
+    /// Someone has already agreed to turn a display off once.
+    public var hasSeenDisplayOff: Bool { get { seenOff == true } set { seenOff = newValue ? true : nil } }
+    private var extra: Double?
+    /// How much brighter than usual Apple's brightest screens may go, from 1. nil is off.
+    public var extraBrightness: Double? { get { extra } set { extra = newValue.flatMap { $0.isFinite && $0 > 1.01 ? min($0, ExtraLight.most) : nil } } }
     public init() {}
 
     public subscript(_ id: MonitorID) -> MonitorSettings? {
@@ -226,6 +243,7 @@ public struct DisplaySettings: Codable, Equatable, Sendable {
     func sanitized() -> DisplaySettings {
         var d = self
         d.monitors = monitors.map { $0.sanitized() }
+        d.extraBrightness = extra
         d.faceLightWarmth = faceLightWarmth.isFinite ? min(max(faceLightWarmth, 0), 1) : 0.35
         for i in d.presets.indices {
             d.presets[i].brightness = d.presets[i].brightness.isFinite ? min(max(d.presets[i].brightness, 0), 1) : 0.5

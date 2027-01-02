@@ -2,19 +2,23 @@ import ScurryCore
 import SwiftUI
 
 enum Page: String, CaseIterable, Identifiable {
-    case home = "Home", buttons = "Buttons", scrolling = "Scrolling", pointer = "Pointer", keys = "Keys", shortcuts = "Shortcuts", scurryKey = "Scurry key"
+    case home = "Home", buttons = "Buttons", scrolling = "Scrolling", pointer = "Pointer", trackpad = "Trackpad", keys = "Keys", shortcuts = "Shortcuts", scurryKey = "Scurry key", snippets = "Snippets"
     case displays = "Displays", apps = "Apps", general = "General", privacy = "Privacy", support = "Support", author = "Author"
     var id: Self { self }
+    var title: String { L(key: rawValue) }
 
-    /// The five places in the toolbar.
+    /// The places in the toolbar.
     enum Area: String, CaseIterable, Identifiable {
-        case home = "Home", mouse = "Mouse", keyboard = "Keyboard", displays = "Displays", apps = "Apps"
+        case home = "Home", mouse = "Mouse", trackpad = "Trackpad", keyboard = "Keyboard", displays = "Displays", apps = "Apps"
         var id: Self { self }
+        var title: String { L(key: rawValue) }
+        var symbol: String { pages[0].symbol }
         var pages: [Page] {
             switch self {
             case .home: [.home]
             case .mouse: [.buttons, .scrolling, .pointer]
-            case .keyboard: [.keys, .shortcuts, .scurryKey]
+            case .trackpad: [.trackpad]
+            case .keyboard: [.keys, .shortcuts, .scurryKey, .snippets]
             case .displays: [.displays]
             case .apps: [.apps]
             }
@@ -33,7 +37,9 @@ enum Page: String, CaseIterable, Identifiable {
         case .buttons: "computermouse"
         case .scrolling: "scroll"
         case .pointer: "cursorarrow.motionlines"
+        case .trackpad: "rectangle.and.hand.point.up.left"
         case .keys: "keyboard"
+        case .snippets: "text.quote"
         case .shortcuts: "command"
         case .scurryKey: "capslock"
         case .displays: "display"
@@ -53,6 +59,8 @@ struct RootView: View {
     @Local var last: [Page.Area: Page] = [:]
     @Local var profileID: UUID? = nil
     @Local var selectedButton = 3
+    /// False while the window is too narrow for the names of the areas, which are long in some languages.
+    @Local var hasRoomForNames = false
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
@@ -61,9 +69,10 @@ struct RootView: View {
             .id(contrast)
             // In full screen, macOS moves the toolbar to a grey strip of its own. Drawn here instead, the page goes up to the edge.
             .safeAreaInset(edge: .top, spacing: 0) {
-                if model.isFullScreen, !model.showsGuide { areas.controlSize(.large).fixedSize().padding(4).glass(Capsule()).frame(maxWidth: .infinity).frame(height: 52) }
+                if model.isFullScreen, !model.showsGuide { FullScreenBar(area: area).frame(maxWidth: .infinity).frame(height: 52) }
             }
             .background { Backdrop().ignoresSafeArea() }
+            .onGeometryChange(for: Bool.self) { $0.size.width >= Self.roomForNames } action: { hasRoomForNames = $0 }
             .toolbar { if !model.showsGuide, !model.isFullScreen { toolbar } }
             .toolbar(model.isFullScreen ? .hidden : .automatic, for: .windowToolbar)
     }
@@ -76,20 +85,33 @@ struct RootView: View {
         ToolbarItem(placement: .principal) { areas }
     }
     private var areas: some View {
-        Picker("Pages", selection: area) { ForEach(Page.Area.allCases) { Text($0.rawValue).tag(Page.Area?.some($0)) } }
-            .pickerStyle(.segmented).labelsHidden()
+        Picker("Pages", selection: area) {
+            ForEach(Page.Area.allCases) { a in
+                Group { if hasRoomForNames { Text(a.title) } else { Image(systemName: a.symbol).accessibilityLabel(a.title).help(a.title) } }.tag(Page.Area?.some(a))
+            }
+        }
+        .pickerStyle(.segmented).labelsHidden()
+        // A new bar each time, because macOS keeps the pictures of the old one beside the names.
+        .id(hasRoomForNames)
     }
+    /// The window's buttons need their room on both sides.
+    private static let roomForNames = CGFloat(Page.Area.allCases.count) * (FullScreenBar.part + 8) + 190
 
     private func layout(_ scale: UIScale) -> some View {
         let k = scale.layout, side = (scale.isCompact ? 28 : 40) * k
         return VStack(spacing: 0) {
             if model.showsGuide { GuideView(keyboards: model.keyboards, displays: model.displays) } else if page == .home {
                 // The room fills the whole window, behind the toolbar too.
-                HomePage(page: Binding(get: { page }, set: go), displays: model.displays, keyboards: model.keyboards)
+                HomePage(page: Binding(get: { page }, set: go), displays: model.displays, keyboards: model.keyboards, pad: model.trackpad)
             } else if page == .author { AuthorPage() } else {
-                ScrollView {
-                    content.padding(.init(top: 20 * k, leading: side, bottom: 36 * k, trailing: side))
-                        .frame(maxWidth: 940 * k, alignment: .topLeading).frame(maxWidth: .infinity)
+                GeometryReader { g in
+                    ScrollView {
+                        content.padding(.init(top: 20 * k, leading: side, bottom: 36 * k, trailing: side))
+                            .frame(maxWidth: 940 * k, alignment: .topLeading)
+                            // Room for a scroll bar is kept on every page, so short and long ones start in the same place.
+                            .frame(width: max(g.size.width - ScrollBars.room, 0)).frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .scrollIndicators(ScrollBars.visibility)
                 }
                 .id(page)
             }
@@ -99,8 +121,7 @@ struct RootView: View {
         .tint(Theme.accent)
         .face(.body)
         .controlSize(scale.zoom > 1.3 ? .extraLarge : k >= 1.2 ? .large : .regular)
-        // With a mouse, macOS would show bars that take up room on long pages only, so every page would start somewhere else.
-        .scrollIndicators(.never)
+        .scrollIndicators(ScrollBars.visibility)
         .environment(\.uiScale, scale)
         .environment(\.page, Binding(get: { page }, set: go))
         .onChange(of: model.requestedPage) { _, p in if let p { go(p); model.requestedPage = nil } }
@@ -128,12 +149,33 @@ struct RootView: View {
         case .keys: KeysPage(keyboards: model.keyboards)
         case .shortcuts: ShortcutsPage(keyboards: model.keyboards)
         case .scurryKey: ScurryKeyPage(keyboards: model.keyboards)
+        case .snippets: SnippetsPage()
+        case .trackpad: TrackpadPage(pad: model.trackpad)
         case .displays: DisplaysPage(displays: model.displays)
         case .apps: AppsPage(page: page, profileID: $profileID)
         case .general: GeneralPage()
         case .privacy: PrivacyPage()
         case .support: SupportPage()
         }
+    }
+}
+
+/// The bar at the top in full screen, where macOS has no place for its own on the page. It looks the same as in a window.
+struct FullScreenBar: View {
+    @Binding var area: Page.Area?
+    /// Every part is as wide as the widest name.
+    static let part: CGFloat = (Page.Area.allCases.map { ($0.title as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 13)]).width }.max() ?? 0) + 16
+
+    var body: some View {
+        HStack(spacing: 5) {
+            ForEach(Page.Area.allCases) { a in
+                Button { area = a } label: {
+                    Text(a.title).font(.system(size: 13)).lineLimit(1).foregroundStyle(.primary).frame(width: Self.part, height: 28)
+                        .background(area == a ? Color.primary.opacity(0.1) : .clear, in: Capsule()).contentShape(Capsule())
+                }.buttonStyle(.plain).accessibilityAddTraits(area == a ? .isSelected : [])
+            }
+        }
+        .padding(4).glass(Capsule()).accessibilityElement(children: .contain).accessibilityLabel("Pages")
     }
 }
 
@@ -158,7 +200,7 @@ struct Footer: View {
                 ForEach(Page.footer) { p in
                     Button { page = p } label: {
                         // As wide as its bold letters, so its neighbours stay where they are.
-                        Text(p.rawValue).fontWeight(.semibold).hidden().overlay { Text(p.rawValue).fontWeight(page == p ? .semibold : .regular).fixedSize() }.foregroundStyle(page == p ? .ink : Color.secondaryText)
+                        Text(p.title).fontWeight(.semibold).hidden().overlay { Text(p.title).fontWeight(page == p ? .semibold : .regular).fixedSize() }.foregroundStyle(page == p ? .ink : Color.secondaryText)
                             .padding(.horizontal, 12 * k).padding(.vertical, 6 * k)
                             .background(page == p ? Theme.raised : .clear, in: Capsule()).contentShape(Capsule())
                     }.buttonStyle(TileButtonStyle()).accessibilityAddTraits(page == p ? .isSelected : [])
@@ -188,9 +230,11 @@ struct MousePicker: View {
 extension AppModel {
     var editedMouseName: String? { editedMouse.flatMap { m in config.mice.first { $0.mouse == m }?.name } }
     /// When these settings apply. nil if it's always.
-    func scope(_ p: Profile, app: String) -> String? {
-        let parts = [p.bundleID == nil ? nil : "while \(p.name) \(app)", p.mouse == nil ? nil : editedMouseName.map { "with \($0)" }].compactMap { $0 }
-        return parts.isEmpty ? nil : "Only \(parts.joined(separator: " "))."
+    func scope(_ p: Profile, underPointer: Bool) -> String? {
+        let mouse = p.mouse == nil ? nil : editedMouseName
+        guard p.bundleID != nil else { return mouse.map { L("Only with \($0).") } }
+        if let mouse { return underPointer ? L("Only while \(p.name) is under the pointer, with \(mouse).") : L("Only while \(p.name) is in front, with \(mouse).") }
+        return underPointer ? L("Only while \(p.name) is under the pointer.") : L("Only while \(p.name) is in front.")
     }
 }
 

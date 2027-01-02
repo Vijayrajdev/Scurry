@@ -13,11 +13,11 @@ struct SettingsReview: Identifiable {
             switch a {
             case .shortcut, .macro: (a.symbol, a.title)
             // In full, so nothing can hide past the end of a short label.
-            case .openApp(let path, _), .openFile(let path): (a.symbol, "Open \(path)")
-            case .openWebsite(let address): (a.symbol, "Open \(address)")
-            case .typeText(let text): (a.symbol, "Type “\(text.replacingOccurrences(of: "\n", with: " ⏎ "))”")
+            case .openApp(let path, _), .openFile(let path): (a.symbol, L("Open \(path)"))
+            case .openWebsite(let address): (a.symbol, L("Open \(address)"))
+            case .typeText(let text): (a.symbol, L("Type “\(text.replacingOccurrences(of: "\n", with: " ⏎ "))”"))
             // The label comes from the file, so show which key it really is.
-            case .key(let k): (a.symbol, "Press \(k.label) (key \(k.keyCode)\(ModifierKey.allCases.filter { ModifierSet(flags: k.modifiers).contains($0.set) }.map { ", \($0.title)" }.joined()))")
+            case .key(let k): (a.symbol, L("Press \(k.label) (key \(k.keyCode)\(ModifierKey.allCases.filter { ModifierSet(flags: k.modifiers).contains($0.set) }.map { ", \($0.title)" }.joined()))"))
             default: nil
             }
         }.filter { seen.insert($0.1).inserted }
@@ -27,15 +27,17 @@ struct SettingsReview: Identifiable {
 extension AppConfig.Part {
     var title: String {
         switch self {
-        case .buttons: "Buttons"
-        case .scrolling: "Scrolling"
-        case .pointer: "Pointer"
-        case .apps: "Settings for apps"
-        case .mice: "Settings for each mouse"
-        case .gestures: "Gesture sensitivity"
-        case .snapping: "Window snapping"
-        case .displays: "Displays"
-        case .keyboard: "Keyboards"
+        case .buttons: L("Buttons")
+        case .scrolling: L("Scrolling")
+        case .pointer: L("Pointer")
+        case .apps: L("Settings for apps")
+        case .mice: L("Settings for each mouse")
+        case .gestures: L("Gesture sensitivity")
+        case .snapping: L("Window snapping")
+        case .displays: L("Displays")
+        case .keyboard: L("Keyboards")
+        case .trackpad: L("Trackpad")
+        case .logitech: L("Logitech extras")
         }
     }
 }
@@ -57,7 +59,7 @@ struct ReviewSheet: View {
                             HStack(alignment: .firstTextBaseline, spacing: 10) { Image(systemName: a.symbol).frame(width: 20); Text(a.text).fixedSize(horizontal: false, vertical: true).textSelection(.enabled) }
                         }
                     }.padding(14).frame(maxWidth: .infinity, alignment: .leading)
-                }.sized(height: 170).background(Theme.well, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                }.scrollIndicators(ScrollBars.visibility).sized(height: 170).background(Theme.well, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             }
             Text("Your current settings are kept under Earlier versions.").face(.callout).foregroundStyle(Color.secondaryText)
             HStack { Spacer()
@@ -83,7 +85,7 @@ struct BackupCard: View {
                 Button("Import…", systemImage: "square.and.arrow.down") { model.importSettings() }.buttonStyle(PillButtonStyle())
                 Menu {
                     ForEach(versions, id: \.url) { v in
-                        Button(v.date.formatted(date: .abbreviated, time: .shortened)) { model.review(v.url, title: "Go back to \(v.date.formatted(date: .abbreviated, time: .shortened))") }
+                        Button(v.date.formatted(date: .abbreviated, time: .shortened)) { model.review(v.url, title: L("Go back to \(v.date.formatted(date: .abbreviated, time: .shortened))")) }
                     }
                 } label: { Label("Earlier versions", systemImage: "clock.arrow.circlepath").pillLabel() }
                     .pillMenu().disabled(versions.isEmpty)

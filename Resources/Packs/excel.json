@@ -1,0 +1,17 @@
+{
+  "id": "excel",
+  "name": "Excel",
+  "bundleIDs": ["com.microsoft.Excel"],
+  "summary": "Rows, sums and sheets with a flick.",
+  "items": [
+    {"button": 3, "trigger": "dragLeft", "name": "Undo", "system": "undo"},
+    {"button": 3, "trigger": "dragRight", "name": "Redo", "system": "redo"},
+    {"button": 3, "trigger": "dragUp", "name": "Insert cells or rows", "keyCode": 24, "keys": ["control", "shift"]},
+    {"button": 3, "trigger": "dragDown", "name": "Delete cells or rows", "keyCode": 27, "keys": ["control"]},
+    {"button": 4, "trigger": "click", "name": "Edit the cell", "keyCode": 32, "keys": ["control"]},
+    {"button": 4, "trigger": "dragLeft", "name": "Previous sheet", "keyCode": 123, "keys": ["option"]},
+    {"button": 4, "trigger": "dragRight", "name": "Next sheet", "keyCode": 124, "keys": ["option"]},
+    {"button": 4, "trigger": "dragUp", "name": "AutoSum", "keyCode": 17, "keys": ["shift", "command"]},
+    {"button": 4, "trigger": "dragDown", "name": "Filter on or off", "keyCode": 3, "keys": ["shift", "command"]}
+  ]
+}

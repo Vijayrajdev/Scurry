@@ -27,7 +27,7 @@ struct ConnectedKeyboard: Identifiable, Equatable {
             // Made by other apps, not by a keyboard.
             guard !name.contains("Virtual"), builtIn || !name.isEmpty else { return nil }
             let id = KeyboardID(vendor: value("VendorID") ?? 0, product: value("ProductID") ?? 0, isBuiltIn: builtIn)
-            return Service(service: s, keyboard: ConnectedKeyboard(keyboard: id, name: builtIn ? "Built-in keyboard" : name, connection: value("Transport") ?? "", battery: value("BatteryPercent")))
+            return Service(service: s, keyboard: ConnectedKeyboard(keyboard: id, name: builtIn ? L("Built-in keyboard") : name, connection: value("Transport") ?? "", battery: value("BatteryPercent")))
         }
     }
 

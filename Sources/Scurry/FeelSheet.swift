@@ -13,7 +13,7 @@ struct FeelSheet: View {
     }
 
     var body: some View {
-        SheetFrame(title: finder.isDone ? "This is your feel" : "Find your feel", width: 640) {
+        SheetFrame(title: finder.isDone ? L("This is your feel") : L("Find your feel"), width: 640) {
             if model.status != .active {
                 Text("Turn Scurry on first, so these samples can use its scrolling.").foregroundStyle(Color.secondaryText)
                 HStack { Spacer(); Button("Close") { dismiss() }.buttonStyle(PillButtonStyle()).keyboardShortcut(.cancelAction) }
@@ -67,7 +67,7 @@ struct FeelSheet: View {
             Text("Try it once more. You can still change everything under Fine-tune.").foregroundStyle(Color.secondaryText)
             HStack(alignment: .top, spacing: 16) {
                 MotionCurve(settings: finder.settings).card()
-                pad("Yours", finder.settings, height: 226).sized(width: 230)
+                pad(L("Yours"), finder.settings, height: 226).sized(width: 230)
             }
             HStack(spacing: 12) {
                 Button("Start again", systemImage: "arrow.counterclockwise") { step { finder = FeelFinder(from: start) } }.buttonStyle(PillButtonStyle())
@@ -88,16 +88,16 @@ struct FeelSheet: View {
 private extension FeelFinder.Quality {
     var question: String {
         switch self {
-        case .glide: "Which one stops the way you like?"
-        case .speed: "Which one moves the right amount?"
-        case .adaptive: "Which one follows your hand better?"
+        case .glide: L("Which one stops the way you like?")
+        case .speed: L("Which one moves the right amount?")
+        case .adaptive: L("Which one follows your hand better?")
         }
     }
     var hint: String {
         switch self {
-        case .glide: "Turn your wheel over each list, then watch how it comes to rest."
-        case .speed: "Try to land on a number you pick."
-        case .adaptive: "Turn slowly for a few numbers, then flick to the end."
+        case .glide: L("Turn your wheel over each list, then watch how it comes to rest.")
+        case .speed: L("Try to land on a number you pick.")
+        case .adaptive: L("Turn slowly for a few numbers, then flick to the end.")
         }
     }
 }

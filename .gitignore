@@ -11,3 +11,4 @@ dist/
 .env*
 # Working files for the product page's film
 brag-output/
+__pycache__/

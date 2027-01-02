@@ -1,4 +1,6 @@
+import ScurryCore
 import AppKit
+import ScurryCore
 import SwiftUI
 
 /// Scurry's mark: a mouse in two halves that meet along an S. The app icon is drawn by scripts/make-icon.swift.

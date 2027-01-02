@@ -1,0 +1,20 @@
+{
+  "id": "figma",
+  "name": "Figma",
+  "bundleIDs": ["com.figma.Desktop"],
+  "summary": "Zoom, undo and group without leaving the canvas.",
+  "items": [
+    {"button": 3, "trigger": "click", "name": "Move tool", "keyCode": 9, "keys": []},
+    {"button": 3, "trigger": "dragLeft", "name": "Undo", "system": "undo"},
+    {"button": 3, "trigger": "dragRight", "name": "Redo", "system": "redo"},
+    {"button": 3, "trigger": "dragUp", "name": "Zoom to fit", "keyCode": 18, "keys": ["shift"]},
+    {"button": 3, "trigger": "dragDown", "name": "Zoom to selection", "keyCode": 19, "keys": ["shift"]},
+    {"button": 3, "trigger": "scrollUp", "name": "Zoom in", "system": "zoomIn"},
+    {"button": 3, "trigger": "scrollDown", "name": "Zoom out", "system": "zoomOut"},
+    {"button": 4, "trigger": "click", "name": "Show or hide the interface", "keyCode": 42, "keys": ["command"]},
+    {"button": 4, "trigger": "dragUp", "name": "Group", "keyCode": 5, "keys": ["command"]},
+    {"button": 4, "trigger": "dragDown", "name": "Frame the selection", "keyCode": 5, "keys": ["option", "command"]},
+    {"button": 4, "trigger": "dragLeft", "name": "Add auto layout", "keyCode": 0, "keys": ["shift"]},
+    {"button": 4, "trigger": "dragRight", "name": "Actions", "keyCode": 40, "keys": ["command"]}
+  ]
+}

@@ -1,4 +1,6 @@
+import ScurryCore
 import AppKit
+import ScurryCore
 import SwiftUI
 
 /// The window behind the menu bar panel. NSPopover draws a gray frame of its own that can show at the

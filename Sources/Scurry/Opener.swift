@@ -28,25 +28,25 @@ enum Opener {
 
     static func openApp(_ path: String, _ id: String?) {
         guard let url = app(path, id) else {
-            Problem.show("\(appName(path)) can't be found", "It may have been deleted. Choose the app again on Scurry's Buttons page."); return
+            Problem.show(L("\(appName(path)) can't be found"), L("It may have been deleted. Choose the app again on Scurry's Buttons page.")); return
         }
         NSWorkspace.shared.openApplication(at: url, configuration: .init()) { _, error in
-            if let error { Problem.show("\(appName(url.path)) couldn't be opened", error.localizedDescription) }
+            if let error { Problem.show(L("\(appName(url.path)) couldn't be opened"), error.localizedDescription) }
         }
     }
     static func openFile(_ path: String) {
         let url = URL(fileURLWithPath: path)
         guard FileManager.default.fileExists(atPath: path) else {
-            Problem.show("\(url.lastPathComponent) can't be found", "It may have been moved, renamed or deleted. Choose it again on Scurry's Buttons page."); return
+            Problem.show(L("\(url.lastPathComponent) can't be found"), L("It may have been moved, renamed or deleted. Choose it again on Scurry's Buttons page.")); return
         }
         NSWorkspace.shared.open(url, configuration: .init()) { _, error in
-            if let error { Problem.show("\(url.lastPathComponent) couldn't be opened", error.localizedDescription) }
+            if let error { Problem.show(L("\(url.lastPathComponent) couldn't be opened"), error.localizedDescription) }
         }
     }
     static func openWebsite(_ text: String) {
-        guard let url = Website.url(text) else { Problem.show("That address can't be opened", "“\(text.prefix(200))” isn't a website address."); return }
+        guard let url = Website.url(text) else { Problem.show(L("That address can't be opened"), L("“\(text.prefix(200))” isn't a website address.")); return }
         NSWorkspace.shared.open(url, configuration: .init()) { _, error in
-            if let error { Problem.show("The website couldn't be opened", error.localizedDescription) }
+            if let error { Problem.show(L("The website couldn't be opened"), error.localizedDescription) }
         }
     }
 }
@@ -70,11 +70,11 @@ enum Shortcuts {
             // The command waits for ever if there's no such Shortcut, so look first.
             let (has, age) = known.withLock { ($0.names.contains(name), -$0.read.timeIntervalSinceNow) }
             if !has || age > 600, let names = list(), !names.contains(name) {
-                Problem.show("There's no Shortcut called “\(name)”", "It may have been renamed or deleted. Choose it again on Scurry's Buttons page."); return
+                Problem.show(L("There's no Shortcut called “\(name)”"), L("It may have been renamed or deleted. Choose it again on Scurry's Buttons page.")); return
             }
-            guard let r = output(["run", name], limit: nil) else { Problem.show("The Shortcut couldn't be started", "“\(name)” didn't run."); return }
+            guard let r = output(["run", name], limit: nil) else { Problem.show(L("The Shortcut couldn't be started"), L("“\(name)” didn't run.")); return }
             if r.status != 0, !r.text.localizedCaseInsensitiveContains("cancel") {
-                Problem.show("The Shortcut “\(name)” stopped", r.text.isEmpty ? "Open it in the Shortcuts app to see why." : String(r.text.prefix(400)))
+                Problem.show(L("The Shortcut “\(name)” stopped"), r.text.isEmpty ? L("Open it in the Shortcuts app to see why.") : String(r.text.prefix(400)))
             }
         }
     }

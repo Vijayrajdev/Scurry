@@ -64,6 +64,12 @@ enum Speaker {
             return Change(name: name, level: to, isMuted: false)
         }
     }
+    /// Sets the volume from what it is now. False if macOS can't change this device.
+    static func set(_ new: (Double) -> Double) -> Bool {
+        guard let id = number(AudioObjectID(kAudioObjectSystemObject), kAudioHardwarePropertyDefaultOutputDevice), id != 0, let now = volume(id), canSet(id, level) else { return false }
+        var a = level, v = Float32(min(max(new(now), 0), 1))
+        return AudioObjectSetPropertyData(id, &a, 0, nil, 4, &v) == noErr
+    }
     /// Calls back on the main thread, for as long as the app runs.
     static func watch(_ changed: @escaping @Sendable () -> Void) {
         var a = address(kAudioHardwarePropertyDefaultOutputDevice)
